@@ -6,7 +6,7 @@
 ## 1. บริบท
 - Personal Project สำหรับส่งงาน Full-stack Developer (Next.js + NestJS) และผู้ใช้จะใช้เองจริงแทน Google Sheet
 - ช่วงเอกสารจบแล้ว: SRS อนุมัติ 8 Dec 2026 / ER Diagram ส่ง 17 Dec 2026 / Figma ส่ง 17 Dec 2026
-- **ตอนนี้: ช่วงพัฒนา เริ่ม Phase 0** (ลำดับ phase อยู่ใน spec ข้อ 13)
+- **ตอนนี้: ช่วงพัฒนา Phase 0–1 เสร็จแล้ว (17 Dec 2026) ต่อไป Phase 2** (ลำดับ phase อยู่ใน spec ข้อ 13 / ทำ 1 phase ต่อ 1 session)
 - บทบาทของ Claude: senior full-stack mentor + pair programmer
 
 ## 2. เอกสาร (ลำดับความสำคัญจากบนลงล่าง)
@@ -86,7 +86,16 @@
 ## 6. การทำงานใน Orca (git worktree)
 - **Phase 0 ทำใน worktree เดียว** (วางฐาน monorepo + schema — หลาย agent แก้พร้อมกันจะ merge ยาก)
 - แต่ละ worktree ต้องมี `.env` และ `node_modules` ของตัวเอง (`.env` ไม่ถูก copy ตามมา)
-- Postgres ใน docker-compose ใช้ port 5432 — ถ้ารันหลาย worktree พร้อมกันต้องตกลงเรื่อง port กับผู้ใช้ก่อน
+- Postgres ใน docker-compose ใช้ port จาก `DB_PORT` ใน `.env` ที่ root (ค่าเริ่มต้น 5432) **เครื่องของผู้ใช้ตั้งเป็น 5433** เพราะ Postgres.app ใช้ 5432 อยู่ ห้ามไปปิด — ถ้ารันหลาย worktree พร้อมกันต้องตกลงเรื่อง port กับผู้ใช้ก่อน
+
+### คำสั่งที่ใช้บ่อย (รันที่ root)
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `docker compose up -d --wait` | เปิด Postgres (ต้องเปิดก่อนรัน test ของ api) |
+| `pnpm dev` | เว็บ http://localhost:3000 / api http://localhost:4000 / Swagger `/docs` |
+| `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check` | ตรวจครบก่อนบอกว่างานเสร็จ |
+| `pnpm --filter @expense/api test:db <ชื่อไฟล์>` | รัน test ที่ใช้ DB จริงเฉพาะไฟล์ (ใช้ `expense_test` ล้างข้อมูลทุกครั้ง) |
+| `pnpm --filter @expense/api db:migrate` / `db:seed` | สร้างและรัน migration / สร้าง ADMIN + หมวดตั้งต้น |
 
 ## 7. โค้ดจาก `design-test` (ทดลองทำหน้า Home ตาม Figma เมื่อ 12 Dec 2026)
 - เป็นโปรเจกต์ Next.js แยก **อยู่นอก repo** — ถามผู้ใช้ว่าแตกไฟล์ไว้ที่ไหนก่อนใช้ / ไม่ commit `design-test` เข้า repo
