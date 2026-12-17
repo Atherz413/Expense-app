@@ -36,7 +36,7 @@ export function TextField({ label, hint, error, className, ...props }: TextField
           className="absolute -inset-[5px] -z-10 hidden -skew-x-8 bg-teal peer-focus:block"
         />
       </div>
-      {/* 🔍 รีวิว: ห่าง 6 px ไม่ใช่ 4 px ตาม design-system 4.1 #5 ไม่งั้นกล่องเน้น (ยื่นออกมา 5 px) ทับวรรณยุกต์ */}
+      {/* ห่าง 6 px ไม่งั้นกล่องเน้นที่ยื่นออกมา 5 px ทับวรรณยุกต์ (design-system ข้อ 4.1 #5) */}
       {error ? (
         <p
           id={messageId}
