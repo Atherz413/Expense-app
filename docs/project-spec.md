@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.30 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.31 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -27,7 +27,7 @@
 | Backend | NestJS **12** | เลือก 17 Dec 2026 — validate request ด้วย Zod schema จาก `packages/shared` ผ่าน `StandardSchemaValidationPipe` ที่มีในตัว (ไม่ใช้ `class-validator` / `nestjs-zod`) / แอปเป็น CommonJS |
 | Database | PostgreSQL **18** | relation ชัด, ต้องใช้ DB transaction และ Decimal |
 | ORM | Prisma **7** | เลือก 17 Dec 2026 — ต้องล็อกเวอร์ชัน 7 ใน `package.json` (`prisma` + `@prisma/client`) เพราะ `npm install prisma` ตอนนี้ได้ Prisma 8 / เหตุผล: Prisma 8 ยังเป็น release candidate และเปลี่ยน query API ทั้งชุด (เช็ค 17 Dec 2026) / ผลต่อ id และ index ดูข้อ 8, 11 |
-| Authentication | JWT + Auth.js | NestJS ออกและตรวจ token ฝ่ายเดียว: **access token = JWT** (verify ด้วยลายเซ็น ไม่ต้องเข้า DB) / **refresh token = ค่าสุ่ม (opaque) ไม่ใช่ JWT** หมุนเวียนและตรวจกับ DB (รายละเอียดข้อ 11) / Auth.js v5 Credentials ฝั่ง Next ถือ token ใน session |
+| Authentication | JWT + Auth.js | NestJS ออกและตรวจ token ฝ่ายเดียว: **access token = JWT** (ตรวจลายเซ็นโดยไม่ต้องค้น token ใน DB แต่ guard เช็ค `User.status` ใน DB ทุก request เพื่อให้บัญชีที่ถูกระงับได้ 401 ทันที ข้อ 10 Admin) / **refresh token = ค่าสุ่ม (opaque) ไม่ใช่ JWT** หมุนเวียนและตรวจกับ DB (รายละเอียดข้อ 11) / Auth.js v5 Credentials ฝั่ง Next ถือ token ใน session ซึ่งเป็น **cookie ที่เข้ารหัสและเป็น httpOnly ซึ่งมีแค่ Next ที่ถอดรหัสได้** / JavaScript ในหน้าเว็บได้แค่ access token ห้ามส่ง refresh token ออกไปกับ session ฝั่ง client |
 | API Documentation | Swagger (`@nestjs/swagger`) | |
 | Testing | Jest (api), Vitest (web) | NestJS 12 เป็น ESM ล้วน → script test ของ api ต้องตั้ง `NODE_OPTIONS=--experimental-vm-modules` (ทดลองแล้ว 17 Dec 2026, Node 24.23 + Jest 30.5.2) |
 | Version Control | Git + GitHub | Conventional Commits |
@@ -310,12 +310,15 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
  
 ## 11. Business rules อื่นๆ
 - สมัคร: ชื่อ 1–50 ตัวอักษร, อีเมลไม่ซ้ำ (ไม่สนตัวพิมพ์), รหัสผ่าน 6–72 ตัว มีตัวเลข ≥ 1 และตัวพิมพ์ใหญ่ A–Z ≥ 1, hash ด้วย bcrypt (cost 10)
+  - **รหัสผ่านต้องไม่เกิน 72 byte (UTF-8) ด้วย** เพราะ bcrypt อ่านแค่ 72 byte แรก และอักษรไทยตัวละ 3 byte / เกิน → "รหัสผ่านยาวเกินไป" (ข้อความถึงผู้ใช้ไม่พูดคำว่า byte)
+  - อีเมลซ้ำ → 409 แสดงใต้ช่องอีเมลว่า "อีเมลนี้ถูกใช้แล้ว"
   - **อีเมล:** trim + lowercase ใน Zod schema ที่ใช้ร่วมกัน (`packages/shared`) **ทั้งตอนสมัครและ login** แล้วเก็บเป็นตัวเล็ก + unique ธรรมดา (ไม่ต้องใช้ index พิเศษ) — เช่น " Test@Mail.com " → "test@mail.com"
 - สมัครเสร็จ → คัดลอก DefaultCategory ที่ยังไม่ถูกลบ + สร้าง "ไม่ระบุหมวด" 2 หมวด (ข้อ 8) + login ให้ทันที (ทำใน DB transaction เดียว) / ไม่สร้างช่องทางจ่ายให้
 - Login ผิด 5 ครั้งติดกัน → ล็อก 15 นาที / ข้อความ error ไม่บอกว่าผิดที่อีเมลหรือรหัสผ่าน
   - นับต่อบัญชี (ไม่ใช่ต่อ IP — ต่อ IP คุมด้วย rate limit แล้ว), แสดงเวลาที่เหลือก่อนปลดล็อก, login สำเร็จรีเซ็ตตัวนับ
   - เก็บใน User: `failedLoginCount` + `lockedUntil` / ผิดครบ 5 → `lockedUntil = now + 15 นาที` / **เมื่อ `lockedUntil` หมดเวลาแล้ว รีเซ็ต `failedLoginCount = 0` ก่อนเริ่มนับใหม่** (ไม่อย่างนั้นผิดครั้งเดียวหลังปลดล็อกจะล็อกทันที)
-  - บัญชี SUSPENDED login ไม่ได้ แสดงข้อความ "บัญชีของคุณถูกระงับ กรุณาติดต่อผู้ดูแลระบบ"
+  - บัญชี SUSPENDED login ไม่ได้ แสดงข้อความ "บัญชีของคุณถูกระงับ กรุณาติดต่อผู้ดูแลระบบ" **เฉพาะเมื่อรหัสผ่านถูก** (รหัสผ่านผิดได้ข้อความเดียวกับกรณีทั่วไป คนอื่นจะได้ไม่รู้ว่าอีเมลนี้มีบัญชี)
+- Logout มีผลเฉพาะเครื่องนี้ เครื่องอื่นยัง login อยู่
 - Token: access 15 นาที, refresh 7 วันแบบ sliding (ได้ refresh token ใหม่อายุ 7 วันทุกครั้งที่ refresh → เปิดแอปอย่างน้อยสัปดาห์ละครั้งจะไม่ถูก logout), rotation, ใช้ refresh token เก่าซ้ำ → เพิกถอนทั้งหมด, เก็บ refresh token แบบ hash
   - **รูปแบบ (9 Dec 2026):** access token = JWT / refresh token = **ค่าสุ่ม opaque** (`crypto.randomBytes(32)` → base64url) ไม่ใช่ JWT — เหตุผล: refresh ต้องเข้า DB ทุกครั้งอยู่แล้ว (rotation, ตรวจใช้ซ้ำ, เพิกถอนตอนระงับบัญชี) ข้อดีของ JWT ที่ตรวจได้โดยไม่เข้า DB จึงไม่ได้ใช้ และไม่ต้องมี secret เพิ่ม
   - **การ hash:** refresh token เก็บเป็น **SHA-256** (ตาราง `RefreshToken.tokenHash` unique) **ไม่ใช้ bcrypt / argon2** — เหตุผล: (1) token สุ่ม 256 bit เดาไม่ได้ ความช้าของ bcrypt ไม่ได้เพิ่มความปลอดภัย (2) ต้องค้นด้วย `WHERE tokenHash = ?` ได้ แต่ bcrypt มี salt สุ่มจึงค้นไม่ได้ (3) bcrypt อ่านแค่ 72 byte แรก token ที่ขึ้นต้นเหมือนกันจะ compare ผ่าน ทำให้ตรวจใช้ซ้ำพัง / **รหัสผ่านยังใช้ bcrypt (cost 10) ตามเดิม** — ห้ามสลับกัน
@@ -384,7 +387,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - เขียน Prisma schema ตาม `docs/erd.md` + migration SQL สำหรับ partial unique index `lower(name)` และ CHECK constraint ที่ Prisma 7 เขียนใน schema ไม่ได้ (ข้อ 8, 11)
   - util กลางใน `packages/shared`: หา "วันนี้" ของ Asia/Bangkok เป็น string `"YYYY-MM-DD"` (ห้ามใช้ `new Date()` ตรงๆ ข้อ 11) + Zod schema อีเมล (trim + lowercase)
   - ตั้ง Tailwind theme ตาม `docs/design-system.md`
-- [ ] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
+- [ ] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด / รันซ้ำได้ทั้งคู่โดยไม่ทับหรือสร้างซ้ำ / อีเมลและรหัสผ่าน ADMIN มาจาก `.env` และ `.env.example` ไม่มีรหัสผ่านจริง) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
 - [ ] 2. Category / PaymentChannel / Transaction CRUD + Pagination + soft delete ตามข้อ 7
 - [ ] 3. Search / Filter (หลายหมวด) + Dashboard A–E (+ หลอดรายจ่าย สถานะมาสคอต และ "!" บน Home ใช้ aggregate เดียวกับ widget A)
 - [ ] 4. RecurringItem + RecurringOccurrence + cron
