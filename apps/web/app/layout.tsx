@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Bangers, IBM_Plex_Sans_Thai, Kanit } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { QueryProvider } from '@/components/query-provider';
 import './globals.css';
 
 // design-system ข้อ 2.1: เปลี่ยนฟอนต์ที่นี่ที่เดียว
@@ -31,7 +32,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="th" className={`${bangers.variable} ${kanit.variable} ${plexThai.variable}`}>
-      <body>{children}</body>
+      <body>
+        <QueryProvider>{children}</QueryProvider>
+      </body>
     </html>
   );
 }

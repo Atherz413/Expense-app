@@ -11,7 +11,7 @@
 
 ## สิ่งที่ต้องมี
 
-- Node.js 24.15 ขึ้นไป (ใช้ major 24)
+- Node.js 24.16 ขึ้นไป (ใช้ major 24)
 - pnpm 12
 - Docker
 
@@ -22,15 +22,20 @@ pnpm install
 
 cp .env.example .env
 cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env
+# เติมค่าที่ว่างใน .env ทั้งสองไฟล์ คำอธิบายอยู่ในไฟล์ (INTERNAL_API_SECRET ต้องเหมือนกัน)
 
 docker compose up -d --wait
 pnpm --filter @expense/api exec prisma migrate deploy
+pnpm --filter @expense/api db:seed
 
 pnpm dev
 ```
 
 - เว็บ: http://localhost:3000
-- API: http://localhost:4000
+- API: http://localhost:4000 (Swagger: http://localhost:4000/docs)
+
+`db:seed` สร้างบัญชี ADMIN จาก `ADMIN_*` ใน `apps/api/.env` และหมวดตั้งต้น 20 หมวด รันซ้ำได้โดยไม่ทับข้อมูลเดิม ส่วนผู้ใช้ทั่วไปสมัครผ่านหน้าเว็บ
 
 ถ้าเครื่องมี Postgres อื่นใช้ port 5432 อยู่ ให้เปลี่ยน `DB_PORT` ใน `.env` เช่น `5433` แล้วแก้ port ใน `DATABASE_URL` และ `TEST_DATABASE_URL` ของ `apps/api/.env` ให้ตรงกัน
 

@@ -1,4 +1,5 @@
 import { LoaderCircle } from 'lucide-react';
+import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -57,6 +58,20 @@ export function Button({
   );
 }
 
+/** หน้าตาเดียวกับ Button แต่พาไปหน้าอื่น (เป็นลิงก์จริง เปิดแท็บใหม่ได้) */
+export function ButtonLink({
+  variant = 'primary',
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
+  return (
+    <Link className={cn(buttonBase, variantClass[variant], className)} {...props}>
+      <ButtonFrame variant={variant}>{children}</ButtonFrame>
+    </Link>
+  );
+}
+
 function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: ReactNode }) {
   switch (variant) {
     case 'primary':
@@ -73,7 +88,7 @@ function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: 
       );
     case 'secondary':
       return (
-        <span className="flex size-full -skew-x-8 items-center justify-center rounded-md border-2 border-ink bg-secondary px-4 shadow-hard-sm group-enabled:group-active:translate-[3px] group-enabled:group-active:shadow-none group-disabled:shadow-none">
+        <span className="flex size-full -skew-x-8 items-center justify-center rounded-md border-2 border-ink bg-secondary px-4 shadow-hard-sm group-not-disabled:group-active:translate-[3px] group-not-disabled:group-active:shadow-none group-disabled:shadow-none">
           <span className="inline-flex skew-x-8 items-center gap-2">{children}</span>
         </span>
       );
@@ -108,7 +123,7 @@ function JaggedFrame({
           edgeClass,
         )}
       />
-      <span className="relative flex size-full items-center justify-center px-6 group-enabled:group-active:translate-1">
+      <span className="relative flex size-full items-center justify-center px-6 group-not-disabled:group-active:translate-1">
         <span aria-hidden className={cn('absolute inset-0', JAGGED_SHAPE, edgeClass)} />
         <span aria-hidden className={cn('absolute inset-[3px]', JAGGED_SHAPE, faceClass)} />
         <span className="relative inline-flex items-center gap-2">{children}</span>

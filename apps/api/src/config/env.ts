@@ -1,11 +1,29 @@
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
-});
+const secretSchema = z.string().min(32);
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
+    /**
+     * จำนวน proxy ที่อยู่หน้า api เช่น load balancer ของ host = 1
+     * ตั้งมากเกินจริงจะทำให้ปลอม IP ผ่าน X-Forwarded-For ได้ จึงเริ่มที่ 0
+     */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+    /** ใช้เซ็น access token */
+    JWT_ACCESS_SECRET: secretSchema,
+    /** ใช้คำนวณ refresh token ใบถัดไป */
+    REFRESH_TOKEN_SECRET: secretSchema,
+    /** รู้กันแค่ api กับ server ของ Next ใช้ยืนยันว่า header IP ของผู้ใช้มาจาก Next จริง */
+    INTERNAL_API_SECRET: secretSchema,
+  })
+  .refine((env) => env.REFRESH_TOKEN_SECRET !== env.JWT_ACCESS_SECRET, {
+    path: ['REFRESH_TOKEN_SECRET'],
+    error: 'must differ from JWT_ACCESS_SECRET',
+  });
 
 export type Env = z.infer<typeof envSchema>;
 
