@@ -15,7 +15,6 @@ type ButtonProps = ComponentProps<'button'> & {
 const buttonBase =
   'group relative inline-flex cursor-pointer items-center justify-center font-heading text-base font-semibold ' +
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ' +
-  // 🔍 รีวิว: design-system ข้อ 5.1 เขียนแค่ "opacity จาง" ไม่ได้ระบุค่า
   'disabled:cursor-not-allowed disabled:opacity-60';
 
 const variantClass: Record<ButtonVariant, string> = {
