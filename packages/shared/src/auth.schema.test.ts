@@ -10,6 +10,11 @@ describe('emailSchema', () => {
     expect(emailSchema.safeParse('abc').success).toBe(false);
   });
 
+  test('an empty email asks for an email instead of saying the format is wrong', () => {
+    const result = emailSchema.safeParse(' ');
+    expect(result.error?.issues.map((issue) => issue.message)).toEqual(['กรุณากรอกอีเมล']);
+  });
+
   // คอลัมน์ User.email เป็น varchar(254)
   test('accepts 254 characters and rejects 255', () => {
     const emailOfLength = (length: number) => {

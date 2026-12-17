@@ -393,7 +393,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - เขียน Prisma schema ตาม `docs/erd.md` + migration SQL สำหรับ partial unique index `lower(name)` และ CHECK constraint ที่ Prisma 7 เขียนใน schema ไม่ได้ (ข้อ 8, 11)
   - util กลางใน `packages/shared`: หา "วันนี้" ของ Asia/Bangkok เป็น string `"YYYY-MM-DD"` (ห้ามใช้ `new Date()` ตรงๆ ข้อ 11) + Zod schema อีเมล (trim + lowercase)
   - ตั้ง Tailwind theme ตาม `docs/design-system.md`
-- [ ] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด / รันซ้ำได้ทั้งคู่โดยไม่ทับหรือสร้างซ้ำ / อีเมลและรหัสผ่าน ADMIN มาจาก `.env` และ `.env.example` ไม่มีรหัสผ่านจริง) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
+- [x] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด / รันซ้ำได้ทั้งคู่โดยไม่ทับหรือสร้างซ้ำ / อีเมลและรหัสผ่าน ADMIN มาจาก `.env` และ `.env.example` ไม่มีรหัสผ่านจริง) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
 - [ ] 2. Category / PaymentChannel / Transaction CRUD + Pagination + soft delete ตามข้อ 7
 - [ ] 3. Search / Filter (หลายหมวด) + Dashboard A–E (+ หลอดรายจ่าย สถานะมาสคอต และ "!" บน Home ใช้ aggregate เดียวกับ widget A)
 - [ ] 4. RecurringItem + RecurringOccurrence + cron

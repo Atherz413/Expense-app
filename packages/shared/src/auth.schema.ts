@@ -13,6 +13,7 @@ export const emailSchema = z
   .string('กรุณากรอกอีเมล')
   .trim()
   .toLowerCase()
+  .min(1, 'กรุณากรอกอีเมล')
   .pipe(z.email('รูปแบบอีเมลไม่ถูกต้อง').max(254, 'อีเมลยาวเกิน 254 ตัวอักษร'));
 
 export const passwordSchema = z
