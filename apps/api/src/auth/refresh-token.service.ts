@@ -20,14 +20,11 @@ export class RefreshTokenService {
 
   async issue(tx: Transaction, userId: string): Promise<string> {
     const token = randomBytes(32).toString('base64url');
-    const now = Date.now();
     await tx.refreshToken.create({
       data: {
         userId,
         tokenHash: hashToken(token),
-        // ใช้นาฬิกาเดียวกับ revokedAt เพราะ revoke() เทียบสองค่านี้กัน
-        createdAt: new Date(now),
-        expiresAt: new Date(now + LIFETIME_MS),
+        expiresAt: new Date(Date.now() + LIFETIME_MS),
       },
     });
     return token;
@@ -47,7 +44,9 @@ export class RefreshTokenService {
       if (row.revokedAt === null) {
         await tx.refreshToken.update({ where: { tokenHash }, data: { revokedAt: new Date(now) } });
       } else if (now - row.revokedAt.getTime() > GRACE_PERIOD_MS) {
-        await this.handleReuse(tx, userId);
+        // ใบที่ถูกหมุนไปนานแล้วโผล่มาอีก แปลว่ามีคนอื่นถือสำเนาอยู่
+        await this.deleteAll(tx, userId);
+        this.logger.warn(`Refresh token reuse detected, logged out every device of user ${userId}`);
         return null;
       }
       return { user: row.user, refreshToken: await this.issue(tx, userId) };
@@ -55,41 +54,15 @@ export class RefreshTokenService {
   }
 
   /**
-   * logout เฉพาะเครื่องนี้ ลบแถวที่เพิ่งถูกหมุนด้วย
-   * ไม่งั้นแท็บที่ยังถือใบก่อนหน้าจะใช้ช่วงผ่อนผันกลับเข้าระบบเอง
+   * logout ทุกเครื่อง (spec ข้อ 11) ลบเฉพาะใบที่ส่งมาไม่พอ เพราะใบที่แยกออกไปในช่วงผ่อนผัน
+   * ไม่มีอะไรใน DB บอกว่ามาจาก login เดียวกัน
    */
-  async revoke(token: string): Promise<void> {
-    const tokenHash = hashToken(token);
-    await this.withLockedOwner(tokenHash, async (tx, userId) => {
-      const graceStart = new Date(Date.now() - GRACE_PERIOD_MS);
-      const row = await tx.refreshToken.findUnique({ where: { tokenHash } });
-      if (row?.revokedAt && row.revokedAt < graceStart) {
-        await this.handleReuse(tx, userId);
-        return null;
-      }
-      await tx.refreshToken.deleteMany({
-        where: {
-          userId,
-          OR: [
-            { tokenHash },
-            { revokedAt: { gte: graceStart } },
-            // ใบที่ส่งมาเพิ่งถูกหมุน แปลว่าใบใหม่ยังส่งไม่ถึงเบราว์เซอร์ ต้องลบใบใหม่นั้นด้วย
-            ...(row?.revokedAt ? [{ createdAt: { gte: row.revokedAt } }] : []),
-          ],
-        },
-      });
-      return null;
-    });
+  async revokeAll(token: string): Promise<void> {
+    await this.withLockedOwner(hashToken(token), (tx, userId) => this.deleteAll(tx, userId));
   }
 
   async deleteAll(tx: Transaction, userId: string): Promise<void> {
     await tx.refreshToken.deleteMany({ where: { userId } });
-  }
-
-  /** ใบที่ถูกหมุนไปนานแล้วโผล่มาอีก แปลว่ามีคนอื่นถือสำเนาอยู่ */
-  private async handleReuse(tx: Transaction, userId: string): Promise<void> {
-    await this.deleteAll(tx, userId);
-    this.logger.warn(`Refresh token reuse detected, logged out every device of user ${userId}`);
   }
 
   private async withLockedOwner<T>(

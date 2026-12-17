@@ -306,12 +306,31 @@ describe('refresh', () => {
 });
 
 describe('logout', () => {
-  test('ends this device only', async () => {
+  test('ends the session on every device', async () => {
     const { refreshToken } = await signUp();
     const other = authSessionSchema.parse((await login()).body);
     expect((await logout(refreshToken)).status).toBe(204);
     expect((await refresh(refreshToken)).status).toBe(401);
+    expect((await refresh(other.refreshToken)).status).toBe(401);
+  });
+
+  test('does not log out other users', async () => {
+    const { refreshToken } = await signUp();
+    const other = await signUp({ email: 'other@mail.com' });
+    await logout(refreshToken);
     await refreshed(other.refreshToken);
+  });
+
+  // ขโมยใช้ใบเก่าในช่วงผ่อนผันแล้วหมุนต่อเอง ใบของขโมยไม่ใช่ใบที่ logout ส่งมา
+  test('ends a session that was split off during the grace period', async () => {
+    const { refreshToken: previous } = await signUp();
+    const { refreshToken: current } = await refreshed(previous);
+    const { refreshToken: split } = await refreshed(previous);
+    const { refreshToken: splitLater } = await refreshed(split);
+    await rotatedAt(previous, ago(MINUTE));
+    await rotatedAt(split, ago(MINUTE));
+    await logout(current);
+    expect((await refresh(splitLater)).status).toBe(401);
   });
 
   test('a tab still holding the previous token cannot log back in', async () => {
@@ -327,14 +346,6 @@ describe('logout', () => {
     const { refreshToken: previous } = await signUp();
     const { refreshToken: current } = await refreshed(previous);
     await logout(previous);
-    expect((await refresh(current)).status).toBe(401);
-  });
-
-  test('an old token rotated more than 30 seconds ago counts as reuse', async () => {
-    const { refreshToken: stolen } = await signUp();
-    const { refreshToken: current } = await refreshed(stolen);
-    await rotatedAt(stolen, ago(31 * SECOND));
-    expect((await logout(stolen)).status).toBe(204);
     expect((await refresh(current)).status).toBe(401);
   });
 
