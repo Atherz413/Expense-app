@@ -1,0 +1,263 @@
+// ตรงกับ docs/erd.md ข้อ 2–4
+// Partial unique index และ CHECK constraint เขียนใน schema นี้ไม่ได้ อยู่ใน migration init (spec ข้อ 8, 11)
+// ทุก relation ต้องกำกับ onDelete: Restrict เพราะค่าเริ่มต้นของ relation ที่เป็น optional คือ SetNull (spec ข้อ 11)
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "cjs"
+  importFileExtension = ""
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum CostType {
+  FIXED
+  FLEXIBLE
+}
+
+enum TransactionSource {
+  MANUAL
+  RECEIPT
+  RECURRING
+  LINE
+  IMPORT
+}
+
+enum ReceiptStatus {
+  UPLOADED
+  PROCESSING
+  EXTRACTED
+  FAILED
+  CONFIRMED
+}
+
+enum RecurringCycle {
+  MONTHLY
+  YEARLY
+}
+
+enum RecurringMode {
+  AUTO
+  REMIND
+}
+
+enum OccurrenceStatus {
+  UPCOMING
+  PAID
+  OVERDUE
+  SKIPPED
+}
+
+enum LineNotificationType {
+  AUTO_PAID
+  DUE_IN_3_DAYS
+  DUE_TODAY
+  OVERDUE
+}
+
+/// ไม่มี deletedAt: ไม่มีการลบผู้ใช้ มีแต่ระงับบัญชี
+model User {
+  id                    String     @id @default(uuid(7)) @db.Uuid
+  email                 String     @unique @db.VarChar(254)
+  name                  String     @db.VarChar(50)
+  passwordHash          String     @db.VarChar(60)
+  role                  Role       @default(USER)
+  status                UserStatus @default(ACTIVE)
+  failedLoginCount      Int        @default(0)
+  lockedUntil           DateTime?  @db.Timestamptz(3)
+  lineUserId            String?    @unique @db.VarChar(33)
+  lineLinkCode          String?    @unique @db.Char(6)
+  lineLinkCodeExpiresAt DateTime?  @db.Timestamptz(3)
+  createdAt             DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime   @updatedAt @db.Timestamptz(3)
+
+  refreshTokens   RefreshToken[]
+  categories      Category[]
+  paymentChannels PaymentChannel[]
+  transactions    Transaction[]
+  receipts        Receipt[]
+  recurringItems  RecurringItem[]
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  /// SHA-256 hex ของ token สุ่ม ไม่ใช่ bcrypt เพราะต้องค้นด้วยค่านี้
+  tokenHash String    @unique @db.Char(64)
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId])
+}
+
+/// ชุดหมวดที่คัดลอกเป็น Category ตอนสมัคร (ไม่ใช่ FK) ไม่มี "ไม่ระบุหมวด" ในตารางนี้
+/// Partial unique: (type, lower(name))
+model DefaultCategory {
+  id        String          @id @default(uuid(7)) @db.Uuid
+  name      String          @db.VarChar(30)
+  type      TransactionType
+  costType  CostType?
+  sortOrder Int
+  createdAt DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime?       @db.Timestamptz(3)
+}
+
+/// Partial unique: (userId, type, lower(name))
+model Category {
+  id          String          @id @default(uuid(7)) @db.Uuid
+  userId      String          @db.Uuid
+  name        String          @db.VarChar(30)
+  type        TransactionType
+  costType    CostType?
+  /// true เฉพาะ "ไม่ระบุหมวด"
+  isProtected Boolean         @default(false)
+  sortOrder   Int
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?       @db.Timestamptz(3)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions   Transaction[]
+  recurringItems RecurringItem[]
+  receipts       Receipt[]
+}
+
+/// Partial unique: (userId, lower(name))
+model PaymentChannel {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @db.Uuid
+  name      String    @db.VarChar(30)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions   Transaction[]
+  recurringItems RecurringItem[]
+}
+
+model Transaction {
+  id               String            @id @default(uuid(7)) @db.Uuid
+  userId           String            @db.Uuid
+  type             TransactionType
+  amount           Decimal           @db.Decimal(12, 2)
+  /// วันตามปฏิทิน API รับ/ส่งเป็น "YYYY-MM-DD"
+  date             DateTime          @db.Date
+  note             String?           @db.VarChar(200)
+  categoryId       String            @db.Uuid
+  paymentChannelId String?           @db.Uuid
+  source           TransactionSource @default(MANUAL)
+  /// ยังไม่มีตาราง ImportBatch จึงยังไม่เป็น FK
+  importBatchId    String?           @db.Uuid
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?         @db.Timestamptz(3)
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category            Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  paymentChannel      PaymentChannel?      @relation(fields: [paymentChannelId], references: [id], onDelete: Restrict)
+  receipt             Receipt?
+  recurringOccurrence RecurringOccurrence?
+
+  @@index([userId, date])
+  @@index([categoryId])
+  @@index([paymentChannelId])
+}
+
+model Receipt {
+  /// api สร้าง id เองก่อนเขียน DB เพราะ imageKey ใช้ id นี้
+  id            String        @id @default(uuid(7)) @db.Uuid
+  userId        String        @db.Uuid
+  imageKey      String        @db.VarChar(255)
+  status        ReceiptStatus @default(UPLOADED)
+  retryCount    Int           @default(0)
+  aiAmount      Decimal?      @db.Decimal(12, 2)
+  aiDate        DateTime?     @db.Date
+  aiMerchant    String?       @db.VarChar(200)
+  aiCategoryId  String?       @db.Uuid
+  transactionId String?       @unique @db.Uuid
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?     @db.Timestamptz(3)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  aiCategory  Category?    @relation(fields: [aiCategoryId], references: [id], onDelete: Restrict)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt])
+  @@index([userId, status])
+}
+
+/// Partial unique: (userId, lower(name))
+model RecurringItem {
+  id               String         @id @default(uuid(7)) @db.Uuid
+  userId           String         @db.Uuid
+  name             String         @db.VarChar(50)
+  amount           Decimal        @db.Decimal(12, 2)
+  categoryId       String         @db.Uuid
+  paymentChannelId String?        @db.Uuid
+  cycle            RecurringCycle
+  dueDay           Int            @db.SmallInt
+  dueMonth         Int?           @db.SmallInt
+  mode             RecurringMode
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+  deletedAt        DateTime?      @db.Timestamptz(3)
+
+  user           User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  category       Category              @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  paymentChannel PaymentChannel?       @relation(fields: [paymentChannelId], references: [id], onDelete: Restrict)
+  occurrences    RecurringOccurrence[]
+}
+
+/// Partial unique: (recurringItemId, dueDate)
+model RecurringOccurrence {
+  id              String           @id @default(uuid(7)) @db.Uuid
+  recurringItemId String           @db.Uuid
+  dueDate         DateTime         @db.Date
+  status          OccurrenceStatus @default(UPCOMING)
+  transactionId   String?          @unique @db.Uuid
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?        @db.Timestamptz(3)
+
+  recurringItem     RecurringItem      @relation(fields: [recurringItemId], references: [id], onDelete: Restrict)
+  transaction       Transaction?       @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+  lineNotifications LineNotification[]
+
+  @@index([status, dueDate])
+}
+
+/// แถวที่มีอยู่ = "ส่งสำเร็จแล้ว หรือไม่ต้องส่ง" ส่งไม่สำเร็จไม่บันทึก
+model LineNotification {
+  id           String               @id @default(uuid(7)) @db.Uuid
+  occurrenceId String               @db.Uuid
+  type         LineNotificationType
+  sentAt       DateTime             @db.Timestamptz(3)
+
+  occurrence RecurringOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Restrict)
+
+  @@unique([occurrenceId, type])
+}

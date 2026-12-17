@@ -1,0 +1,10 @@
+# เอกสารจัดรูปแบบด้วยมือ ไม่ให้ Prettier แก้ทั้งไฟล์
+docs/
+CLAUDE.md
+
+pnpm-lock.yaml
+dist/
+.next/
+next-env.d.ts
+coverage/
+apps/api/src/generated/

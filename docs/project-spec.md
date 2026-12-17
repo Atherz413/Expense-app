@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.28 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `claude/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.30 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -24,12 +24,12 @@
 | Styling | Tailwind CSS | mobile-first |
 | Form & Validation | React Hook Form + Zod | ใช้ schema จาก `packages/shared` ร่วมกับ api |
 | Data Fetching | TanStack Query + Axios | |
-| Backend | NestJS | |
-| Database | PostgreSQL | relation ชัด, ต้องใช้ DB transaction และ Decimal |
+| Backend | NestJS **12** | เลือก 17 Dec 2026 — validate request ด้วย Zod schema จาก `packages/shared` ผ่าน `StandardSchemaValidationPipe` ที่มีในตัว (ไม่ใช้ `class-validator` / `nestjs-zod`) / แอปเป็น CommonJS |
+| Database | PostgreSQL **18** | relation ชัด, ต้องใช้ DB transaction และ Decimal |
 | ORM | Prisma **7** | เลือก 17 Dec 2026 — ต้องล็อกเวอร์ชัน 7 ใน `package.json` (`prisma` + `@prisma/client`) เพราะ `npm install prisma` ตอนนี้ได้ Prisma 8 / เหตุผล: Prisma 8 ยังเป็น release candidate และเปลี่ยน query API ทั้งชุด (เช็ค 17 Dec 2026) / ผลต่อ id และ index ดูข้อ 8, 11 |
 | Authentication | JWT + Auth.js | NestJS ออกและตรวจ token ฝ่ายเดียว: **access token = JWT** (verify ด้วยลายเซ็น ไม่ต้องเข้า DB) / **refresh token = ค่าสุ่ม (opaque) ไม่ใช่ JWT** หมุนเวียนและตรวจกับ DB (รายละเอียดข้อ 11) / Auth.js v5 Credentials ฝั่ง Next ถือ token ใน session |
 | API Documentation | Swagger (`@nestjs/swagger`) | |
-| Testing | Jest (api), Vitest (web) | |
+| Testing | Jest (api), Vitest (web) | NestJS 12 เป็น ESM ล้วน → script test ของ api ต้องตั้ง `NODE_OPTIONS=--experimental-vm-modules` (ทดลองแล้ว 17 Dec 2026, Node 24.23 + Jest 30.5.2) |
 | Version Control | Git + GitHub | Conventional Commits |
  
 ### เพิ่มเติมจากข้อกำหนด
@@ -54,7 +54,7 @@
 - เข้าส่วนที่ role ไม่มีสิทธิ์: API → 403 / หน้าเว็บ redirect: Guest เข้าหน้าที่ต้อง login → /login, USER เข้า /admin → Home, ADMIN เข้าหน้าบันทึกรายการ → /admin
  
 ## 5. Entities (ไม่นับ Auth)
-> ตาราง / field / index / relation ทั้งหมดของ ER (ยืนยันแล้ว 9 Dec 2026) อยู่ใน `claude/ERD session.md` — ข้อนี้สรุปเฉพาะ field สำคัญ / ทุกตารางใช้ id เป็น **UUID v7** (ข้อ 11)
+> ตาราง / field / index / relation ทั้งหมดของ ER (ยืนยันแล้ว 9 Dec 2026) อยู่ใน `docs/erd.md` — ข้อนี้สรุปเฉพาะ field สำคัญ / ทุกตารางใช้ id เป็น **UUID v7** (ข้อ 11)
  
 | Entity | หน้าที่ | Field สำคัญ |
 |---|---|---|
@@ -326,7 +326,8 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - **วันตามปฏิทิน** — `Transaction.date`, `RecurringOccurrence.dueDate`, `Receipt.aiDate`: เก็บเป็น `date` (ไม่มีเวลา) และรับ/ส่งใน API เป็น string `"YYYY-MM-DD"` / เหตุผล: ถ้าเก็บเป็น timestamp UTC รายการวันที่ 1 Dec 2026 เวลา 00:30 ไทย จะกลายเป็น 30 Nov 17:30 UTC แล้วไปอยู่ในเดือน Nov
   - **timestamp อื่นทั้งหมด** (`createdAt`, `updatedAt`, `deletedAt`, `lockedUntil`, `expiresAt`, `sentAt` ฯลฯ): `timestamptz` เก็บเป็น UTC และส่งใน API เป็น ISO 8601
   - คำนวณ "วันนี้" / เดือน / ลิมิตรายวัน ตาม Asia/Bangkok — **ต้องแปลงเวลาปัจจุบันเป็น string วันที่ของ Asia/Bangkok ก่อนเสมอ ห้ามใช้ `new Date()` ตรงๆ** (ช่วง 00:00–06:59 เวลาไทย วันที่ UTC ยังเป็นเมื่อวาน วันจะเลื่อน) — ทำเป็น util กลางใน `packages/shared` ตอน Phase 0
-- CHECK constraint ใน DB (ชั้นสุดท้ายหลัง Zod, เขียนใน migration SQL): `costType` เป็น null ⇔ type = INCOME / `dueMonth` เป็น null ⇔ cycle = MONTHLY / `amount` 0.01 – 9,999,999.99
+- CHECK constraint ใน DB (ชั้นสุดท้ายหลัง Zod, เขียนใน migration SQL): `costType` เป็น null ⇔ type = INCOME / `dueMonth` เป็น null ⇔ cycle = MONTHLY / `amount` 0.01 – 9,999,999.99 / `dueDay` 1–31 / `dueMonth` 1–12 / `Receipt.retryCount` 0–3
+- **FK ทุกเส้นใช้ `onDelete: Restrict`** เขียนกำกับใน Prisma schema ทุก relation รวมที่เป็น optional (`paymentChannelId`, `aiCategoryId`, `transactionId`) เพราะ Prisma ใช้ `SetNull` เป็นค่าเริ่มต้นของ relation ที่เป็น optional / การลบในแอปเป็น soft delete ตามข้อ 7 กฎนี้กันการลบแถวจริงโดยไม่ตั้งใจ
 - Rate limit: ทั่วไป 100 req/นาที/IP, login + sign-up 10 req/นาที/IP
 - Error response รูปแบบเดียว: `statusCode`, `error`, `message`, `details?`, `timestamp`, `path`
 - Pagination: request ใช้ `page` + `limit` / response รูปแบบเดียวทุก endpoint: `data`, `total` (จำนวนทั้งหมดที่ตรง filter), `totalPages`
@@ -338,17 +339,17 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - วันที่: `D MMM YYYY` แบบ ค.ศ. + ชื่อเดือนอังกฤษย่อ เช่น "1 Dec 2026" / เดือนอย่างเดียว เช่น "Dec 2026" / ไม่ใช้ พ.ศ. และไม่ใช้ชื่อเดือนภาษาไทย
   - เงิน: ฿ + คั่นหลักพัน + ทศนิยม 2 ตำแหน่งเสมอ เช่น "฿1,234.50", "฿419.00" / **ยกเว้นจุดเดียว:** หลอดรายจ่ายใน header ของ Home แสดง `8,450 / 25,000` (ไม่มี ฿ ไม่มีทศนิยม ปัดเศษปกติ ดูข้อ 10 Home)
   - หมายเหตุ: เป็นรูปแบบ**การแสดงผล**เท่านั้น ข้อมูลใน API / DB เป็นไปตามข้อ 11 (วันตามปฏิทิน `"YYYY-MM-DD"`, timestamp ISO 8601 UTC) และเงินเป็น Decimal ตามข้อ 5
-  - สี / เครื่องหมาย + − ของยอดเงิน และสีของสถานะต่างๆ อยู่ใน `claude/design-system.md`
+  - สี / เครื่องหมาย + − ของยอดเงิน และสีของสถานะต่างๆ อยู่ใน `docs/design-system.md`
 - Performance:
   - หน้ารายการ/ค้นหา Transaction ตอบภายใน 500 ms (p95) ที่ 10,000 Transaction ต่อผู้ใช้ → มี index (userId, date)
   - Dashboard โหลดภายใน 1 วินาที → คำนวณด้วย aggregate ใน DB ไม่ดึงทุกรายการมาคิดในแอป
   - สถานะสลิป: หน้าเว็บ poll ทุก 2 วินาทีระหว่าง PROCESSING (TanStack Query `refetchInterval`) หยุดเมื่อสถานะเปลี่ยน
 - Responsive: ใช้ได้ตั้งแต่มือถือกว้าง 360 px ถึง desktop (mobile-first)
-- Security: Helmet, CORS อนุญาตเฉพาะ origin ของ web, รูปสลิปอยู่ใน private bucket เข้าถึงได้ผ่าน presigned URL อายุสั้นหลังตรวจเจ้าของเท่านั้น, validation ทั้งฝั่ง web (Zod) และ api (DTO, whitelist field), ไม่บันทึก token / รหัสผ่านลง log, secret ทั้งหมดอยู่ใน env
+- Security: Helmet, CORS อนุญาตเฉพาะ origin ของ web, รูปสลิปอยู่ใน private bucket เข้าถึงได้ผ่าน presigned URL อายุสั้นหลังตรวจเจ้าของเท่านั้น, validation ทั้งฝั่ง web และ api ด้วย Zod schema เดียวกัน (api: `z.object()` ตัด field ที่ไม่อยู่ใน schema ทิ้ง = whitelist), ไม่บันทึก token / รหัสผ่านลง log, secret ทั้งหมดอยู่ใน env
 - API: REST, แยก module ตาม domain, ทุก endpoint มี Swagger decorator
 - Code quality: ESLint + Prettier
 - Git: GitHub, Conventional Commits (feat:, fix:, ...)
-- Test: unit test ของ business rule ใน service (Jest), component หลัก (Vitest), e2e test flow Auth
+- Test: DB test ใช้ database แยก `expense_test` สร้างด้วย `prisma migrate deploy` / `migrate reset` **ห้ามใช้ `db push`** (partial unique index และ CHECK ที่เป็น raw SQL จะไม่ถูกสร้าง) ล้างข้อมูลด้วย `TRUNCATE ... CASCADE` / unit test ของ business rule ใน service (Jest), component หลัก (Vitest), e2e test flow Auth
 - Docs: README อธิบายวิธีรันด้วย docker-compose, Swagger ทุก endpoint
  
 ## 12. Out of scope
@@ -374,16 +375,16 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 | งาน | กำหนดส่ง | หมายเหตุ |
 |---|---|---|
 | SRS Document | อังคาร 8 ธ.ค. 2569 (เป้า 5 ธ.ค.) | **อนุมัติแล้ว 8 Dec 2026** / ยังมีจุดที่ต้องแก้ตาม spec ที่เปลี่ยนหลังส่ง (ดู session-guide ข้อ 1.1) |
-| ER Diagram | ศุกร์ 11 ธ.ค. 2569 | วาดด้วย **draw.io** (ผู้ใช้วาดเอง) / รายละเอียด**ยืนยันแล้ว 9 Dec 2026** อยู่ใน `claude/ERD session.md` |
-| Figma | อังคาร 15 ธ.ค. 2569 | ร่าง user flow / wireframe / ทำ design system ก่อน (`claude/design-system.md`) / มาสคอตใช้ placeholder จนกว่าผู้ใช้วาดเสร็จ |
+| ER Diagram | ศุกร์ 11 ธ.ค. 2569 | วาดด้วย **draw.io** (ผู้ใช้วาดเอง) / รายละเอียด**ยืนยันแล้ว 9 Dec 2026** อยู่ใน `docs/erd.md` |
+| Figma | อังคาร 15 ธ.ค. 2569 | ร่าง user flow / wireframe / ทำ design system ก่อน (`docs/design-system.md`) / มาสคอตใช้ placeholder จนกว่าผู้ใช้วาดเสร็จ |
  
 ### ช่วงพัฒนา
-- [ ] 0. Setup monorepo, Prisma, docker-compose (Postgres), ESLint/Prettier, Git
+- [x] 0. Setup monorepo, Prisma, docker-compose (Postgres), ESLint/Prettier, Git
   - ใช้ **Prisma 7** (เลือก 17 Dec 2026) — ล็อกเวอร์ชันใน `package.json` / id ใช้ `@default(uuid(7))` (ข้อ 3, 11)
-  - เขียน Prisma schema ตาม `claude/ERD session.md` + migration SQL สำหรับ partial unique index `lower(name)` และ CHECK constraint ที่ Prisma 7 เขียนใน schema ไม่ได้ (ข้อ 8, 11)
+  - เขียน Prisma schema ตาม `docs/erd.md` + migration SQL สำหรับ partial unique index `lower(name)` และ CHECK constraint ที่ Prisma 7 เขียนใน schema ไม่ได้ (ข้อ 8, 11)
   - util กลางใน `packages/shared`: หา "วันนี้" ของ Asia/Bangkok เป็น string `"YYYY-MM-DD"` (ห้ามใช้ `new Date()` ตรงๆ ข้อ 11) + Zod schema อีเมล (trim + lowercase)
-  - ตั้ง Tailwind theme ตาม `claude/design-system.md`
-- [ ] 1. Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
+  - ตั้ง Tailwind theme ตาม `docs/design-system.md`
+- [ ] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
 - [ ] 2. Category / PaymentChannel / Transaction CRUD + Pagination + soft delete ตามข้อ 7
 - [ ] 3. Search / Filter (หลายหมวด) + Dashboard A–E (+ หลอดรายจ่าย สถานะมาสคอต และ "!" บน Home ใช้ aggregate เดียวกับ widget A)
 - [ ] 4. RecurringItem + RecurringOccurrence + cron

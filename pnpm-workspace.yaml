@@ -1,0 +1,15 @@
+packages:
+  - apps/*
+  - packages/*
+
+catalog:
+  '@types/node': 24.19.5
+  typescript: 6.0.3
+  vitest: 5.1.2
+  zod: 4.6.7
+
+# package ที่อนุญาต (true) หรือไม่อนุญาต (false) ให้รัน install script
+allowBuilds:
+  '@parcel/watcher': false # มี binary สำเร็จรูปอยู่แล้ว
+  '@prisma/engines': true # ดาวน์โหลด schema engine ที่ prisma migrate ใช้
+  prisma: true

@@ -1,0 +1,118 @@
+import { LoaderCircle } from 'lucide-react';
+import type { ComponentProps, ReactNode } from 'react';
+import { cn } from '@/lib/utils';
+
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link' | 'icon';
+
+type ButtonProps = ComponentProps<'button'> & {
+  variant?: ButtonVariant;
+  /** กดไม่ได้ระหว่างบันทึก กันการกดสองครั้งแล้วได้รายการซ้ำ */
+  loading?: boolean;
+  /** ข้อความตอน loading เช่น "กำลังบันทึก..." */
+  loadingText?: string;
+};
+
+const buttonBase =
+  'group relative inline-flex cursor-pointer items-center justify-center font-heading text-base font-semibold ' +
+  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ' +
+  'disabled:cursor-not-allowed disabled:opacity-60';
+
+const variantClass: Record<ButtonVariant, string> = {
+  primary: 'h-12 text-primary-foreground',
+  danger: 'h-12 text-destructive',
+  secondary: 'h-11 text-secondary-foreground',
+  link: 'min-h-11 text-primary underline underline-offset-4',
+  icon: 'size-11',
+};
+
+export function Button({
+  variant = 'primary',
+  loading = false,
+  loadingText,
+  type = 'button',
+  disabled,
+  className,
+  children,
+  ...props
+}: ButtonProps) {
+  const content = loading ? (
+    <>
+      <LoaderCircle aria-hidden className="size-5 animate-spin" />
+      {loadingText ?? children}
+    </>
+  ) : (
+    children
+  );
+
+  return (
+    <button
+      type={type}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cn(buttonBase, variantClass[variant], className)}
+      {...props}
+    >
+      <ButtonFrame variant={variant}>{content}</ButtonFrame>
+    </button>
+  );
+}
+
+function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: ReactNode }) {
+  switch (variant) {
+    case 'primary':
+      return (
+        <JaggedFrame edgeClass="bg-ink" faceClass="bg-primary">
+          {children}
+        </JaggedFrame>
+      );
+    case 'danger':
+      return (
+        <JaggedFrame edgeClass="bg-destructive" faceClass="bg-card">
+          {children}
+        </JaggedFrame>
+      );
+    case 'secondary':
+      return (
+        <span className="flex size-full -skew-x-8 items-center justify-center rounded-md border-2 border-ink bg-secondary px-4 shadow-hard-sm group-enabled:group-active:translate-[3px] group-enabled:group-active:shadow-none group-disabled:shadow-none">
+          <span className="inline-flex skew-x-8 items-center gap-2">{children}</span>
+        </span>
+      );
+    default:
+      return <span className="inline-flex items-center gap-2">{children}</span>;
+  }
+}
+
+/** ทรงหยัก 4 มุม (design-system ข้อ 3.1 #4) เปลี่ยนทรงปุ่มหลักและปุ่มอันตรายที่นี่ที่เดียว */
+const JAGGED_SHAPE = '[clip-path:polygon(3%_0,100%_6%,97%_100%,0_94%)]';
+
+/**
+ * clip-path ตัด border และ box-shadow ทิ้ง จึงวาดเป็น 3 ชั้นทรงเดียวกัน: เงา ขอบ พื้น
+ * ตอนกด ขอบกับพื้นเลื่อนไปทับเงาพอดี เงาจึงหายไปเอง
+ */
+function JaggedFrame({
+  edgeClass,
+  faceClass,
+  children,
+}: {
+  edgeClass: string;
+  faceClass: string;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(
+          'absolute inset-0 translate-1 group-disabled:hidden',
+          JAGGED_SHAPE,
+          edgeClass,
+        )}
+      />
+      <span className="relative flex size-full items-center justify-center px-6 group-enabled:group-active:translate-1">
+        <span aria-hidden className={cn('absolute inset-0', JAGGED_SHAPE, edgeClass)} />
+        <span aria-hidden className={cn('absolute inset-[3px]', JAGGED_SHAPE, faceClass)} />
+        <span className="relative inline-flex items-center gap-2">{children}</span>
+      </span>
+    </>
+  );
+}

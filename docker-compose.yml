@@ -1,0 +1,21 @@
+services:
+  db:
+    image: postgres:18.7
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: expense
+      POSTGRES_PASSWORD: expense
+      POSTGRES_DB: expense
+    ports:
+      - '127.0.0.1:${DB_PORT:-5432}:5432'
+    volumes:
+      # image 18 ขึ้นไปใช้ path นี้ ไม่ใช่ /var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U expense -d expense']
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  db-data:

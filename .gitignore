@@ -4,6 +4,7 @@ node_modules/
 
 # build output
 .next/
+next-env.d.ts
 dist/
 build/
 out/
@@ -31,3 +32,9 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 !.vscode/settings.json
+
+# prisma client (สร้างใหม่ด้วย prisma generate)
+apps/api/src/generated/
+
+# scratch
+.superpowers/
