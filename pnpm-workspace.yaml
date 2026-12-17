@@ -11,3 +11,5 @@ catalog:
 # package ที่อนุญาต (true) หรือไม่อนุญาต (false) ให้รัน install script
 allowBuilds:
   '@parcel/watcher': false # มี binary สำเร็จรูปอยู่แล้ว
+  '@prisma/engines': true # ดาวน์โหลด schema engine ที่ prisma migrate ใช้
+  prisma: true
