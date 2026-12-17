@@ -15,7 +15,7 @@
 | **D1** | ชนิดของ id | **UUID v7** ทุกตาราง (`uuid` ใน Postgres) | id ของ Receipt ที่สร้างฝั่ง api ใช้ UUID v7 เหมือนกัน / v7 เรียงตามเวลา index ไม่กระจาย / syntax Prisma 7: `@default(uuid(7))` (ใช้ Prisma 7 ตาม spec v2.28) | ข้อ 5, 11 |
 | **D2** | `Transaction.date`, `RecurringOccurrence.dueDate`, `Receipt.aiDate` | เก็บเป็น **`date`** (ไม่มีเวลา) และรับ/ส่งใน API เป็น `"YYYY-MM-DD"` | timestamp อื่นทั้งหมดเป็น `timestamptz` UTC / **Phase 0:** หา "วันนี้" จาก Asia/Bangkok เป็น string ก่อนเสมอ ห้ามใช้ `new Date()` ตรงๆ (ช่วง 00:00–06:59 เวลาไทย วันที่จะเลื่อน) / ตัวอย่าง: 1 Dec 2026 00:30 ไทย = 30 Nov 17:30 UTC | ข้อ 11, 11.1, 13 |
 | **D3** | ล็อกบัญชีเมื่อ login ผิด | `failedLoginCount` + `lockedUntil` ใน **User** | **เมื่อ `lockedUntil` หมดเวลา รีเซ็ต `failedLoginCount = 0` ก่อนนับใหม่** / ผิดครบ 5 → `lockedUntil = now + 15 นาที` / login สำเร็จ → รีเซ็ต | ข้อ 11 |
-| **D4** | Refresh token | ตาราง **RefreshToken** / token เป็น**ค่าสุ่ม opaque** ไม่ใช่ JWT / `tokenHash` แบบ **SHA-256** (ไม่ใช้ bcrypt / argon2) | ค้นด้วย hash ได้ / token สุ่ม 256 bit เดาไม่ได้ / bcrypt ตัดที่ 72 byte / reuse: เจอ token ที่มี `revokedAt` → เพิกถอนทุก token ของ user / รหัสผ่านยังใช้ bcrypt | ข้อ 3, 5, 11 (v2.18) |
+| **D4** | Refresh token | ตาราง **RefreshToken** / token เป็น**ค่าสุ่ม opaque** ไม่ใช่ JWT / `tokenHash` แบบ **SHA-256** (ไม่ใช้ bcrypt / argon2) | ค้นด้วย hash ได้ / token สุ่ม 256 bit เดาไม่ได้ / bcrypt ตัดที่ 72 byte / reuse: เจอ token ที่ `revokedAt` เกิน 30 วินาที → ลบทุก token ของ user (spec v2.32) / รหัสผ่านยังใช้ bcrypt | ข้อ 3, 5, 11 (v2.18) |
 | **D5** | รหัสผูก LINE | `lineLinkCode` (6 หลัก, unique) + `lineLinkCodeExpiresAt` ใน **User** | **สุ่มใหม่ถ้ารหัสชน unique** / **webhook ค้นต้องเช็ค `lineLinkCodeExpiresAt > now` ด้วย** / ขอใหม่เขียนทับ / ใช้แล้วตั้งเป็น null / เก็บค่าตรงๆ ไม่ hash | ข้อ 10 F2 |
 | **D6** | บันทึกการแจ้งเตือน LINE | ตาราง **LineNotification** + unique (`occurrenceId`, `type`) / แถว = **"ส่งสำเร็จแล้ว หรือไม่ต้องส่ง"** (v2.20) | ส่งไม่สำเร็จลง app log (ไม่ลงตาราง) แล้วรอบ 09:00 ถัดไปส่งให้ตามกฎส่งย้อนหลัง / **รอบ AUTO ที่ลงบัญชีในวันที่สร้างรายการประจำ → insert แถว AUTO_PAID (`sentAt` = now) ใน DB transaction เดียวกับการลงบัญชี** กันงานส่งย้อนหลังวันถัดไปส่ง "ลงบัญชีให้แล้ว" ซึ่งขัดกับกฎ "ไม่ส่ง LINE รอบที่เกิดในวันที่สร้าง" / REMIND ไม่ต้องทำอะไร (DUE_TODAY ที่เลยวันไม่ส่งอยู่แล้ว / OVERDUE วันถัดไปควรส่ง) | ข้อ 5, 10 F2 (v2.20) |
 | **D7** | ชื่อห้ามซ้ำแบบไม่นับรายการที่ลบแล้ว | **partial unique index** บน `lower(name)` `WHERE "deletedAt" IS NULL` **+** ตรวจใน service (error ภาษาไทย) | ใช้กับ Category, PaymentChannel, RecurringItem, DefaultCategory / ใช้ **Prisma 7** (spec v2.28): partial index เป็น preview (`partialIndexes`) และยังไม่รองรับ expression `lower(name)` → เขียน raw SQL ใน migration ไม่เปิด preview (เช็ค 17 Dec 2026) | ข้อ 8, 13 |
@@ -75,7 +75,7 @@
 | userId | uuid | FK → User | index |
 | tokenHash | char(64) | UK | SHA-256 hex ของ token สุ่ม (opaque ไม่ใช่ JWT) (D4) |
 | expiresAt | timestamptz | | +7 วัน (sliding) |
-| revokedAt | timestamptz? | | ถูกหมุนหรือเพิกถอนแล้ว |
+| revokedAt | timestamptz? | | ถูกหมุนแล้ว (การยกเลิกแบบอื่นลบแถวทิ้ง spec v2.32) |
 | createdAt | timestamptz | | ไม่มี updatedAt |
  
 ### DefaultCategory

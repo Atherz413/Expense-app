@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.31 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.32 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -322,7 +322,11 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - Token: access 15 นาที, refresh 7 วันแบบ sliding (ได้ refresh token ใหม่อายุ 7 วันทุกครั้งที่ refresh → เปิดแอปอย่างน้อยสัปดาห์ละครั้งจะไม่ถูก logout), rotation, ใช้ refresh token เก่าซ้ำ → เพิกถอนทั้งหมด, เก็บ refresh token แบบ hash
   - **รูปแบบ (9 Dec 2026):** access token = JWT / refresh token = **ค่าสุ่ม opaque** (`crypto.randomBytes(32)` → base64url) ไม่ใช่ JWT — เหตุผล: refresh ต้องเข้า DB ทุกครั้งอยู่แล้ว (rotation, ตรวจใช้ซ้ำ, เพิกถอนตอนระงับบัญชี) ข้อดีของ JWT ที่ตรวจได้โดยไม่เข้า DB จึงไม่ได้ใช้ และไม่ต้องมี secret เพิ่ม
   - **การ hash:** refresh token เก็บเป็น **SHA-256** (ตาราง `RefreshToken.tokenHash` unique) **ไม่ใช้ bcrypt / argon2** — เหตุผล: (1) token สุ่ม 256 bit เดาไม่ได้ ความช้าของ bcrypt ไม่ได้เพิ่มความปลอดภัย (2) ต้องค้นด้วย `WHERE tokenHash = ?` ได้ แต่ bcrypt มี salt สุ่มจึงค้นไม่ได้ (3) bcrypt อ่านแค่ 72 byte แรก token ที่ขึ้นต้นเหมือนกันจะ compare ผ่าน ทำให้ตรวจใช้ซ้ำพัง / **รหัสผ่านยังใช้ bcrypt (cost 10) ตามเดิม** — ห้ามสลับกัน
-  - การตรวจใช้ซ้ำ: เจอ token ที่มี `revokedAt` แล้ว → เพิกถอนทุก token ของ user นั้น
+  - **`revokedAt` = "ถูกหมุนแล้ว" อย่างเดียว (17 Dec 2026)** การยกเลิกแบบอื่นทุกแบบ**ลบแถวทิ้ง** จึงแยกกันได้โดยไม่ต้องเพิ่ม field
+  - **ตอน refresh:** ไม่เจอแถว / หมดอายุ / บัญชีถูกระงับ → 401 / `revokedAt` ว่าง → หมุนตามปกติ / `revokedAt` ไม่เกิน **30 วินาที** → ผ่อนผัน ออกใบใหม่ให้โดยไม่เลื่อน `revokedAt` (กรณี 2 แท็บ refresh พร้อมกัน หรือเน็ตหลุดระหว่างรอคำตอบ) / เกิน 30 วินาที → ถือว่าถูกขโมย ลบทุกแถวของ user + บันทึก log (ไม่มีค่า token) → 401
+  - **Logout:** ลบแถวของเครื่องนั้น + แถวของ user ที่เพิ่งหมุนไม่เกิน 30 วินาที (ไม่งั้นแท็บที่ค้างอยู่จะใช้ช่วงผ่อนผันกลับเข้าระบบเอง) / **ระงับบัญชี:** ลบทุกแถวของ user
+  - refresh / logout / ระงับ ล็อกแถว `User` ใน DB transaction ก่อนเสมอ ให้คำสั่งที่มาพร้อมกันทำทีละคำสั่ง
+  - **cron 00:05 (Asia/Bangkok)** ลบแถวที่ `expiresAt < now` เพราะแถวที่ถูกหมุนแล้วเพิ่มขึ้นทุกครั้งที่ refresh
 - ค่าใช้จ่าย AI: เติมเงินใน Claude Console แบบปิด auto-reload เพื่อให้ยอดเติมเป็นเพดานค่าใช้จ่าย
 - **id:** ทุกตารางใช้ **UUID v7** (`uuid` ใน Postgres, เรียงตามเวลา index ไม่กระจาย) รวม Receipt ที่สร้าง id ฝั่ง api / syntax Prisma 7: `@default(uuid(7))`
 - **เวลาและวันที่ (แยก 2 แบบให้ชัด):**
@@ -332,6 +336,8 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - CHECK constraint ใน DB (ชั้นสุดท้ายหลัง Zod, เขียนใน migration SQL): `costType` เป็น null ⇔ type = INCOME / `dueMonth` เป็น null ⇔ cycle = MONTHLY / `amount` 0.01 – 9,999,999.99 / `dueDay` 1–31 / `dueMonth` 1–12 / `Receipt.retryCount` 0–3
 - **FK ทุกเส้นใช้ `onDelete: Restrict`** เขียนกำกับใน Prisma schema ทุก relation รวมที่เป็น optional (`paymentChannelId`, `aiCategoryId`, `transactionId`) เพราะ Prisma ใช้ `SetNull` เป็นค่าเริ่มต้นของ relation ที่เป็น optional / การลบในแอปเป็น soft delete ตามข้อ 7 กฎนี้กันการลบแถวจริงโดยไม่ตั้งใจ
 - Rate limit: ทั่วไป 100 req/นาที/IP, login + sign-up 10 req/นาที/IP
+  - **IP จริงของผู้ใช้ (17 Dec 2026):** login และ refresh วิ่งผ่าน server ของ Next → Next ส่ง IP ใน header `x-client-ip` พร้อม `x-internal-secret` (env `INTERNAL_API_SECRET` ทั้งสองฝั่ง) / api เทียบ secret ด้วย `crypto.timingSafeEqual` ไม่ตรงหรือไม่มี → ใช้ IP ที่ต่อเข้ามาจริง / ห้ามมี secret และ header นี้ใน log / ตอน deploy ต้องเช็คว่า host ส่ง IP จริงให้ Next ใน header ไหน
+  - การล็อกบัญชี (ผิด 5 ครั้งต่อบัญชี) กับ rate limit (ต่อ IP) นับแยกกัน
 - Error response รูปแบบเดียว: `statusCode`, `error`, `message`, `details?`, `timestamp`, `path`
 - Pagination: request ใช้ `page` + `limit` / response รูปแบบเดียวทุก endpoint: `data`, `total` (จำนวนทั้งหมดที่ตรง filter), `totalPages`
  
