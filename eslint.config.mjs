@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import nextVitals from 'eslint-config-next/core-web-vitals';
 import prettier from 'eslint-config-prettier';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
@@ -13,6 +14,11 @@ export default defineConfig([
     '.superpowers/**',
   ]),
   js.configs.recommended,
+  {
+    files: ['apps/web/**/*.{ts,tsx}'],
+    extends: [nextVitals],
+    settings: { next: { rootDir: 'apps/web' } },
+  },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [tseslint.configs.recommendedTypeChecked],

@@ -1,0 +1,118 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens: ต้นทางคือ docs/design-system.md ข้อ 1 และ 7
+ * ไฟล์นี้เป็นที่เดียวที่มีค่าสี (hex) ได้ ส่วนฟอนต์ตั้งใน layout.tsx (design-system ข้อ 7 #10)
+ */
+
+:root {
+  /* 1.1 สีหลัก */
+  --navy-950: #0a1128;
+  --navy-800: #001f54;
+  --blue-600: #034078;
+  --teal-500: #1282a2;
+  --paper: #fefcfb;
+  --white: #ffffff;
+
+  /* 1.2 สีสถานะ: vivid = พื้นป้าย / แถบ, strong = ตัวอักษรหรือขอบบน paper */
+  --success-vivid: #2bb673;
+  --success-strong: #16794c;
+  --warning-vivid: #ffc857;
+  --warning-strong: #8a5a00;
+  --danger-vivid: #ff5a5f;
+  --danger-strong: #c8363d;
+
+  /* 1.3 info, neutral, ตัวอักษรรอง */
+  --info-bg: #d6eef4;
+  --info-fg: #034078;
+  --neutral-bg: #e3e8ef;
+  --neutral-fg: #3a4a63;
+  --ink-secondary: #3a4a63;
+  --ink-muted: #5b6b82;
+
+  /* 7 #3 ชื่อที่ shadcn ใช้ */
+  --background: var(--paper);
+  --foreground: var(--navy-950);
+  --card: var(--white);
+  --card-foreground: var(--navy-950);
+  --popover: var(--white);
+  --popover-foreground: var(--navy-950);
+  --primary: var(--blue-600);
+  --primary-foreground: var(--paper);
+  --secondary: var(--white);
+  --secondary-foreground: var(--navy-950);
+  --accent: var(--neutral-bg);
+  --accent-foreground: var(--navy-950);
+  --destructive: var(--danger-strong);
+  --muted: var(--neutral-bg);
+  --muted-foreground: var(--ink-muted);
+  --border: var(--neutral-bg);
+  --input: var(--ink-muted);
+  --ring: var(--navy-950);
+  --radius: 4px;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* 7 #4 สีที่เพิ่มเอง */
+  --color-paper: var(--paper);
+  --color-navy-800: var(--navy-800);
+  --color-ink: var(--navy-950);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-teal: var(--teal-500);
+  --color-success-vivid: var(--success-vivid);
+  --color-success-strong: var(--success-strong);
+  --color-warning-vivid: var(--warning-vivid);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger-vivid: var(--danger-vivid);
+  --color-danger-strong: var(--danger-strong);
+  --color-info: var(--info-bg);
+  --color-info-foreground: var(--info-fg);
+  --color-neutral: var(--neutral-bg);
+  --color-neutral-foreground: var(--neutral-fg);
+
+  /* 7 #5: sm = ป้ายสถานะ / ปุ่มเลือกหมวด, md = การ์ด / ช่องกรอก / dialog / ปุ่มรอง */
+  --radius-sm: 2px;
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius);
+
+  /* 7 #6 ตัวแปร --font-bangers / kanit / plex-thai มาจาก next/font ใน layout.tsx */
+  --font-display: var(--font-bangers), sans-serif;
+  --font-heading: var(--font-kanit), sans-serif;
+  --font-body: var(--font-plex-thai), sans-serif;
+
+  /* 7 #7 เงาแข็ง */
+  --shadow-hard-sm: 3px 3px 0 var(--navy-950);
+  --shadow-hard-lg: 4px 4px 0 var(--navy-950);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  body {
+    @apply bg-background font-body text-base leading-[1.6] text-foreground;
+  }
+}
