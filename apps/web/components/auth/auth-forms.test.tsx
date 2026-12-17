@@ -21,6 +21,15 @@ afterEach(cleanup);
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const submit = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
+// กดส่งก่อน JavaScript โหลดเสร็จ เบราว์เซอร์จะส่งฟอร์มเอง ถ้าเป็น GET รหัสผ่านจะไปอยู่ใน URL
+test.each([
+  ['login', LoginForm],
+  ['sign-up', SignUpForm],
+])('%s never puts the password in the URL', (_name, Form) => {
+  const { container } = render(<Form />);
+  expect(container.querySelector('form')?.method).toBe('post');
+});
+
 describe('login', () => {
   const renderForm = () =>
     render(

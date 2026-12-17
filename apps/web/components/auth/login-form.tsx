@@ -13,7 +13,7 @@ export function LoginForm() {
     loginAction,
   );
   return (
-    <form noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
+    <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">
       <TextField
         label="อีเมล"
         type="email"
