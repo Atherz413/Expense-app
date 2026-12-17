@@ -48,7 +48,7 @@
 - Next.js 16: protected routes ใช้ Proxy (`proxy.ts`) **ไม่ใช่** `middleware.ts`
 
 **Backend (NestJS)**
-- แยก module ตาม domain / DTO + validation (whitelist) / ทุก endpoint มี Swagger decorator
+- แยก module ตาม domain / validation ด้วย Zod schema จาก `packages/shared` ผ่าน `@Body({ schema })` (`z.object()` ตัด field แปลกทิ้ง ไม่ใช้ `class-validator`) / ทุก endpoint มี Swagger decorator
 - Error response รูปแบบเดียวทั้งระบบ: `statusCode`, `error`, `message`, `details?`, `timestamp`, `path`
 - Helmet + CORS เฉพาะ origin ของ web + `@nestjs/throttler` (ทั่วไป 100 req/นาที/IP, login + sign-up 10)
 - Authorization: ทุก resource เช็คเจ้าของด้วย `userId` (ของคนอื่น → 404) ไม่ใช่แค่เช็คว่า login / role ไม่มีสิทธิ์ → 403
@@ -67,7 +67,7 @@
 
 **Auth**
 - NestJS ออกและ verify token ฝ่ายเดียว / Auth.js v5 (Credentials) ฝั่ง Next แค่ถือ token ใน session
-- access = JWT 15 นาที / refresh = **ค่าสุ่ม opaque ไม่ใช่ JWT** 7 วัน sliding + rotation, เก็บเป็น **SHA-256**
+- access = JWT 15 นาที / refresh = **opaque ไม่ใช่ JWT** (ใบแรกของ login สุ่ม ใบถัดไปคำนวณด้วย HMAC ดู spec ข้อ 11) 7 วัน sliding + rotation, เก็บเป็น **SHA-256**
 - รหัสผ่าน **bcrypt cost 10** — ห้ามสลับกับ refresh token
 - อีเมล trim + lowercase ใน Zod schema ร่วม ทั้งสมัครและ login
 
