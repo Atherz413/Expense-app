@@ -7,6 +7,11 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
+  /**
+   * จำนวน proxy ที่อยู่หน้า api เช่น load balancer ของ host = 1
+   * ตั้งมากเกินจริงจะทำให้ปลอม IP ผ่าน X-Forwarded-For ได้ จึงเริ่มที่ 0
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   /** ใช้เซ็น access token */
   JWT_ACCESS_SECRET: secretSchema,
   /** รู้กันแค่ api กับ server ของ Next ใช้ยืนยันว่า header IP ของผู้ใช้มาจาก Next จริง */

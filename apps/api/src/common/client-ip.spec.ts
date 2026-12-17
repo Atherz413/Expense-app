@@ -17,3 +17,24 @@ test.each([
 ])('falls back to the connection IP: %s', (_name, headers) => {
   expect(getClientIp(request(headers), SECRET)).toBe('10.0.0.1');
 });
+
+describe('IPv6', () => {
+  const ipOf = (ip: string) => getClientIp({ ip, headers: {} }, SECRET);
+
+  // ผู้ใช้ 1 บ้านได้ IPv6 ทั้งช่วง /64 ถ้านับทีละเลขจะเปลี่ยนเลขหลบ rate limit ได้
+  test('addresses in the same /64 count as one client', () => {
+    expect(ipOf('2001:db8:1:2::1')).toBe(ipOf('2001:db8:1:2:ffff:ffff:ffff:ffff'));
+    expect(ipOf('2001:db8:1:2::1')).not.toBe(ipOf('2001:db8:1:3::1'));
+    expect(ipOf('2001:DB8::1')).toBe(ipOf('2001:0db8:0:0::2'));
+  });
+
+  test('an IPv4 address written as IPv6 is the same client', () => {
+    expect(ipOf('::ffff:203.0.113.7')).toBe('203.0.113.7');
+    expect(ipOf('::ffff:cb00:7107')).toBe('203.0.113.7');
+  });
+
+  test('applies to the IP sent by Next too', () => {
+    const headers = { 'x-internal-secret': SECRET, 'x-client-ip': '2001:db8:1:2::1' };
+    expect(getClientIp(request(headers), SECRET)).toBe(ipOf('2001:db8:1:2::9'));
+  });
+});

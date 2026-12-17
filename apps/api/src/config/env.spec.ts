@@ -34,3 +34,9 @@ test('reads PORT as a number', () => {
 test.each(['JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET'])('%s must be long enough', (name) => {
   expect(() => validateEnv({ ...validEnv, [name]: 'short' })).toThrow(name);
 });
+
+test('trusts no proxy unless the number of hops is set', () => {
+  expect(validateEnv(validEnv).TRUST_PROXY_HOPS).toBe(0);
+  expect(validateEnv({ ...validEnv, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
+  expect(() => validateEnv({ ...validEnv, TRUST_PROXY_HOPS: 'true' })).toThrow('TRUST_PROXY_HOPS');
+});

@@ -10,6 +10,7 @@ import type { Env } from './config/env';
 export function configureApp(app: NestExpressApplication) {
   const config = app.get<ConfigService<Env, true>>(ConfigService);
 
+  app.set('trust proxy', config.get('TRUST_PROXY_HOPS', { infer: true }));
   app.use(helmet());
   app.enableCors({ origin: [config.get('WEB_ORIGIN', { infer: true })] });
   app.useGlobalFilters(new ApiExceptionFilter());

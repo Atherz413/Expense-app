@@ -324,7 +324,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - **การ hash:** refresh token เก็บเป็น **SHA-256** (ตาราง `RefreshToken.tokenHash` unique) **ไม่ใช้ bcrypt / argon2** — เหตุผล: (1) token สุ่ม 256 bit เดาไม่ได้ ความช้าของ bcrypt ไม่ได้เพิ่มความปลอดภัย (2) ต้องค้นด้วย `WHERE tokenHash = ?` ได้ แต่ bcrypt มี salt สุ่มจึงค้นไม่ได้ (3) bcrypt อ่านแค่ 72 byte แรก token ที่ขึ้นต้นเหมือนกันจะ compare ผ่าน ทำให้ตรวจใช้ซ้ำพัง / **รหัสผ่านยังใช้ bcrypt (cost 10) ตามเดิม** — ห้ามสลับกัน
   - **`revokedAt` = "ถูกหมุนแล้ว" อย่างเดียว (17 Dec 2026)** การยกเลิกแบบอื่นทุกแบบ**ลบแถวทิ้ง** จึงแยกกันได้โดยไม่ต้องเพิ่ม field
   - **ตอน refresh:** ไม่เจอแถว / หมดอายุ / บัญชีถูกระงับ → 401 / `revokedAt` ว่าง → หมุนตามปกติ / `revokedAt` ไม่เกิน **30 วินาที** → ผ่อนผัน ออกใบใหม่ให้โดยไม่เลื่อน `revokedAt` (กรณี 2 แท็บ refresh พร้อมกัน หรือเน็ตหลุดระหว่างรอคำตอบ) / เกิน 30 วินาที → ถือว่าถูกขโมย ลบทุกแถวของ user + บันทึก log (ไม่มีค่า token) → 401
-  - **Logout:** ลบแถวของเครื่องนั้น + แถวของ user ที่เพิ่งหมุนไม่เกิน 30 วินาที (ไม่งั้นแท็บที่ค้างอยู่จะใช้ช่วงผ่อนผันกลับเข้าระบบเอง) / **ระงับบัญชี:** ลบทุกแถวของ user
+  - **Logout:** ลบแถวของเครื่องนั้น + แถวของ user ที่เพิ่งหมุนไม่เกิน 30 วินาที และใบใหม่ที่ยังส่งไม่ถึงเบราว์เซอร์ (ไม่งั้นแท็บที่ค้างอยู่จะใช้ช่วงผ่อนผันกลับเข้าระบบเอง) / **ระงับบัญชี:** ลบทุกแถวของ user
   - refresh / logout / ระงับ ล็อกแถว `User` ใน DB transaction ก่อนเสมอ ให้คำสั่งที่มาพร้อมกันทำทีละคำสั่ง
   - **cron 00:05 (Asia/Bangkok)** ลบแถวที่ `expiresAt < now` เพราะแถวที่ถูกหมุนแล้วเพิ่มขึ้นทุกครั้งที่ refresh
 - ค่าใช้จ่าย AI: เติมเงินใน Claude Console แบบปิด auto-reload เพื่อให้ยอดเติมเป็นเพดานค่าใช้จ่าย
@@ -336,7 +336,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - CHECK constraint ใน DB (ชั้นสุดท้ายหลัง Zod, เขียนใน migration SQL): `costType` เป็น null ⇔ type = INCOME / `dueMonth` เป็น null ⇔ cycle = MONTHLY / `amount` 0.01 – 9,999,999.99 / `dueDay` 1–31 / `dueMonth` 1–12 / `Receipt.retryCount` 0–3
 - **FK ทุกเส้นใช้ `onDelete: Restrict`** เขียนกำกับใน Prisma schema ทุก relation รวมที่เป็น optional (`paymentChannelId`, `aiCategoryId`, `transactionId`) เพราะ Prisma ใช้ `SetNull` เป็นค่าเริ่มต้นของ relation ที่เป็น optional / การลบในแอปเป็น soft delete ตามข้อ 7 กฎนี้กันการลบแถวจริงโดยไม่ตั้งใจ
 - Rate limit: ทั่วไป 100 req/นาที/IP, login + sign-up 10 req/นาที/IP
-  - **IP จริงของผู้ใช้ (17 Dec 2026):** login และ refresh วิ่งผ่าน server ของ Next → Next ส่ง IP ใน header `x-client-ip` พร้อม `x-internal-secret` (env `INTERNAL_API_SECRET` ทั้งสองฝั่ง) / api เทียบ secret ด้วย `crypto.timingSafeEqual` ไม่ตรงหรือไม่มี → ใช้ IP ที่ต่อเข้ามาจริง / ห้ามมี secret และ header นี้ใน log / ตอน deploy ต้องเช็คว่า host ส่ง IP จริงให้ Next ใน header ไหน
+  - **IP จริงของผู้ใช้ (17 Dec 2026):** login และ refresh วิ่งผ่าน server ของ Next → Next ส่ง IP ใน header `x-client-ip` พร้อม `x-internal-secret` (env `INTERNAL_API_SECRET` ทั้งสองฝั่ง) / api เทียบ secret ด้วย `crypto.timingSafeEqual` ไม่ตรงหรือไม่มี → ใช้ IP ที่ต่อเข้ามาจริง / ห้ามมี secret และ header นี้ใน log / IPv6 นับทั้งช่วง /64 เป็นคนเดียว / ตอน deploy ต้องตั้ง `TRUST_PROXY_HOPS` (จำนวน proxy หน้า server) ของทั้ง web และ api ตาม host ค่าเริ่มต้น 0 = ไม่เชื่อ `X-Forwarded-For`
   - การล็อกบัญชี (ผิด 5 ครั้งต่อบัญชี) กับ rate limit (ต่อ IP) นับแยกกัน
 - Error response รูปแบบเดียว: `statusCode`, `error`, `message`, `details?`, `timestamp`, `path`
 - Pagination: request ใช้ `page` + `limit` / response รูปแบบเดียวทุก endpoint: `data`, `total` (จำนวนทั้งหมดที่ตรง filter), `totalPages`

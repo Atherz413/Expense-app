@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpException, Post } from '@nestjs/common';
+import { Body, Controller, Get, HttpException, Ip, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { apiErrorSchema, CLIENT_IP_HEADER, INTERNAL_SECRET_HEADER } from '@expense/shared';
 import request from 'supertest';
@@ -20,6 +20,11 @@ class ProbeController {
   @Get('crash')
   crash() {
     throw new Error('password is hunter2');
+  }
+
+  @Get('ip')
+  ip(@Ip() ip: string) {
+    return ip;
   }
 
   @Get('teapot')
@@ -148,6 +153,15 @@ describe('rate limit', () => {
     const limited = await http().post('/probe/strict-a');
     expect(apiErrorSchema.strict().parse(limited.body).error).toBe('Too Many Requests');
   });
+});
+
+test('x-forwarded-for is ignored unless a proxy is trusted', async () => {
+  const response = await http().get('/probe/ip').set('x-forwarded-for', '198.51.100.9');
+  expect(response.text).not.toBe('198.51.100.9');
+  app.set('trust proxy', 1);
+  const trusted = await http().get('/probe/ip').set('x-forwarded-for', '198.51.100.9');
+  app.set('trust proxy', 0);
+  expect(trusted.text).toBe('198.51.100.9');
 });
 
 describe('browser protection', () => {
