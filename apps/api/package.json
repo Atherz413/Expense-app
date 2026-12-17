@@ -10,6 +10,7 @@
     "test": "pnpm test:unit && pnpm test:db",
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
     "db:generate": "prisma generate",
     "test:unit": "NODE_OPTIONS=--experimental-vm-modules jest",
     "test:db": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.db.config.mjs --runInBand"

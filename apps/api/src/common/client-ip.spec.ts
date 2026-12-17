@@ -15,5 +15,5 @@ test.each([
   ['no client IP', { 'x-internal-secret': SECRET }],
   ['client IP is not an IP', { 'x-internal-secret': SECRET, 'x-client-ip': 'abc' }],
 ])('falls back to the connection IP: %s', (_name, headers) => {
-  expect(getClientIp(request(headers as Record<string, string>), SECRET)).toBe('10.0.0.1');
+  expect(getClientIp(request(headers), SECRET)).toBe('10.0.0.1');
 });
