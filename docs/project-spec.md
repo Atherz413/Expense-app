@@ -379,7 +379,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 | Figma | อังคาร 15 ธ.ค. 2569 | ร่าง user flow / wireframe / ทำ design system ก่อน (`docs/design-system.md`) / มาสคอตใช้ placeholder จนกว่าผู้ใช้วาดเสร็จ |
  
 ### ช่วงพัฒนา
-- [ ] 0. Setup monorepo, Prisma, docker-compose (Postgres), ESLint/Prettier, Git
+- [x] 0. Setup monorepo, Prisma, docker-compose (Postgres), ESLint/Prettier, Git
   - ใช้ **Prisma 7** (เลือก 17 Dec 2026) — ล็อกเวอร์ชันใน `package.json` / id ใช้ `@default(uuid(7))` (ข้อ 3, 11)
   - เขียน Prisma schema ตาม `docs/erd.md` + migration SQL สำหรับ partial unique index `lower(name)` และ CHECK constraint ที่ Prisma 7 เขียนใน schema ไม่ได้ (ข้อ 8, 11)
   - util กลางใน `packages/shared`: หา "วันนี้" ของ Asia/Bangkok เป็น string `"YYYY-MM-DD"` (ห้ามใช้ `new Date()` ตรงๆ ข้อ 11) + Zod schema อีเมล (trim + lowercase)
