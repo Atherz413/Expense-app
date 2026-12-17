@@ -34,7 +34,7 @@
 | react / react-dom | 19.3.1 | |
 | tailwindcss / @tailwindcss/postcss | 4.3.5 | |
 | shadcn (CLI) | 4.24.1 | |
-| @nestjs/core, common, platform-express, testing | 12.7.2 | |
+| @nestjs/core, common, platform-express, testing | 12.7.0 | 12.7.2 ออกยังไม่ถึง 1 วัน ไม่ผ่านนโยบายอายุ package ของ pnpm |
 | @nestjs/cli / config | 12.0.15 / 12.1.1 | |
 | zod | 4.6.7 | |
 | prisma / @prisma/client / @prisma/adapter-pg | **7.10.1 (exact)** | `latest` ของ `prisma` คือ 8.0.0-rc.43 |

@@ -1,0 +1,30 @@
+import { validateEnv } from './env';
+
+const validEnv = {
+  DATABASE_URL: 'postgresql://expense:expense@localhost:5432/expense',
+  WEB_ORIGIN: 'http://localhost:3000',
+};
+
+test('names the missing variable', () => {
+  expect(() => validateEnv({ WEB_ORIGIN: validEnv.WEB_ORIGIN })).toThrow(/DATABASE_URL/);
+});
+
+test('does not print the value of a rejected variable', () => {
+  const secret = 'mysql://admin:s3cret@host/db';
+  let message = '';
+  try {
+    validateEnv({ ...validEnv, DATABASE_URL: secret });
+  } catch (error) {
+    message = String(error);
+  }
+  expect(message).toMatch(/DATABASE_URL/);
+  expect(message).not.toContain('s3cret');
+});
+
+test('uses port 4000 and development when not set', () => {
+  expect(validateEnv(validEnv)).toMatchObject({ PORT: 4000, NODE_ENV: 'development' });
+});
+
+test('reads PORT as a number', () => {
+  expect(validateEnv({ ...validEnv, PORT: '4100' }).PORT).toBe(4100);
+});

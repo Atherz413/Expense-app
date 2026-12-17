@@ -1,0 +1,31 @@
+{
+  "name": "@expense/api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "build": "nest build",
+    "dev": "nest start --watch",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "test": "NODE_OPTIONS=--experimental-vm-modules jest"
+  },
+  "dependencies": {
+    "@expense/shared": "workspace:*",
+    "@nestjs/common": "12.7.0",
+    "@nestjs/config": "12.1.1",
+    "@nestjs/core": "12.7.0",
+    "@nestjs/platform-express": "12.7.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "12.0.15",
+    "@nestjs/testing": "12.7.0",
+    "@types/jest": "30.0.0",
+    "@types/node": "catalog:",
+    "jest": "30.5.2",
+    "ts-jest": "29.4.15",
+    "typescript": "catalog:"
+  }
+}
