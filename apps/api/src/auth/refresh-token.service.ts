@@ -47,8 +47,7 @@ export class RefreshTokenService {
       if (row.revokedAt === null) {
         await tx.refreshToken.update({ where: { tokenHash }, data: { revokedAt: new Date(now) } });
       } else if (now - row.revokedAt.getTime() > GRACE_PERIOD_MS) {
-        await this.deleteAll(tx, userId);
-        this.logger.warn(`Refresh token reuse detected, logged out every device of user ${userId}`);
+        await this.handleReuse(tx, userId);
         return null;
       }
       return { user: row.user, refreshToken: await this.issue(tx, userId) };
@@ -64,7 +63,10 @@ export class RefreshTokenService {
     await this.withLockedOwner(tokenHash, async (tx, userId) => {
       const graceStart = new Date(Date.now() - GRACE_PERIOD_MS);
       const row = await tx.refreshToken.findUnique({ where: { tokenHash } });
-      const rotatedAt = row?.revokedAt && row.revokedAt >= graceStart ? row.revokedAt : null;
+      if (row?.revokedAt && row.revokedAt < graceStart) {
+        await this.handleReuse(tx, userId);
+        return null;
+      }
       await tx.refreshToken.deleteMany({
         where: {
           userId,
@@ -72,7 +74,7 @@ export class RefreshTokenService {
             { tokenHash },
             { revokedAt: { gte: graceStart } },
             // ใบที่ส่งมาเพิ่งถูกหมุน แปลว่าใบใหม่ยังส่งไม่ถึงเบราว์เซอร์ ต้องลบใบใหม่นั้นด้วย
-            ...(rotatedAt ? [{ createdAt: { gte: rotatedAt } }] : []),
+            ...(row?.revokedAt ? [{ createdAt: { gte: row.revokedAt } }] : []),
           ],
         },
       });
@@ -82,6 +84,12 @@ export class RefreshTokenService {
 
   async deleteAll(tx: Transaction, userId: string): Promise<void> {
     await tx.refreshToken.deleteMany({ where: { userId } });
+  }
+
+  /** ใบที่ถูกหมุนไปนานแล้วโผล่มาอีก แปลว่ามีคนอื่นถือสำเนาอยู่ */
+  private async handleReuse(tx: Transaction, userId: string): Promise<void> {
+    await this.deleteAll(tx, userId);
+    this.logger.warn(`Refresh token reuse detected, logged out every device of user ${userId}`);
   }
 
   private async withLockedOwner<T>(

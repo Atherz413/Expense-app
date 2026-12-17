@@ -330,6 +330,14 @@ describe('logout', () => {
     expect((await refresh(current)).status).toBe(401);
   });
 
+  test('an old token rotated more than 30 seconds ago counts as reuse', async () => {
+    const { refreshToken: stolen } = await signUp();
+    const { refreshToken: current } = await refreshed(stolen);
+    await rotatedAt(stolen, ago(31 * SECOND));
+    expect((await logout(stolen)).status).toBe(204);
+    expect((await refresh(current)).status).toBe(401);
+  });
+
   test('is safe to repeat', async () => {
     const { refreshToken } = await signUp();
     await logout(refreshToken);
