@@ -1,10 +1,16 @@
 import { z } from 'zod';
 
+const secretSchema = z.string().min(32);
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   WEB_ORIGIN: z.url({ protocol: /^https?$/ }),
+  /** ใช้เซ็น access token */
+  JWT_ACCESS_SECRET: secretSchema,
+  /** รู้กันแค่ api กับ server ของ Next ใช้ยืนยันว่า header IP ของผู้ใช้มาจาก Next จริง */
+  INTERNAL_API_SECRET: secretSchema,
 });
 
 export type Env = z.infer<typeof envSchema>;
