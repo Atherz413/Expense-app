@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.34 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.35 (17 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -27,7 +27,7 @@
 | Backend | NestJS **12** | เลือก 17 Dec 2026 — validate request ด้วย Zod schema จาก `packages/shared` ผ่าน `StandardSchemaValidationPipe` ที่มีในตัว (ไม่ใช้ `class-validator` / `nestjs-zod`) / แอปเป็น CommonJS |
 | Database | PostgreSQL **18** | relation ชัด, ต้องใช้ DB transaction และ Decimal |
 | ORM | Prisma **7** | เลือก 17 Dec 2026 — ต้องล็อกเวอร์ชัน 7 ใน `package.json` (`prisma` + `@prisma/client`) เพราะ `npm install prisma` ตอนนี้ได้ Prisma 8 / เหตุผล: Prisma 8 ยังเป็น release candidate และเปลี่ยน query API ทั้งชุด (เช็ค 17 Dec 2026) / ผลต่อ id และ index ดูข้อ 8, 11 |
-| Authentication | JWT + Auth.js | NestJS ออกและตรวจ token ฝ่ายเดียว: **access token = JWT** (ตรวจลายเซ็นโดยไม่ต้องค้น token ใน DB แต่ guard เช็ค `User.status` ใน DB ทุก request เพื่อให้บัญชีที่ถูกระงับได้ 401 ทันที ข้อ 10 Admin) / **refresh token = ค่าสุ่ม (opaque) ไม่ใช่ JWT** หมุนเวียนและตรวจกับ DB (รายละเอียดข้อ 11) / Auth.js v5 Credentials ฝั่ง Next ถือ token ใน session ซึ่งเป็น **cookie ที่เข้ารหัสและเป็น httpOnly ซึ่งมีแค่ Next ที่ถอดรหัสได้** / JavaScript ในหน้าเว็บได้แค่ access token ห้ามส่ง refresh token ออกไปกับ session ฝั่ง client |
+| Authentication | JWT + Auth.js | NestJS ออกและตรวจ token ฝ่ายเดียว: **access token = JWT** (ตรวจลายเซ็นโดยไม่ต้องเก็บ access token ใน DB แต่ guard ค้น `User.status` กับแถว `RefreshToken` ของ login นั้นใน query เดียวทุก request บัญชีที่ถูกระงับหรือ logout แล้วจึงได้ 401 ทันที ข้อ 11) / **refresh token = ค่าสุ่ม (opaque) ไม่ใช่ JWT** หมุนเวียนและตรวจกับ DB (รายละเอียดข้อ 11) / Auth.js v5 Credentials ฝั่ง Next ถือ token ใน session ซึ่งเป็น **cookie ที่เข้ารหัสและเป็น httpOnly ซึ่งมีแค่ Next ที่ถอดรหัสได้** / JavaScript ในหน้าเว็บได้แค่ access token ห้ามส่ง refresh token ออกไปกับ session ฝั่ง client |
 | API Documentation | Swagger (`@nestjs/swagger`) | |
 | Testing | Jest (api), Vitest (web) | NestJS 12 เป็น ESM ล้วน → script test ของ api ต้องตั้ง `NODE_OPTIONS=--experimental-vm-modules` (ทดลองแล้ว 17 Dec 2026, Node 24.23 + Jest 30.5.2) |
 | Version Control | Git + GitHub | Conventional Commits |
@@ -319,14 +319,18 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
   - เก็บใน User: `failedLoginCount` + `lockedUntil` / ผิดครบ 5 → `lockedUntil = now + 15 นาที` / **เมื่อ `lockedUntil` หมดเวลาแล้ว รีเซ็ต `failedLoginCount = 0` ก่อนเริ่มนับใหม่** (ไม่อย่างนั้นผิดครั้งเดียวหลังปลดล็อกจะล็อกทันที)
   - บัญชี SUSPENDED login ไม่ได้ แสดงข้อความ "บัญชีของคุณถูกระงับ กรุณาติดต่อผู้ดูแลระบบ" **เฉพาะเมื่อรหัสผ่านถูก** (รหัสผ่านผิดได้ข้อความเดียวกับกรณีทั่วไป คนอื่นจะได้ไม่รู้ว่าอีเมลนี้มีบัญชี)
 - รหัสตอบกลับของ login: อีเมลหรือรหัสผ่านผิด 401 / ถูกระงับ 403 / ล็อกชั่วคราว 423 / เกิน rate limit 429
-- Logout มีผลทุกเครื่อง (เครื่องอื่นใช้ต่อได้จน access token ที่ถืออยู่หมดอายุ ไม่เกิน 15 นาที)
+- Logout มีผลเฉพาะเครื่องนี้ และมีผลใน request ถัดไปทันที (access token ที่ออกไปแล้วใช้ไม่ได้ด้วย) เครื่องอื่นยัง login อยู่
 - Token: access 15 นาที, refresh 7 วันแบบ sliding (ได้ refresh token ใหม่อายุ 7 วันทุกครั้งที่ refresh → เปิดแอปอย่างน้อยสัปดาห์ละครั้งจะไม่ถูก logout), rotation, ใช้ refresh token เก่าซ้ำ → เพิกถอนทั้งหมด, เก็บ refresh token แบบ hash
-  - **รูปแบบ (9 Dec 2026):** access token = JWT / refresh token = **ค่าสุ่ม opaque** (`crypto.randomBytes(32)` → base64url) ไม่ใช่ JWT — เหตุผล: refresh ต้องเข้า DB ทุกครั้งอยู่แล้ว (rotation, ตรวจใช้ซ้ำ, เพิกถอนตอนระงับบัญชี) ข้อดีของ JWT ที่ตรวจได้โดยไม่เข้า DB จึงไม่ได้ใช้ และไม่ต้องมี secret เพิ่ม
+  - **รูปแบบ (9 Dec 2026):** access token = JWT / refresh token = **ค่าสุ่ม opaque** (`crypto.randomBytes(32)` → base64url) ไม่ใช่ JWT — เหตุผล: refresh ต้องเข้า DB ทุกครั้งอยู่แล้ว (rotation, ตรวจใช้ซ้ำ, เพิกถอนตอนระงับบัญชี) ข้อดีของ JWT ที่ตรวจได้โดยไม่เข้า DB จึงไม่ได้ใช้ / **ใบแรกของแต่ละ login เท่านั้นที่สุ่ม** ใบถัดไปคำนวณจากใบก่อนหน้า (17 Dec 2026 ดูด้านล่าง)
   - **การ hash:** refresh token เก็บเป็น **SHA-256** (ตาราง `RefreshToken.tokenHash` unique) **ไม่ใช้ bcrypt / argon2** — เหตุผล: (1) token สุ่ม 256 bit เดาไม่ได้ ความช้าของ bcrypt ไม่ได้เพิ่มความปลอดภัย (2) ต้องค้นด้วย `WHERE tokenHash = ?` ได้ แต่ bcrypt มี salt สุ่มจึงค้นไม่ได้ (3) bcrypt อ่านแค่ 72 byte แรก token ที่ขึ้นต้นเหมือนกันจะ compare ผ่าน ทำให้ตรวจใช้ซ้ำพัง / **รหัสผ่านยังใช้ bcrypt (cost 10) ตามเดิม** — ห้ามสลับกัน
   - **`revokedAt` = "ถูกหมุนแล้ว" อย่างเดียว (17 Dec 2026)** การยกเลิกแบบอื่นทุกแบบ**ลบแถวทิ้ง** จึงแยกกันได้โดยไม่ต้องเพิ่ม field
-  - **ตอน refresh:** ไม่เจอแถว / หมดอายุ / บัญชีถูกระงับ → 401 / `revokedAt` ว่าง → หมุนตามปกติ / `revokedAt` ไม่เกิน **30 วินาที** → ผ่อนผัน ออกใบใหม่ให้โดยไม่เลื่อน `revokedAt` (กรณี 2 แท็บ refresh พร้อมกัน หรือเน็ตหลุดระหว่างรอคำตอบ) / เกิน 30 วินาที → ถือว่าถูกขโมย ลบทุกแถวของ user + บันทึก log (ไม่มีค่า token) → 401
-  - **Logout และระงับบัญชี:** ลบทุกแถวของ user (ทุกเครื่อง) เพราะใบที่แยกออกไปในช่วงผ่อนผันไม่มีอะไรใน DB บอกว่ามาจาก login เดียวกัน
-  - **ความเสี่ยงที่ยอมรับไว้ (17 Dec 2026):** ขโมยที่ได้ refresh token ไปใช้ในช่วงผ่อนผัน 30 วินาทีจะได้ใบของตัวเอง และใช้ต่อได้จนกว่าผู้ใช้จะ logout หรือถูกระงับ / ยอมรับเพราะ token อยู่ใน cookie เข้ารหัสที่ JavaScript อ่านไม่ได้ / **ถ้าทำ ER เวอร์ชันใหม่ ให้เพิ่ม `familyId` ใน `RefreshToken`** เพื่อให้รู้ว่าใบไหนมาจาก login เดียวกัน
+  - **ใบถัดไปคำนวณจากใบก่อนหน้า (17 Dec 2026):** รูปแบบ `{id ของแถวแรก}.{ค่าลับ}` ค่าลับของใบแรกสุ่ม 256 bit ใบถัดไป = HMAC-SHA256 ของใบก่อนหน้าด้วย env `REFRESH_TOKEN_SECRET` (แยกจาก JWT secret) → ใช้ใบเก่าซ้ำในช่วงผ่อนผันจะได้ใบเดิมเสมอ ขโมยจึงไม่มีสายของตัวเอง
+  - **ตอน refresh:** ไม่เจอแถว / ไม่เจอแถวแรกของ login นั้น / หมดอายุ / บัญชีถูกระงับ → 401 / `revokedAt` ว่าง → หมุนตามปกติ (เลื่อน `expiresAt` ของแถวแรกให้เท่ากับใบใหม่ด้วย เพราะแถวแรกต้องอยู่ตราบที่ login นั้นยังใช้อยู่)
+  - **ช่วงผ่อนผัน** (`revokedAt` ไม่เกิน **30 วินาที** กรณี 2 แท็บ refresh พร้อมกัน หรือเน็ตหลุดระหว่างรอคำตอบ): คำนวณใบถัดไปแล้ว**ค้นใน DB** เจอ → ส่งใบนั้น (ถ้าใบนั้นถูกหมุนไปแล้วด้วย ไล่ต่อจนถึงใบล่าสุด) / ไม่เจอ → 401 / ห้ามสร้างแถวใหม่ ไม่เลื่อน `revokedAt` และไม่ต่อ `expiresAt`
+  - **`revokedAt` เกิน 30 วินาที** → ถือว่าถูกขโมย ลบทุกแถวของ user + บันทึก log (ไม่มีค่า token) → 401
+  - **Logout:** ลบแถวที่ส่งมา + แถวแรกของ login นั้น ทั้งสายใช้ต่อไม่ได้ทันที / **ระงับบัญชี:** ลบทุกแถวของ user
+  - **access token มี id ของแถวแรก** guard ค้นแถวนั้นพร้อม `User.status` ใน query เดียว ไม่เจอ → 401 (ผูกกับแถวแรก ไม่ใช่ใบล่าสุด เพราะ access token ที่ออกก่อนหมุนต้องใช้ไม่ได้หลัง logout ด้วย)
+  - **ความเสี่ยงที่เหลือ (17 Dec 2026):** ขโมยได้ token ไปแล้วผู้ใช้ไม่กลับมาใช้แอป ระบบจับไม่ได้ เพราะไม่มีใครใช้ใบซ้ำให้เห็น (ข้อจำกัดของการหมุน token) / ตัวกันหลักคือ cookie เข้ารหัสที่ JavaScript อ่านไม่ได้
   - refresh / logout / ระงับ ล็อกแถว `User` ใน DB transaction ก่อนเสมอ ให้คำสั่งที่มาพร้อมกันทำทีละคำสั่ง
   - **cron 00:05 (Asia/Bangkok)** ลบแถวที่ `expiresAt < now` เพราะแถวที่ถูกหมุนแล้วเพิ่มขึ้นทุกครั้งที่ refresh
 - ค่าใช้จ่าย AI: เติมเงินใน Claude Console แบบปิด auto-reload เพื่อให้ยอดเติมเป็นเพดานค่าใช้จ่าย

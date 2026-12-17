@@ -4,6 +4,7 @@ const validEnv = {
   DATABASE_URL: 'postgresql://expense:expense@localhost:5432/expense',
   WEB_ORIGIN: 'http://localhost:3000',
   JWT_ACCESS_SECRET: 'a'.repeat(32),
+  REFRESH_TOKEN_SECRET: 'c'.repeat(32),
   INTERNAL_API_SECRET: 'b'.repeat(32),
 };
 
@@ -31,12 +32,20 @@ test('reads PORT as a number', () => {
   expect(validateEnv({ ...validEnv, PORT: '4100' }).PORT).toBe(4100);
 });
 
-test.each(['JWT_ACCESS_SECRET', 'INTERNAL_API_SECRET'])('%s must be long enough', (name) => {
-  expect(() => validateEnv({ ...validEnv, [name]: 'short' })).toThrow(name);
-});
+test.each(['JWT_ACCESS_SECRET', 'REFRESH_TOKEN_SECRET', 'INTERNAL_API_SECRET'])(
+  '%s must be long enough',
+  (name) => {
+    expect(() => validateEnv({ ...validEnv, [name]: 'short' })).toThrow(name);
+  },
+);
 
 test('trusts no proxy unless the number of hops is set', () => {
   expect(validateEnv(validEnv).TRUST_PROXY_HOPS).toBe(0);
   expect(validateEnv({ ...validEnv, TRUST_PROXY_HOPS: '1' }).TRUST_PROXY_HOPS).toBe(1);
   expect(() => validateEnv({ ...validEnv, TRUST_PROXY_HOPS: 'true' })).toThrow('TRUST_PROXY_HOPS');
+});
+
+test('the refresh token secret must differ from the JWT secret', () => {
+  const same = { ...validEnv, REFRESH_TOKEN_SECRET: validEnv.JWT_ACCESS_SECRET };
+  expect(() => validateEnv(same)).toThrow('REFRESH_TOKEN_SECRET');
 });

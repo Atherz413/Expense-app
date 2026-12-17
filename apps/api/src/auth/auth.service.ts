@@ -11,14 +11,16 @@ import { Prisma, type User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessTokenService } from './access-token.service';
 import { hashPassword, verifyPassword } from './password';
-import { lockUser, RefreshTokenService } from './refresh-token.service';
+import { type IssuedRefreshToken, lockUser, RefreshTokenService } from './refresh-token.service';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 const HTTP_LOCKED = 423;
 
+type SignedIn = IssuedRefreshToken & { user: User };
+
 type LoginResult =
-  | { status: 'ok'; user: User; refreshToken: string }
+  | ({ status: 'ok' } & SignedIn)
   | { status: 'locked'; until: Date }
   | { status: 'wrong-password' | 'suspended' };
 
@@ -35,17 +37,17 @@ export class AuthService {
       throw emailTaken();
     }
     const passwordHash = await hashPassword(password);
-    const { user, refreshToken } = await this.prisma
+    const signedIn = await this.prisma
       .$transaction(async (tx) => {
         const user = await tx.user.create({ data: { name, email, passwordHash } });
         await createSignUpCategories(tx, user.id);
-        return { user, refreshToken: await this.refreshTokens.issue(tx, user.id) };
+        return { user, ...(await this.refreshTokens.startSession(tx, user.id)) };
       })
       .catch((error: unknown) => {
         // สมัครอีเมลเดียวกันพร้อมกัน ผ่านการเช็คด้านบนทั้งคู่ แต่ DB ยอมให้สร้างได้แถวเดียว
         throw isDuplicateUser(error) ? emailTaken() : error;
       });
-    return this.toSession(user, refreshToken);
+    return this.toSession(signedIn);
   }
 
   async login({ email, password }: LoginInput): Promise<AuthSession> {
@@ -56,7 +58,7 @@ export class AuthService {
     const result = await this.recordLogin(account.id, passwordMatches);
     switch (result.status) {
       case 'ok':
-        return this.toSession(result.user, result.refreshToken);
+        return this.toSession(result);
       case 'locked':
         throw accountLocked(result.until);
       case 'suspended':
@@ -69,11 +71,11 @@ export class AuthService {
   async refresh(token: string): Promise<AuthSession> {
     const rotated = await this.refreshTokens.rotate(token);
     if (!rotated) throw new UnauthorizedException('กรุณาเข้าสู่ระบบใหม่');
-    return this.toSession(rotated.user, rotated.refreshToken);
+    return this.toSession(rotated);
   }
 
   async logout(token: string): Promise<void> {
-    await this.refreshTokens.revokeAll(token);
+    await this.refreshTokens.endSession(token);
   }
 
   async getUser(userId: string): Promise<AuthUser> {
@@ -108,14 +110,14 @@ export class AuthService {
         where: { id: userId },
         data: { failedLoginCount: 0, lockedUntil: null },
       });
-      return { status: 'ok', user, refreshToken: await this.refreshTokens.issue(tx, userId) };
+      return { status: 'ok', user, ...(await this.refreshTokens.startSession(tx, userId)) };
     });
   }
 
-  private async toSession(user: User, refreshToken: string): Promise<AuthSession> {
+  private async toSession({ user, refreshToken, sessionId }: SignedIn): Promise<AuthSession> {
     return {
       user: toAuthUser(user),
-      ...(await this.accessTokens.issue(user.id)),
+      ...(await this.accessTokens.issue({ userId: user.id, sessionId })),
       refreshToken,
     };
   }

@@ -66,7 +66,7 @@ export class AuthController {
   @Public()
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'ออกจากระบบทุกเครื่อง' })
+  @ApiOperation({ summary: 'ออกจากระบบเฉพาะเครื่องนี้ มีผลทันที' })
   @ApiNoContentResponse()
   logout(@Body({ schema: refreshTokenSchema }) body: { refreshToken: string }) {
     return this.auth.logout(body.refreshToken);

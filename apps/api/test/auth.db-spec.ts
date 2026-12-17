@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Controller, Get } from '@nestjs/common';
+import { Controller, type ExecutionContext, Get } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
@@ -8,11 +9,15 @@ import {
   authSessionSchema,
   authUserSchema,
 } from '@expense/shared';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { compare } from 'bcrypt';
 import request from 'supertest';
 import { seedDefaultCategories } from '../prisma/seed/seed';
+import { AccessTokenService } from '../src/auth/access-token.service';
 import { Roles } from '../src/auth/decorators';
+import { JwtAuthGuard } from '../src/auth/jwt-auth.guard';
 import { RefreshTokenCleanup } from '../src/auth/refresh-token-cleanup';
+import { PrismaClient } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, fromIp } from './support/app';
 import { truncateAll } from './support/prisma';
@@ -83,6 +88,18 @@ async function refreshed(refreshToken: string): Promise<AuthSession> {
   const response = await refresh(refreshToken);
   expect(response.status).toBe(200);
   return authSessionSchema.parse(response.body);
+}
+
+/** PrismaClient แยกอีกตัวที่จด SQL ทุกคำสั่งที่ส่งไป DB */
+function createQueryLog() {
+  const queries: string[] = [];
+  const client = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+    log: [{ emit: 'event', level: 'query' }],
+  });
+  client.$on('query', (event) => queries.push(event.query));
+  const accessTokens = app.get(AccessTokenService, { strict: false });
+  return { accessTokens, prisma: client as unknown as PrismaService, queries };
 }
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -251,6 +268,16 @@ describe('refresh', () => {
     expect(days).toBeLessThanOrEqual(7);
   });
 
+  test('the next token cannot be computed without the server secret', async () => {
+    const { refreshToken } = await signUp();
+    const { refreshToken: next } = await refreshed(refreshToken);
+    const [sessionId] = refreshToken.split('.');
+    expect(next).not.toBe(
+      `${sessionId}.${createHash('sha256').update(refreshToken).digest('base64url')}`,
+    );
+    expect(next.split('.')[1]).toHaveLength(43);
+  });
+
   test('the database stores only the hash', async () => {
     const { refreshToken } = await signUp();
     const rows = await prisma.refreshToken.findMany();
@@ -261,6 +288,53 @@ describe('refresh', () => {
     const { refreshToken } = await signUp();
     const sessions = await Promise.all([refreshed(refreshToken), refreshed(refreshToken)]);
     for (const session of sessions) await refreshed(session.refreshToken);
+  });
+
+  test('using the old token again within 30 seconds gives the same next token', async () => {
+    const { refreshToken } = await signUp();
+    const first = await refreshed(refreshToken);
+    const rows = await prisma.refreshToken.findMany({ orderBy: { id: 'asc' } });
+    const second = await refreshed(refreshToken);
+    expect(second.refreshToken).toBe(first.refreshToken);
+    // ไม่สร้างแถวใหม่ ไม่เลื่อน revokedAt และไม่ต่ออายุ
+    expect(await prisma.refreshToken.findMany({ orderBy: { id: 'asc' } })).toEqual(rows);
+  });
+
+  test('the old token is refused when its next token is gone, and nothing is created', async () => {
+    const { refreshToken } = await signUp();
+    const { refreshToken: next } = await refreshed(refreshToken);
+    await prisma.refreshToken.delete({ where: { tokenHash: hashOf(next) } });
+    const rows = await prisma.refreshToken.findMany();
+    expect((await refresh(refreshToken)).status).toBe(401);
+    expect(await prisma.refreshToken.findMany()).toEqual(rows);
+  });
+
+  test('the old token leads to the newest one when that was rotated too', async () => {
+    const { refreshToken } = await signUp();
+    const { refreshToken: second } = await refreshed(refreshToken);
+    const { refreshToken: third } = await refreshed(second);
+    expect((await refreshed(refreshToken)).refreshToken).toBe(third);
+  });
+
+  test('a thief who used the grace period is caught when the owner comes back', async () => {
+    const { refreshToken } = await signUp();
+    await refreshed(refreshToken);
+    const thief = await refreshed(refreshToken);
+    const { refreshToken: thiefNext, accessToken } = await refreshed(thief.refreshToken);
+    await rotatedAt(thief.refreshToken, ago(31 * SECOND));
+    // เจ้าของถือใบเดียวกับที่ขโมยหมุนไปแล้ว
+    expect((await refresh(thief.refreshToken)).status).toBe(401);
+    expect((await refresh(thiefNext)).status).toBe(401);
+    expect((await get('/auth/me', accessToken)).status).toBe(401);
+  });
+
+  test('the first token of a login stays in the database as long as the login is used', async () => {
+    const { refreshToken } = await signUp();
+    const { refreshToken: next } = await refreshed(refreshToken);
+    const expiry = async (token: string) =>
+      (await prisma.refreshToken.findUniqueOrThrow({ where: { tokenHash: hashOf(token) } }))
+        .expiresAt;
+    expect(await expiry(refreshToken)).toEqual(await expiry(next));
   });
 
   test('using the old token within 30 seconds does not restart the 30 seconds', async () => {
@@ -306,31 +380,29 @@ describe('refresh', () => {
 });
 
 describe('logout', () => {
-  test('ends the session on every device', async () => {
+  test('ends this device only', async () => {
     const { refreshToken } = await signUp();
     const other = authSessionSchema.parse((await login()).body);
     expect((await logout(refreshToken)).status).toBe(204);
     expect((await refresh(refreshToken)).status).toBe(401);
-    expect((await refresh(other.refreshToken)).status).toBe(401);
-  });
-
-  test('does not log out other users', async () => {
-    const { refreshToken } = await signUp();
-    const other = await signUp({ email: 'other@mail.com' });
-    await logout(refreshToken);
+    expect((await get('/auth/me', other.accessToken)).status).toBe(200);
     await refreshed(other.refreshToken);
   });
 
-  // ขโมยใช้ใบเก่าในช่วงผ่อนผันแล้วหมุนต่อเอง ใบของขโมยไม่ใช่ใบที่ logout ส่งมา
-  test('ends a session that was split off during the grace period', async () => {
-    const { refreshToken: previous } = await signUp();
-    const { refreshToken: current } = await refreshed(previous);
-    const { refreshToken: split } = await refreshed(previous);
-    const { refreshToken: splitLater } = await refreshed(split);
-    await rotatedAt(previous, ago(MINUTE));
-    await rotatedAt(split, ago(MINUTE));
-    await logout(current);
-    expect((await refresh(splitLater)).status).toBe(401);
+  test('the access token is refused on the next request', async () => {
+    const { accessToken, refreshToken } = await signUp();
+    expect((await get('/auth/me', accessToken)).status).toBe(200);
+    await logout(refreshToken);
+    expect((await get('/auth/me', accessToken)).status).toBe(401);
+  });
+
+  test('access tokens issued before a rotation are refused too', async () => {
+    const before = await signUp();
+    const after = await refreshed(before.refreshToken);
+    expect((await get('/auth/me', before.accessToken)).status).toBe(200);
+    await logout(after.refreshToken);
+    expect((await get('/auth/me', before.accessToken)).status).toBe(401);
+    expect((await get('/auth/me', after.accessToken)).status).toBe(401);
   });
 
   test('a tab still holding the previous token cannot log back in', async () => {
@@ -338,14 +410,24 @@ describe('logout', () => {
     const { refreshToken: current } = await refreshed(previous);
     await logout(current);
     expect((await refresh(previous)).status).toBe(401);
-    expect(await prisma.refreshToken.count()).toBe(0);
+  });
+
+  test('the same holds after several rotations', async () => {
+    const { refreshToken: first } = await signUp();
+    const { refreshToken: previous } = await refreshed(first);
+    const { refreshToken: current } = await refreshed(previous);
+    await logout(current);
+    const count = await prisma.refreshToken.count();
+    expect((await refresh(previous)).status).toBe(401);
+    expect(await prisma.refreshToken.count()).toBe(count);
   });
 
   // refresh สำเร็จใน DB แล้วแต่คำตอบยังไม่ถึงเบราว์เซอร์ logout จึงส่งใบเก่ามา
   test('also ends a session whose refresh response is still on the way', async () => {
     const { refreshToken: previous } = await signUp();
-    const { refreshToken: current } = await refreshed(previous);
-    await logout(previous);
+    const { refreshToken: middle } = await refreshed(previous);
+    const { refreshToken: current } = await refreshed(middle);
+    await logout(middle);
     expect((await refresh(current)).status).toBe(401);
   });
 
@@ -365,7 +447,7 @@ describe('protected routes', () => {
 
   test('a missing, broken or foreign token is a 401', async () => {
     const { user } = await signUp();
-    const foreign = new JwtService({ secret: 'x'.repeat(32) }).sign({ sub: user.id });
+    const foreign = new JwtService({ secret: 'x'.repeat(32) }).sign({ sub: user.id, sid: user.id });
     const unsigned = `${Buffer.from('{"alg":"none"}').toString('base64url')}.${Buffer.from(
       JSON.stringify({ sub: user.id }),
     ).toString('base64url')}.`;
@@ -381,14 +463,41 @@ describe('protected routes', () => {
     expect(new Date(accessTokenExpiresAt).getTime()).toBe(exp * SECOND);
 
     const jwt = app.get(JwtService, { strict: false });
-    const expired = await jwt.signAsync({ sub: user.id }, { expiresIn: -1 });
+    const { sid } = jwt.decode<{ sid: string }>(accessToken);
+    const sign = (expiresIn: number) => jwt.signAsync({ sub: user.id, sid }, { expiresIn });
+    expect((await get('/auth/me', await sign(60))).status).toBe(200);
+    const expired = await sign(-1);
     expect((await get('/auth/me', expired)).status).toBe(401);
+  });
+
+  test('a token of one user cannot point at the login of another', async () => {
+    const { user } = await signUp();
+    const other = await signUp({ email: 'other@mail.com' });
+    const jwt = app.get(JwtService, { strict: false });
+    const { sid } = jwt.decode<{ sid: string }>(other.accessToken);
+    const mixed = await jwt.signAsync({ sub: user.id, sid }, { expiresIn: 60 });
+    expect((await get('/auth/me', mixed)).status).toBe(401);
   });
 
   test('a suspended account is refused on the next request', async () => {
     const { accessToken } = await signUp();
     await updateUser({ status: 'SUSPENDED' });
     expect((await get('/auth/me', accessToken)).status).toBe(401);
+  });
+
+  test('checking the account and the login takes one query', async () => {
+    const { accessToken } = await signUp();
+    const { accessTokens, prisma: guarded, queries } = createQueryLog();
+    const guard = new JwtAuthGuard(new Reflector(), accessTokens, guarded);
+    const headers = { authorization: `Bearer ${accessToken}` };
+    const context = {
+      getHandler: () => () => undefined,
+      getClass: () => class {},
+      switchToHttp: () => ({ getRequest: () => ({ headers }) }),
+    };
+    expect(await guard.canActivate(context as unknown as ExecutionContext)).toBe(true);
+    await guarded.$disconnect();
+    expect(queries).toHaveLength(1);
   });
 
   test('the wrong role is a 403', async () => {

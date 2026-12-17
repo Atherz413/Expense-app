@@ -26,12 +26,16 @@ export class JwtAuthGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
 
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
-    const userId = await this.accessTokens.verify(readBearerToken(request));
-    // เช็คใน DB ทุก request เพื่อให้บัญชีที่ถูกระงับใช้ต่อไม่ได้ทันที (spec ข้อ 10 Admin)
+    const claims = await this.accessTokens.verify(readBearerToken(request));
+    // เช็คใน DB ทุก request ด้วย query เดียว บัญชีที่ถูกระงับหรือ logout แล้วใช้ต่อไม่ได้ทันที (spec ข้อ 11)
     const user =
-      userId &&
+      claims &&
       (await this.prisma.user.findUnique({
-        where: { id: userId, status: 'ACTIVE' },
+        where: {
+          id: claims.userId,
+          status: 'ACTIVE',
+          refreshTokens: { some: { id: claims.sessionId } },
+        },
         select: { id: true, role: true },
       }));
     if (!user) throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
