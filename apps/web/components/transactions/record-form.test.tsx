@@ -176,6 +176,20 @@ test.each([
   expect(sent().amount).toBe(expected);
 });
 
+// ค่าที่เปลี่ยนตอน focus ทำให้ข้อความที่เลือกไว้หลุด พิมพ์ทับแล้วเลขใหม่ไปต่อท้ายเลขเดิม
+test('focusing the amount does not change it, so a new amount replaces the old one', async () => {
+  show();
+  await userEvent.type(amount(), '1234.5');
+  await userEvent.tab();
+  expect(amount().value).toBe('1,234.50');
+  // Tab เข้าช่องแล้วเบราว์เซอร์เลือกข้อความทั้งหมดให้
+  await userEvent.tab({ shift: true });
+  expect(amount().value).toBe('1,234.50');
+  await userEvent.keyboard('99');
+  await userEvent.tab();
+  expect(amount().value).toBe('99.00');
+});
+
 test('counts the note and stops at 200 characters', async () => {
   show();
   await userEvent.click(screen.getByLabelText('หมายเหตุ'));

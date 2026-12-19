@@ -38,6 +38,11 @@ test('says what will be deleted and cannot be pressed twice or closed while dele
   await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
 });
 
+test('opens without putting the focus ring on a button', () => {
+  show(() => Promise.resolve());
+  expect(document.activeElement).toBe(screen.getByRole('dialog'));
+});
+
 test('a failed delete keeps the dialog open and can be tried again', async () => {
   const onClose = show(() => Promise.reject(new Error('network')));
   await userEvent.click(screen.getByRole('button', { name: 'ลบรายการ' }));

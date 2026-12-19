@@ -15,7 +15,8 @@ type AmountFieldProps = {
 
 /** ใส่ลูกน้ำให้ตอนออกจากช่อง ตอนพิมพ์แสดงตามที่พิมพ์ (design-system ข้อ 5.2 #1) */
 export function AmountField({ value, onChange, error, autoFocus }: AmountFieldProps) {
-  const [isEditing, setIsEditing] = useState(false);
+  // ข้อความในช่องระหว่างพิมพ์ ไม่จัดรูปแบบตอนเริ่ม focus เพราะจะทำให้ข้อความที่เลือกไว้หลุด
+  const [draft, setDraft] = useState<string | null>(null);
   const normalized = amountSchema.safeParse(value).data;
   return (
     <Field label="จำนวนเงิน" error={error}>
@@ -34,11 +35,13 @@ export function AmountField({ value, onChange, error, autoFocus }: AmountFieldPr
             autoComplete="off"
             autoFocus={autoFocus}
             placeholder="0.00"
-            value={isEditing || !normalized ? value : groupThousands(normalized)}
-            onFocus={() => setIsEditing(true)}
-            onBlur={() => setIsEditing(false)}
+            value={draft ?? (normalized ? groupThousands(normalized) : value)}
+            onBlur={() => setDraft(null)}
             // วางยอดจากแอปอื่นมักมีลูกน้ำ ฿ หรือช่องว่างติดมา
-            onChange={(event) => onChange(event.target.value.replace(/[,฿\s]/g, ''))}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              onChange(event.target.value.replace(/[,฿\s]/g, ''));
+            }}
             className={cn(
               controlClass,
               'h-16 pr-4 pl-12 font-heading text-[32px] font-semibold tabular-nums',

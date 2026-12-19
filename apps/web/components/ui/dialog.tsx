@@ -31,6 +31,7 @@ export function Dialog({
         <RadixDialog.Overlay className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/60 px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
           <RadixDialog.Content
             aria-describedby={undefined}
+            onOpenAutoFocus={focusTextFieldOrDialog}
             className="w-full max-w-100 rounded-md border-2 border-ink bg-card text-card-foreground shadow-hard-lg outline-none"
           >
             {variant === 'list' ? (
@@ -54,6 +55,14 @@ export function Dialog({
       </RadixDialog.Portal>
     </RadixDialog.Root>
   );
+}
+
+/** มีช่องพิมพ์ → พิมพ์ได้ทันที ไม่มี → focus ที่ตัว dialog ไม่ให้เส้น focus ขึ้นที่ปุ่มแรกทั้งที่เปิดด้วยการแตะ */
+function focusTextFieldOrDialog(event: Event) {
+  const dialog = event.currentTarget as HTMLElement;
+  if (dialog.querySelector('input[type="text"], input:not([type])')) return;
+  event.preventDefault();
+  dialog.focus();
 }
 
 const DialogTitle = ({ children }: { children: ReactNode }) => (
