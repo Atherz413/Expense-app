@@ -3,6 +3,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env';
 import type { Prisma, User } from '../generated/prisma/client';
+import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 
 const LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
@@ -126,10 +127,6 @@ export class RefreshTokenService {
       return work(tx, owner.userId);
     });
   }
-}
-
-export async function lockUser(tx: Transaction, userId: string): Promise<void> {
-  await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId}::uuid FOR UPDATE`;
 }
 
 const expiryFromNow = () => new Date(Date.now() + LIFETIME_MS);
