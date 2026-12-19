@@ -1,0 +1,73 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { listTransactionsQuerySchema, transactionInputSchema } from './transaction.schema.js';
+
+const id = '0193d7a0-0000-7000-8000-000000000001';
+const valid = {
+  type: 'EXPENSE',
+  amount: '65',
+  date: '2026-12-17',
+  categoryId: id,
+  paymentChannelId: null,
+  note: null,
+};
+const messages = (override: object) =>
+  transactionInputSchema
+    .safeParse({ ...valid, ...override })
+    .error?.issues.map((issue) => issue.message);
+
+// 00:30 ของ 17 Dec เวลาไทย ซึ่ง UTC ยังเป็น 16 Dec
+beforeEach(() => {
+  vi.useFakeTimers({ now: new Date('2026-12-16T17:30:00Z') });
+});
+afterEach(() => vi.useRealTimers());
+
+describe('transaction', () => {
+  test('today in Thailand is allowed, tomorrow is not', () => {
+    expect(transactionInputSchema.parse(valid)).toEqual({ ...valid, amount: '65.00' });
+    expect(messages({ date: '2026-12-18' })).toEqual(['วันที่ต้องไม่เกินวันนี้']);
+  });
+
+  test.each(['2026-02-30', '17/12/2026', '0000-01-01', ''])('rejects date %j', (date) => {
+    expect(messages({ date })).toEqual(['วันที่ไม่ถูกต้อง']);
+  });
+
+  test('the note is trimmed, empty becomes null and 200 characters is the limit', () => {
+    const note = (value: string) => transactionInputSchema.parse({ ...valid, note: value }).note;
+    expect(note(' ข้าวมันไก่ ')).toBe('ข้าวมันไก่');
+    expect(note('   ')).toBeNull();
+    expect(note('ก'.repeat(200))).toHaveLength(200);
+    expect(messages({ note: 'ก'.repeat(201) })).toEqual(['หมายเหตุยาวเกิน 200 ตัวอักษร']);
+  });
+
+  test('a category is required', () => {
+    expect(messages({ categoryId: '' })).toEqual(['กรุณาเลือกหมวด']);
+  });
+});
+
+describe('list query', () => {
+  const parse = (query: object) => listTransactionsQuerySchema.safeParse(query);
+
+  test('defaults to the first 20 of every day', () => {
+    expect(parse({}).data).toEqual({ page: 1, limit: 20 });
+    expect(parse({ page: '2', limit: '100' }).data).toEqual({ page: 2, limit: 100 });
+  });
+
+  test.each([
+    { page: 'abc' },
+    { page: '0' },
+    { page: '1.5' },
+    { page: '999999999999' },
+    { page: ['1', '2'] },
+    { limit: '101' },
+    { from: '2026-12-10', to: '2026-12-09' },
+    { from: 'yesterday' },
+  ])('rejects %j', (query) => {
+    expect(parse(query).success).toBe(false);
+  });
+
+  test('one end of the range is enough', () => {
+    expect(parse({ from: '2026-12-10' }).success).toBe(true);
+    expect(parse({ to: '2026-12-10' }).success).toBe(true);
+    expect(parse({ from: '2026-12-10', to: '2026-12-10' }).success).toBe(true);
+  });
+});
