@@ -73,6 +73,7 @@ export function FieldMessage({ id, error, hint }: FieldMessageProps) {
     return (
       <p
         id={id}
+        role="alert"
         className="mt-1.5 flex items-start gap-1 text-[13px] leading-normal text-destructive"
       >
         <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />

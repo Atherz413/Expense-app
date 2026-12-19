@@ -91,6 +91,19 @@ test('a transaction in uncategorized can be saved without choosing a new categor
   );
 });
 
+test('adding a channel does not save the edits by itself', async () => {
+  show(saved);
+  await userEvent.click(await screen.findByLabelText('ช่องทางจ่าย'));
+  await press('เพิ่มช่องทาง');
+  api.post.mockResolvedValue({ data: { id: testId(50), name: 'KBank' } });
+  const dialog = within(screen.getByRole('dialog', { name: 'เพิ่มช่องทาง' }));
+  await userEvent.type(dialog.getByLabelText('ชื่อช่องทาง'), 'KBank');
+  await userEvent.click(dialog.getByRole('button', { name: 'เพิ่มช่องทาง' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(api.post).toHaveBeenCalledOnce();
+  expect(api.put).not.toHaveBeenCalled();
+});
+
 test('deleting asks first, then goes back to the history', async () => {
   show(saved);
   api.delete.mockResolvedValue({});

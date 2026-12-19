@@ -2,7 +2,7 @@
 
 import { X } from 'lucide-react';
 import { Dialog as RadixDialog } from 'radix-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from './button';
 
 type DialogProps = {
@@ -17,43 +17,57 @@ type DialogProps = {
 };
 
 /** กรอบของทุก dialog (design-system ข้อ 5.4 #5) */
-export function Dialog({
-  open,
-  onClose,
-  title,
-  variant = 'form',
-  locked = false,
-  children,
-}: DialogProps) {
+export function Dialog({ open, onClose, locked = false, ...content }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={(isOpen) => !isOpen && !locked && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/60 px-4 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)]">
-          <RadixDialog.Content
-            aria-describedby={undefined}
-            onOpenAutoFocus={focusTextFieldOrDialog}
-            className="w-full max-w-100 rounded-md border-2 border-ink bg-card text-card-foreground shadow-hard-lg outline-none"
-          >
-            {variant === 'list' ? (
-              <>
-                <div className="flex items-center justify-between border-b-2 border-ink py-1 pr-1 pl-4">
-                  <DialogTitle>{title}</DialogTitle>
-                  <Button variant="icon" aria-label="ปิด" onClick={onClose}>
-                    <X aria-hidden className="size-5" />
-                  </Button>
-                </div>
-                {children}
-              </>
-            ) : (
-              <div className="p-5">
-                <DialogTitle>{title}</DialogTitle>
-                {children}
-              </div>
-            )}
-          </RadixDialog.Content>
+        <RadixDialog.Overlay className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/60 pt-[calc(env(safe-area-inset-top)+16px)] pr-[calc(env(safe-area-inset-right)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]">
+          <DialogContent onClose={onClose} {...content} />
         </RadixDialog.Overlay>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+  );
+}
+
+function DialogContent({
+  onClose,
+  title,
+  variant = 'form',
+  children,
+}: Pick<DialogProps, 'onClose' | 'title' | 'variant' | 'children'>) {
+  // Radix คืน focus ให้เฉพาะ Dialog.Trigger ซึ่งแอปนี้ไม่ได้ใช้ จึงจำปุ่มที่เปิดไว้เอง
+  const [opener] = useState(() => document.activeElement);
+  return (
+    <RadixDialog.Content
+      aria-describedby={undefined}
+      onOpenAutoFocus={focusTextFieldOrDialog}
+      onCloseAutoFocus={(event) => {
+        event.preventDefault();
+        if (opener instanceof HTMLElement) opener.focus();
+      }}
+      onInteractOutside={(event) => {
+        // ปิด toast ไม่ใช่การแตะนอก dialog
+        if ((event.target as Element).closest('[data-sonner-toaster]')) event.preventDefault();
+      }}
+      className="w-full max-w-100 rounded-md border-2 border-ink bg-card text-card-foreground shadow-hard-lg outline-none"
+    >
+      {variant === 'list' ? (
+        <>
+          <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-sm border-b-2 border-ink bg-card py-1 pr-1 pl-4">
+            <DialogTitle>{title}</DialogTitle>
+            <Button variant="icon" aria-label="ปิด" onClick={onClose}>
+              <X aria-hidden className="size-5" />
+            </Button>
+          </div>
+          {children}
+        </>
+      ) : (
+        <div className="p-5">
+          <DialogTitle>{title}</DialogTitle>
+          {children}
+        </div>
+      )}
+    </RadixDialog.Content>
   );
 }
 

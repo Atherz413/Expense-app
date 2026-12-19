@@ -80,6 +80,20 @@ test('an amount, one category and save are enough', async () => {
   expect(screen.getByText('บันทึกรายการแล้ว')).toBeTruthy();
 });
 
+test('leaving while it is still saving does not pull you back later', async () => {
+  let finish: (value: unknown) => void = () => undefined;
+  api.post.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const { unmount } = show();
+  await userEvent.type(amount(), '65');
+  await press('มื้อหลัก');
+  await save();
+  unmount();
+  finish({ data: saved });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(api.post).toHaveBeenCalledOnce();
+  expect(replace).not.toHaveBeenCalled();
+});
+
 test('an empty form shows what is missing under each field', async () => {
   show();
   await save();
@@ -131,6 +145,8 @@ describe('channel', () => {
     setData({ channels: [] });
     show();
     await userEvent.type(amount(), '65');
+    // ฟอร์มต้องพร้อมบันทึก ไม่งั้นจะไม่เห็นว่าการเพิ่มช่องทางไปกดบันทึกรายการด้วย
+    await press('มื้อหลัก');
     await userEvent.click(channelField());
     expect(await screen.findByText('ยังไม่มีช่องทางจ่าย')).toBeTruthy();
     await press('เพิ่มช่องทาง');
@@ -144,7 +160,9 @@ describe('channel', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(channelField().textContent).toBe('KBank');
     expect(amount().value).toBe('65.00');
-    expect(api.post).toHaveBeenCalledTimes(1);
+    expect(api.post).toHaveBeenCalledExactlyOnceWith('/payment-channels', { name: 'KBank' });
+    expect(replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(document.activeElement).toBe(channelField()));
   });
 
   test('one that was deleted elsewhere is explained under the field', async () => {

@@ -52,7 +52,12 @@ export function useSubmitForm<Values extends FieldValues>({
 
   return {
     form,
-    onSubmit: (event: SubmitEvent<HTMLFormElement>) => void submitForm(event),
+    onSubmit: (event: SubmitEvent<HTMLFormElement>) => {
+      // dialog ในฟอร์มเป็น portal แต่ React ยังส่ง submit ขึ้นไปถึงฟอร์มด้านนอก
+      // ไม่หยุดไว้ การเพิ่มช่องทางจะบันทึกรายการไปด้วย
+      event.stopPropagation();
+      void submitForm(event);
+    },
     /** สำเร็จแล้วยังค้างสถานะนี้ไว้จนหน้าถัดไปเปิดหรือ dialog ปิด ไม่ให้กดซ้ำ */
     isPending: isSubmitting || (isSubmitSuccessful && !staysOpen),
     errorOf,

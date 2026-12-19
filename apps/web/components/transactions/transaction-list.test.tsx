@@ -1,5 +1,6 @@
 import type { Transaction } from '@expense/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, renderPage, testId } from '@/test/api';
@@ -127,6 +128,27 @@ describe('pages', () => {
     show(3);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/history?page=2'));
     expect(screen.queryByText('ยังไม่มีรายการ')).toBeNull();
+  });
+
+  // หน้า 3 เคยว่างและถูกจำไว้ แต่ตอนนี้มีรายการแล้ว
+  test('an old empty page is checked again before going elsewhere', async () => {
+    api.get.mockResolvedValue(page([], 40));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const open = () =>
+      render(
+        <QueryClientProvider client={client}>
+          <TransactionList page={3} />
+        </QueryClientProvider>,
+      );
+    const first = open();
+    await waitFor(() => expect(replace).toHaveBeenCalledOnce());
+    first.unmount();
+    replace.mockClear();
+
+    api.get.mockResolvedValue(page(ITEMS, 43));
+    open();
+    expect(await screen.findByText('ขนม')).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
   });
 
   test.each([undefined, 'abc', '0', '-1', '1.5', '999999999999', ['2', '3']])(

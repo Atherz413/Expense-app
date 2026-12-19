@@ -21,10 +21,10 @@ export function TransactionRow({ transaction, onEdit, onDelete }: TransactionRow
         <span className="block font-semibold break-words">{category.name}</span>
         {(note || paymentChannel) && (
           // หมายเหตุยาวถูกตัดก่อน ชื่อช่องทางจึงยังเห็นอยู่
-          <span className="flex text-sm whitespace-pre text-ink-secondary">
+          <span className="flex text-sm text-ink-secondary">
             {note && <span className="truncate">{note}</span>}
             {paymentChannel && (
-              <span className="max-w-1/2 shrink-0 truncate">
+              <span className="max-w-1/2 shrink-0 overflow-hidden text-ellipsis whitespace-pre">
                 {note && ' · '}
                 {paymentChannel.name}
               </span>

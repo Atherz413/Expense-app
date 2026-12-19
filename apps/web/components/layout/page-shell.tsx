@@ -24,7 +24,7 @@ export function PageShell({ title, width, back, children }: PageShellProps) {
   const { label, Icon } = BACK[back.icon];
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b-2 border-ink bg-background pt-[env(safe-area-inset-top)]">
+      <header className="sticky top-0 z-20 border-b-2 border-ink bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         <div className="mx-auto grid h-14 max-w-5xl grid-cols-[44px_1fr_44px] items-center px-1.5 md:px-4">
           <ButtonLink variant="icon" href={back.href} aria-label={label}>
             <Icon aria-hidden className="size-5" />
@@ -38,7 +38,9 @@ export function PageShell({ title, width, back, children }: PageShellProps) {
       </header>
       <main
         className={cn(
-          'mx-auto flex w-full flex-1 flex-col gap-6 px-4 pt-6 pb-[calc(env(safe-area-inset-bottom)+24px)] md:px-6',
+          'mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[calc(env(safe-area-inset-bottom)+24px)]',
+          'pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]',
+          'md:pr-[calc(env(safe-area-inset-right)+24px)] md:pl-[calc(env(safe-area-inset-left)+24px)]',
           WIDTH_CLASS[width],
         )}
       >

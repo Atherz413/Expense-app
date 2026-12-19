@@ -1,4 +1,11 @@
-import { type BoundFunctions, type queries, render, screen, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { DateField } from './date-field';
@@ -36,6 +43,13 @@ test('returns exactly the day that was pressed, whatever the time zone of the de
   await userEvent.click(day(calendar, '16th'));
   expect(onChange).toHaveBeenCalledExactlyOnceWith('2026-12-16');
   expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+test('closing the calendar returns the focus to the field', async () => {
+  const { onChange } = await openCalendar();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('วันที่')));
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 test('today in Thailand can be chosen but tomorrow cannot', async () => {

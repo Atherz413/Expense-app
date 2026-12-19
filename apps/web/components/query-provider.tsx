@@ -13,9 +13,18 @@ function shouldRetry(failureCount: number, error: Error): boolean {
   return !isRefused && failureCount < MAX_RETRIES;
 }
 
+/** เน็ตหลุดต้อง error ทันที ค่าเริ่มต้นจะหยุดรอจนเน็ตกลับมาโดยไม่บอกผู้ใช้ */
+const networkMode = 'always';
+
 export function QueryProvider({ children }: { children: ReactNode }) {
   const [client] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: { retry: shouldRetry, networkMode },
+          mutations: { networkMode },
+        },
+      }),
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

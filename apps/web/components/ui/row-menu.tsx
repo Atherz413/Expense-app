@@ -2,6 +2,7 @@
 
 import { Ellipsis } from 'lucide-react';
 import { DropdownMenu } from 'radix-ui';
+import { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 
@@ -17,11 +18,14 @@ const itemClass =
 
 /** เมนู ⋯ ท้ายแถว (session-guide ข้อ 6.4) */
 export function RowMenu({ label, onEdit, onDelete }: RowMenuProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  // ทำหลังเมนูปิดและ focus กลับมาที่ปุ่ม ⋯ แล้ว dialog ที่เปิดต่อจึงรู้ว่าต้องคืน focus ให้ปุ่มไหน
+  const chosen = useRef<(() => void) | null>(null);
   return (
-    // ไม่ใช้ modal เพราะข้อ "ลบ" เปิด dialog ต่อทันที สองชั้นจะแย่ง focus กัน
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <Button
+          ref={trigger}
           variant="icon"
           aria-label={`ตัวเลือกเพิ่มเติม ${label}`}
           className="shrink-0 rounded-md data-[state=open]:bg-accent"
@@ -33,12 +37,21 @@ export function RowMenu({ label, onEdit, onDelete }: RowMenuProps) {
         <DropdownMenu.Content
           align="end"
           collisionPadding={16}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+            chosen.current?.();
+            chosen.current = null;
+          }}
           className="z-30 w-35 divide-y divide-border rounded-md border-2 border-ink bg-popover text-popover-foreground shadow-hard-sm"
         >
-          <DropdownMenu.Item className={itemClass} onSelect={onEdit}>
+          <DropdownMenu.Item className={itemClass} onSelect={() => (chosen.current = onEdit)}>
             แก้ไข
           </DropdownMenu.Item>
-          <DropdownMenu.Item className={cn(itemClass, 'text-destructive')} onSelect={onDelete}>
+          <DropdownMenu.Item
+            className={cn(itemClass, 'text-destructive')}
+            onSelect={() => (chosen.current = onDelete)}
+          >
             ลบ
           </DropdownMenu.Item>
         </DropdownMenu.Content>

@@ -24,9 +24,11 @@ export function TransactionList({ page }: { page: number }) {
   const { data: items = [], total = 0, totalPages = 0 } = transactions.data ?? {};
   // เช่น เพิ่งลบรายการสุดท้ายของหน้านี้
   const isPastLastPage = total > 0 && items.length === 0;
+  // รอผลล่าสุดก่อน ค่าที่จำไว้อาจเก่า หน้านี้อาจมีรายการแล้ว
+  const shouldLeave = isPastLastPage && !transactions.isFetching;
   useEffect(() => {
-    if (isPastLastPage) router.replace(historyHref(totalPages));
-  }, [isPastLastPage, router, totalPages]);
+    if (shouldLeave) router.replace(historyHref(totalPages));
+  }, [shouldLeave, router, totalPages]);
 
   if (transactions.isPending || isPastLastPage) return <TransactionListSkeleton />;
   if (!transactions.data) {

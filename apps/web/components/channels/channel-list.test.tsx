@@ -59,6 +59,29 @@ test('pressing a row edits the name', async () => {
   expect(await dialog.findByText(message)).toBeTruthy();
 });
 
+test('closing a dialog opened from the row menu returns the focus to the menu button', async () => {
+  renderPage(<ChannelList />);
+  const menu = await screen.findByRole('button', { name: 'ตัวเลือกเพิ่มเติม KBank' });
+  await userEvent.click(menu);
+  await userEvent.click(screen.getByRole('menuitem', { name: 'ลบ' }));
+  await screen.findByRole('dialog');
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(document.activeElement).toBe(menu));
+});
+
+test('closing the error message keeps the dialog and what was typed', async () => {
+  api.post.mockRejectedValue(new Error('network'));
+  renderPage(<ChannelList />);
+  await screen.findByText('KBank');
+  await press('เพิ่มช่องทาง');
+  const dialog = within(screen.getByRole('dialog', { name: 'เพิ่มช่องทาง' }));
+  await userEvent.type(dialog.getByLabelText('ชื่อช่องทาง'), 'SCB');
+  await userEvent.click(dialog.getByRole('button', { name: 'เพิ่มช่องทาง' }));
+  await userEvent.click(await screen.findByLabelText('ปิดการแจ้งเตือน'));
+  expect(dialog.getByLabelText<HTMLInputElement>('ชื่อช่องทาง').value).toBe('SCB');
+  expect(screen.getByRole('dialog')).toBeTruthy();
+});
+
 test('deleting says what happens to the transactions', async () => {
   api.delete.mockResolvedValue({});
   renderPage(<ChannelList />);

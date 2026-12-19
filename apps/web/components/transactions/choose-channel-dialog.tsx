@@ -28,15 +28,6 @@ export function ChooseChannelDialog({ open, onClose, value, onSelect }: ChooseCh
     onClose();
   }
 
-  if (open && isAdding) {
-    return (
-      <ChannelFormDialog
-        onClose={() => setIsAdding(false)}
-        onSaved={(channel) => select(channel.id)}
-      />
-    );
-  }
-
   return (
     <Dialog open={open} onClose={onClose} title="เลือกช่องทาง" variant="list">
       <OptionList>
@@ -78,6 +69,12 @@ export function ChooseChannelDialog({ open, onClose, value, onSelect }: ChooseCh
           เพิ่มช่องทาง
         </Button>
       </div>
+      {isAdding && (
+        <ChannelFormDialog
+          onClose={() => setIsAdding(false)}
+          onSaved={(channel) => select(channel.id)}
+        />
+      )}
     </Dialog>
   );
 }
