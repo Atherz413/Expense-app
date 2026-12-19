@@ -58,22 +58,30 @@ export function Field({
           className="absolute -inset-[5px] -z-10 hidden -skew-x-8 bg-teal group-focus-within/field:block"
         />
       </div>
-      {/* ห่าง 6 px ไม่งั้นกล่องเน้นที่ยื่นออกมา 5 px ทับวรรณยุกต์ (design-system ข้อ 4.1 #5) */}
-      {error ? (
-        <p
-          id={messageId}
-          className="mt-1.5 flex items-start gap-1 text-[13px] leading-normal text-destructive"
-        >
-          <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <p id={messageId} className="mt-1.5 text-[13px] leading-normal text-ink-muted">
-            {hint}
-          </p>
-        )
-      )}
+      <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
+  );
+}
+
+type FieldMessageProps = { id: string; error?: string; hint?: string };
+
+/** ห่างช่อง 6 px ไม่งั้นกล่องเน้นที่ยื่นออกมา 5 px ทับวรรณยุกต์ (design-system ข้อ 4.1 #5) */
+export function FieldMessage({ id, error, hint }: FieldMessageProps) {
+  if (error) {
+    return (
+      <p
+        id={id}
+        className="mt-1.5 flex items-start gap-1 text-[13px] leading-normal text-destructive"
+      >
+        <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+        {error}
+      </p>
+    );
+  }
+  if (!hint) return null;
+  return (
+    <p id={id} className="mt-1.5 text-[13px] leading-normal text-ink-muted">
+      {hint}
+    </p>
   );
 }
