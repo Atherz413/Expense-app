@@ -1,0 +1,106 @@
+'use client';
+
+import type { Transaction, TransactionSource } from '@expense/shared';
+import { FileQuestion } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
+import { Button, ButtonLink } from '@/components/ui/button';
+import { Loading, Skeleton } from '@/components/ui/skeleton';
+import { showSuccessToast } from '@/components/ui/toast';
+import { statusOf, toSubmitFailure } from '@/lib/api/errors';
+import { useTransaction, useUpdateTransaction } from '@/lib/api/transactions';
+import { HISTORY_PATH } from '@/lib/history-path';
+import { DeleteTransactionDialog } from './delete-transaction-dialog';
+import { TransactionForm } from './transaction-form';
+
+const SOURCE_LABEL: Record<TransactionSource, string> = {
+  MANUAL: 'บันทึกเอง',
+  RECEIPT: 'สลิป',
+  RECURRING: 'รายการประจำ',
+  LINE: 'แชท LINE',
+  IMPORT: 'นำเข้าข้อมูล',
+};
+
+export function TransactionDetail({ id }: { id: string }) {
+  const transaction = useTransaction(id);
+  if (transaction.data) return <EditTransaction transaction={transaction.data} />;
+  if (transaction.isPending) return <DetailSkeleton />;
+
+  // 400 = id ใน URL ผิดรูปแบบ
+  if ([400, 404].includes(statusOf(transaction.error) ?? 0)) {
+    return (
+      <EmptyState
+        icon={FileQuestion}
+        title="ไม่พบรายการนี้"
+        description="รายการอาจถูกลบไปแล้ว"
+        action={
+          <ButtonLink variant="secondary" href={HISTORY_PATH}>
+            กลับไปประวัติรายการ
+          </ButtonLink>
+        }
+      />
+    );
+  }
+  return (
+    <ErrorState
+      description="ไม่สามารถดึงรายการได้ กรุณาลองใหม่อีกครั้ง"
+      onRetry={() => void transaction.refetch()}
+    />
+  );
+}
+
+function EditTransaction({ transaction }: { transaction: Transaction }) {
+  const router = useRouter();
+  const update = useUpdateTransaction(transaction.id);
+  const [isDeleting, setIsDeleting] = useState(false);
+  return (
+    <>
+      {/* ลิงก์ไปสลิปและรายการประจำเพิ่มตอนมีหน้านั้น (Phase 4, 5) */}
+      <p className="rounded-md border-2 border-ink bg-card px-3 py-2 text-sm">
+        แหล่งที่มา: {SOURCE_LABEL[transaction.source]}
+      </p>
+      <TransactionForm
+        transaction={transaction}
+        submitLabel="บันทึกการแก้ไข"
+        onSubmit={async (input) => {
+          try {
+            await update.mutateAsync(input);
+          } catch (error) {
+            return toSubmitFailure(error);
+          }
+          showSuccessToast('บันทึกการแก้ไขแล้ว');
+          return { ok: true };
+        }}
+        secondaryAction={
+          <Button
+            variant="secondary"
+            className="text-destructive"
+            onClick={() => setIsDeleting(true)}
+          >
+            ลบรายการ
+          </Button>
+        }
+      />
+      {isDeleting && (
+        <DeleteTransactionDialog
+          transaction={transaction}
+          onClose={() => setIsDeleting(false)}
+          onDeleted={() => router.replace(HISTORY_PATH)}
+        />
+      )}
+    </>
+  );
+}
+
+const DetailSkeleton = () => (
+  <Loading className="flex flex-col gap-4">
+    <Skeleton className="h-10" />
+    <Skeleton className="h-11" />
+    <Skeleton className="h-16" />
+    <Skeleton className="h-22" />
+    <Skeleton className="h-11" />
+    <Skeleton className="h-11" />
+  </Loading>
+);

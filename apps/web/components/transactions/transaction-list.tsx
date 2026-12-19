@@ -1,0 +1,93 @@
+'use client';
+
+import { formatDate, type Transaction } from '@expense/shared';
+import { Receipt } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
+import { EmptyState } from '@/components/common/empty-state';
+import { ErrorState } from '@/components/common/error-state';
+import { ButtonLink } from '@/components/ui/button';
+import { ListCard } from '@/components/ui/list-row';
+import { Pagination } from '@/components/ui/pagination';
+import { ListCardSkeleton, Loading, Skeleton } from '@/components/ui/skeleton';
+import { useTransactions } from '@/lib/api/transactions';
+import { historyHref, transactionHref } from '@/lib/history-path';
+import { DeleteTransactionDialog } from './delete-transaction-dialog';
+import { TransactionRow } from './transaction-row';
+
+/** ทุกรายการ ใหม่ไปเก่า ตัวกรองและยอดรวมมาใน Phase 3 (spec ข้อ 10 F3) */
+export function TransactionList({ page }: { page: number }) {
+  const router = useRouter();
+  const transactions = useTransactions({ page });
+  const [deleting, setDeleting] = useState<Transaction | null>(null);
+
+  const { data: items = [], total = 0, totalPages = 0 } = transactions.data ?? {};
+  // เช่น เพิ่งลบรายการสุดท้ายของหน้านี้
+  const isPastLastPage = total > 0 && items.length === 0;
+  useEffect(() => {
+    if (isPastLastPage) router.replace(historyHref(totalPages));
+  }, [isPastLastPage, router, totalPages]);
+
+  if (transactions.isPending || isPastLastPage) return <TransactionListSkeleton />;
+  if (!transactions.data) {
+    return (
+      <ErrorState
+        description="ไม่สามารถดึงรายการได้ กรุณาลองใหม่อีกครั้ง"
+        onRetry={() => void transactions.refetch()}
+      />
+    );
+  }
+
+  return (
+    <>
+      {items.length === 0 ? (
+        <EmptyState
+          icon={Receipt}
+          title="ยังไม่มีรายการ"
+          description="เพิ่มรายรับหรือรายจ่ายแรกได้เลย"
+          action={<ButtonLink href="/record?from=history">บันทึกรายการ</ButtonLink>}
+        />
+      ) : (
+        groupByDate(items).map(([date, group]) => (
+          <section key={date} aria-label={formatDate(date)}>
+            <h2 className="mb-1.5 text-[13px] text-ink-secondary tabular-nums">
+              {formatDate(date)}
+            </h2>
+            <ListCard>
+              {group.map((transaction) => (
+                <TransactionRow
+                  key={transaction.id}
+                  transaction={transaction}
+                  onEdit={() => router.push(transactionHref(transaction.id))}
+                  onDelete={() => setDeleting(transaction)}
+                />
+              ))}
+            </ListCard>
+          </section>
+        ))
+      )}
+      <Pagination page={page} totalPages={totalPages} hrefOf={historyHref} />
+      {deleting && (
+        <DeleteTransactionDialog transaction={deleting} onClose={() => setDeleting(null)} />
+      )}
+    </>
+  );
+}
+
+const TransactionListSkeleton = () => (
+  <Loading className="flex flex-col gap-6">
+    {[3, 2].map((rows) => (
+      <div key={rows}>
+        <Skeleton className="mb-2 h-3 w-20" />
+        <ListCardSkeleton rows={rows} detailed />
+      </div>
+    ))}
+  </Loading>
+);
+
+/** api เรียงตามวันมาแล้ว Map คงลำดับนั้นไว้ */
+function groupByDate(items: Transaction[]): [string, Transaction[]][] {
+  const groups = new Map<string, Transaction[]>();
+  for (const item of items) groups.set(item.date, [...(groups.get(item.date) ?? []), item]);
+  return [...groups];
+}

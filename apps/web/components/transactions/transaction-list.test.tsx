@@ -1,0 +1,137 @@
+import type { Transaction } from '@expense/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { api, renderPage, testId } from '@/test/api';
+import { readPage } from '@/lib/history-path';
+import { TransactionList } from './transaction-list';
+
+const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
+vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
+
+const transaction = (number: number, override: Partial<Transaction> = {}): Transaction => ({
+  id: testId(number),
+  type: 'EXPENSE',
+  amount: '65.00',
+  date: '2026-12-09',
+  note: null,
+  source: 'MANUAL',
+  category: { id: testId(100), name: 'มื้อหลัก', isProtected: false },
+  paymentChannel: null,
+  ...override,
+});
+const ITEMS = [
+  transaction(1, { note: 'ข้าวมันไก่', paymentChannel: { id: testId(50), name: 'เงินสด' } }),
+  transaction(2, { category: { id: testId(101), name: 'ขนม', isProtected: false } }),
+  transaction(3, {
+    type: 'INCOME',
+    amount: '25000.00',
+    date: '2026-12-08',
+    note: 'โบนัสปลายปี',
+    category: { id: testId(102), name: 'โบนัส', isProtected: false },
+  }),
+];
+const page = (data: Transaction[], total = data.length, totalPages = Math.ceil(total / 20)) => ({
+  data: { data, total, totalPages },
+});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.get.mockResolvedValue(page(ITEMS));
+});
+const show = (pageNumber = 1) => renderPage(<TransactionList page={pageNumber} />);
+
+describe('list', () => {
+  test('shows a skeleton while loading', () => {
+    api.get.mockReturnValue(new Promise(() => undefined));
+    show();
+    expect(screen.getByRole('status', { name: 'กำลังโหลด' })).toBeTruthy();
+    expect(screen.queryByText('ยังไม่มีรายการ')).toBeNull();
+    expect(screen.queryByText('โหลดข้อมูลไม่สำเร็จ')).toBeNull();
+  });
+
+  test('one card per day with the category, details and signed amount', async () => {
+    show();
+    const rowsOf = async (day: string) =>
+      within(await screen.findByRole('region', { name: day }))
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+    expect(await rowsOf('9 Dec 2026')).toEqual(['มื้อหลักข้าวมันไก่ · เงินสด−฿65.00', 'ขนม−฿65.00']);
+    expect(await rowsOf('8 Dec 2026')).toEqual(['โบนัสโบนัสปลายปี+฿25,000.00']);
+    expect(screen.getAllByRole('link')[0]?.getAttribute('href')).toBe(`/history/${testId(1)}`);
+  });
+
+  test('has no search, filter or totals yet', async () => {
+    show();
+    await screen.findByText('ขนม');
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByText('สุทธิ')).toBeNull();
+  });
+
+  test('an empty list leads to the record page and comes back here', async () => {
+    api.get.mockResolvedValue(page([]));
+    show();
+    expect(await screen.findByText('ยังไม่มีรายการ')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'บันทึกรายการ' });
+    expect(link.getAttribute('href')).toBe('/record?from=history');
+  });
+
+  test('an error can be tried again', async () => {
+    api.get.mockRejectedValueOnce(new Error('network'));
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'ลองใหม่' }));
+    expect(await screen.findByText('ขนม')).toBeTruthy();
+  });
+});
+
+describe('row menu', () => {
+  const open = async (item: string) => {
+    show();
+    const [menu] = await screen.findAllByRole('button', { name: /^ตัวเลือกเพิ่มเติม มื้อหลัก/ });
+    if (menu) await userEvent.click(menu);
+    await userEvent.click(screen.getByRole('menuitem', { name: item }));
+  };
+
+  test('edit opens the detail page', async () => {
+    await open('แก้ไข');
+    expect(push).toHaveBeenCalledWith(`/history/${testId(1)}`);
+  });
+
+  test('delete says which transaction and removes it', async () => {
+    api.delete.mockResolvedValue({});
+    await open('ลบ');
+    const dialog = await screen.findByRole('dialog', { name: 'ลบรายการนี้?' });
+    expect(dialog.textContent).toContain('มื้อหลัก · −฿65.00 · 9 Dec 2026');
+    api.get.mockResolvedValue(page(ITEMS.slice(1)));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ลบรายการ' }));
+    await waitFor(() => expect(screen.queryByText('มื้อหลัก')).toBeNull());
+    expect(api.delete).toHaveBeenCalledExactlyOnceWith(`/transactions/${testId(1)}`);
+    expect(screen.getByText('ลบรายการแล้ว')).toBeTruthy();
+  });
+});
+
+describe('pages', () => {
+  test('asks for the page and links to the others', async () => {
+    api.get.mockResolvedValue(page(ITEMS, 45));
+    show(2);
+    expect(await screen.findByText('หน้า 2 จาก 3')).toBeTruthy();
+    expect(api.get).toHaveBeenCalledWith('/transactions', { params: { page: 2 } });
+    expect(screen.getByRole('link', { name: 'ถัดไป' }).getAttribute('href')).toBe('/history?page=3');
+  });
+
+  // เช่น ลบรายการสุดท้ายของหน้า 3
+  test('a page with nothing left goes to the last page that has something', async () => {
+    api.get.mockResolvedValue(page([], 40));
+    show(3);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/history?page=2'));
+    expect(screen.queryByText('ยังไม่มีรายการ')).toBeNull();
+  });
+
+  test.each([undefined, 'abc', '0', '-1', '1.5', '999999999999', ['2', '3']])(
+    'the address ?page=%j shows page 1',
+    (value) => expect(readPage(value)).toBe(1),
+  );
+  test('the address ?page=2 shows page 2', () => expect(readPage('2')).toBe(2));
+});

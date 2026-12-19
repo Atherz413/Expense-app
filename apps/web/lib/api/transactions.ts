@@ -21,6 +21,8 @@ export const useTransaction = (id: string) =>
   useQuery({
     queryKey: detailKey(id),
     queryFn: async () => transactionSchema.parse((await apiClient.get(`/transactions/${id}`)).data),
+    // ฟอร์มแก้ไขเริ่มจากค่านี้ครั้งเดียว ถ้าใช้ค่าที่เคยโหลดไว้จะบันทึกทับของใหม่กว่า
+    gcTime: 0,
   });
 
 export function useCreateTransaction() {
