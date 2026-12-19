@@ -2,8 +2,20 @@
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
+import { statusOf } from '@/lib/api/errors';
+
+const MAX_RETRIES = 2;
+
+/** api ตอบ 4xx แล้วลองใหม่ก็ได้ผลเดิม */
+function shouldRetry(failureCount: number, error: Error): boolean {
+  const status = statusOf(error);
+  const isRefused = status !== undefined && status >= 400 && status < 500;
+  return !isRefused && failureCount < MAX_RETRIES;
+}
 
 export function QueryProvider({ children }: { children: ReactNode }) {
-  const [client] = useState(() => new QueryClient());
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: shouldRetry } } }),
+  );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
