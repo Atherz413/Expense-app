@@ -11,6 +11,7 @@ import { ClientIpThrottlerGuard, throttlerOptions } from './common/throttling';
 import { validateEnv } from './config/env';
 import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TransactionModule } from './transaction/transaction.module';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.module';
     AuthModule,
     CategoryModule,
     PaymentChannelModule,
+    TransactionModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
   providers: [
