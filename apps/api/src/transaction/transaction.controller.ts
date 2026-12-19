@@ -28,7 +28,7 @@ import {
 } from '@expense/shared';
 import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
-import { idSchema } from '../common/id-param';
+import { idParamSchema } from '../common/id-param';
 import { TransactionService } from './transaction.service';
 
 const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
@@ -67,7 +67,7 @@ export class TransactionController {
   @ApiOperation({ summary: 'รายละเอียดรายการ' })
   @ApiOkResponse({ standardSchema: transactionSchema })
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
-  get(@CurrentUserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+  get(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.transactions.get(userId, id);
   }
 
@@ -81,7 +81,7 @@ export class TransactionController {
   })
   update(
     @CurrentUserId() userId: string,
-    @Param('id', { schema: idSchema }) id: string,
+    @Param('id', { schema: idParamSchema }) id: string,
     @Body({ schema: transactionInputSchema }) body: TransactionInput,
   ) {
     return this.transactions.update(userId, id, body);
@@ -92,7 +92,7 @@ export class TransactionController {
   @ApiOperation({ summary: 'ลบรายการ พร้อมสลิปที่ผูก และข้ามรอบของรายการประจำ' })
   @ApiNoContentResponse()
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
-  delete(@CurrentUserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+  delete(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.transactions.delete(userId, id);
   }
 }

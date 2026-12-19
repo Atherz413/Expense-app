@@ -25,7 +25,7 @@ import {
 import { z } from 'zod';
 import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
-import { idSchema } from '../common/id-param';
+import { idParamSchema } from '../common/id-param';
 import { PaymentChannelService } from './payment-channel.service';
 
 const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
@@ -64,7 +64,7 @@ export class PaymentChannelController {
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND, ...NAME_TAKEN })
   update(
     @CurrentUserId() userId: string,
-    @Param('id', { schema: idSchema }) id: string,
+    @Param('id', { schema: idParamSchema }) id: string,
     @Body({ schema: paymentChannelInputSchema }) body: PaymentChannelInput,
   ) {
     return this.channels.update(userId, id, body);
@@ -75,7 +75,7 @@ export class PaymentChannelController {
   @ApiOperation({ summary: 'ลบช่องทางจ่าย รายการเดิมเปลี่ยนเป็นไม่ระบุช่องทาง' })
   @ApiNoContentResponse()
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
-  delete(@CurrentUserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+  delete(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.channels.delete(userId, id);
   }
 }

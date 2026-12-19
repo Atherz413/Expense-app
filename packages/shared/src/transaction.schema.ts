@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { transactionTypeSchema } from './category.schema.js';
 import { calendarDateSchema, todayInBangkok } from './date.js';
+import { idSchema } from './id.js';
 import { amountSchema } from './money.js';
 import { paginationQuerySchema } from './pagination.schema.js';
 import { paymentChannelSchema } from './payment-channel.schema.js';
@@ -14,10 +15,10 @@ export const transactionInputSchema = z.object({
   type: transactionTypeSchema,
   amount: amountSchema,
   date: calendarDateSchema.refine((date) => date <= todayInBangkok(), 'วันที่ต้องไม่เกินวันนี้'),
-  categoryId: z.uuid('กรุณาเลือกหมวด'),
-  paymentChannelId: z.uuid('ไม่พบช่องทางนี้ กรุณาเลือกใหม่').nullable(),
+  categoryId: idSchema('กรุณาเลือกหมวด'),
+  paymentChannelId: idSchema('ไม่พบช่องทางนี้ กรุณาเลือกใหม่').nullable(),
   note: z
-    .string()
+    .string('หมายเหตุไม่ถูกต้อง')
     .trim()
     .max(200, 'หมายเหตุยาวเกิน 200 ตัวอักษร')
     .refine(hasNoNul, 'มีตัวอักษรที่ใช้ไม่ได้')

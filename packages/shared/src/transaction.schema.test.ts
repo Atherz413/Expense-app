@@ -39,6 +39,17 @@ describe('transaction', () => {
     expect(messages({ note: 'ก'.repeat(201) })).toEqual(['หมายเหตุยาวเกิน 200 ตัวอักษร']);
   });
 
+  test('a missing field is explained in Thai', () => {
+    expect(messages({ note: undefined })).toEqual(['หมายเหตุไม่ถูกต้อง']);
+  });
+
+  test('ids are normalized to the form the database returns', () => {
+    const categoryId = 'ABCDEF00-0000-7000-8000-000000000001';
+    expect(transactionInputSchema.parse({ ...valid, categoryId }).categoryId).toBe(
+      categoryId.toLowerCase(),
+    );
+  });
+
   test('a category is required', () => {
     expect(messages({ categoryId: '' })).toEqual(['กรุณาเลือกหมวด']);
   });

@@ -92,7 +92,12 @@ export class CategoryService {
         throw fieldError(400, 'costType', 'หมวดรายรับไม่มีกลุ่มค่าใช้จ่าย');
       }
       await assertNameFree(tx, { userId, type, name, exceptId: id });
-      return toCategory(await tx.category.update({ where: { id }, data: { name, costType } }));
+      return toCategory(
+        await tx.category.update({
+          where: { id },
+          data: { name, costType: costType ?? undefined },
+        }),
+      );
     });
   }
 

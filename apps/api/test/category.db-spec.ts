@@ -114,8 +114,10 @@ describe('update', () => {
   });
 
   test('can change only the letter case of its own name', async () => {
-    const response = await update(await find('Subscription'), { name: 'subscription' });
-    expect(response.status).toBe(200);
+    const category = await find('Subscription');
+    expect((await update(category, { name: 'subscription' })).status).toBe(200);
+    const uppercaseId = { ...category, id: category.id.toUpperCase() };
+    expect((await update(uppercaseId, { name: 'SUBSCRIPTION' })).status).toBe(200);
   });
 
   test('cannot take the name of another category', async () => {
@@ -177,6 +179,11 @@ describe('delete', () => {
     const transaction = await records.transaction(category.id);
     const deleted = await records.transaction(category.id, { deletedAt: new Date() });
     const item = await records.recurringItem(category.id);
+    const deletedItem = await records.recurringItem(category.id, { deletedAt: new Date() });
+    const deletedReceipt = await records.receipt({
+      aiCategoryId: category.id,
+      deletedAt: new Date(),
+    });
     const pending = await records.receipt({ aiCategoryId: category.id });
     const confirmed = await records.receipt({ aiCategoryId: category.id, status: 'CONFIRMED' });
     return async () => ({
@@ -185,6 +192,10 @@ describe('delete', () => {
       deleted: (await prisma.transaction.findUniqueOrThrow({ where: { id: deleted.id } }))
         .categoryId,
       item: (await prisma.recurringItem.findUniqueOrThrow({ where: { id: item.id } })).categoryId,
+      deletedItem: (await prisma.recurringItem.findUniqueOrThrow({ where: { id: deletedItem.id } }))
+        .categoryId,
+      deletedReceipt: (await prisma.receipt.findUniqueOrThrow({ where: { id: deletedReceipt.id } }))
+        .aiCategoryId,
       pending: (await prisma.receipt.findUniqueOrThrow({ where: { id: pending.id } })).aiCategoryId,
       confirmed: (await prisma.receipt.findUniqueOrThrow({ where: { id: confirmed.id } }))
         .aiCategoryId,
@@ -205,6 +216,8 @@ describe('delete', () => {
       transaction: meal.id,
       deleted: snack.id,
       item: meal.id,
+      deletedItem: snack.id,
+      deletedReceipt: snack.id,
       pending: meal.id,
       confirmed: snack.id,
     });
@@ -236,6 +249,7 @@ describe('delete', () => {
 
     const destinations = {
       self: snack.id,
+      selfInUppercase: snack.id.toUpperCase(),
       otherType: (await find('โบนัส', 'INCOME')).id,
       someoneElse: (await find('มื้อหลัก', 'EXPENSE', other)).id,
       deleted: deleted.id,

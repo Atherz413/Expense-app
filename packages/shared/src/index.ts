@@ -2,6 +2,7 @@ export * from './api-error.js';
 export * from './auth.schema.js';
 export * from './category.schema.js';
 export * from './date.js';
+export * from './id.js';
 export * from './internal-headers.js';
 export * from './money.js';
 export * from './pagination.schema.js';

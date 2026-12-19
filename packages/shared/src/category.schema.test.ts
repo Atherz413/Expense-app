@@ -26,6 +26,13 @@ test('the name is trimmed and limited to 30 characters', () => {
   expect(messages(create('a\u0000b'))).toEqual(['มีตัวอักษรที่ใช้ไม่ได้']);
 });
 
+test('an update accepts the null cost type that the api returns for income', () => {
+  expect(updateCategorySchema.parse({ name: 'โบนัส', costType: null })).toEqual({
+    name: 'โบนัส',
+    costType: null,
+  });
+});
+
 test('the type cannot be part of an update', () => {
   expect(updateCategorySchema.parse({ name: 'ขนม', type: 'INCOME' })).toEqual({ name: 'ขนม' });
 });

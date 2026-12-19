@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { idSchema } from './id.js';
 import { shortNameSchema } from './text.js';
 
 export const transactionTypeSchema = z.enum(['INCOME', 'EXPENSE'], 'กรุณาเลือกประเภท');
@@ -33,13 +34,14 @@ export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 /** แก้ประเภทหลังสร้างไม่ได้ จึงไม่มี type (spec ข้อ 8) */
 export const updateCategorySchema = z.object({
   name: shortNameSchema,
-  costType: costTypeSchema.optional(),
+  /** null = ไม่เปลี่ยน ให้ส่งค่าที่ api คืนมากลับไปได้ตรงๆ (หมวดรายรับเป็น null) */
+  costType: costTypeSchema.nullish(),
 });
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>;
 
 export const deleteCategoryQuerySchema = z.object({
   /** หมวดปลายทางของรายการเดิม ไม่ส่ง = "ไม่ระบุหมวด" */
-  moveToId: z.uuid('ไม่พบหมวดนี้ กรุณาเลือกใหม่').optional(),
+  moveToId: idSchema('ไม่พบหมวดนี้ กรุณาเลือกใหม่').optional(),
 });
 export type DeleteCategoryQuery = z.infer<typeof deleteCategoryQuerySchema>;
 

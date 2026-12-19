@@ -83,15 +83,20 @@ test('deleting a channel keeps its transactions and recurring items without a ch
   const records = createRecords(prisma, user.userId);
   const transaction = await records.transaction(category.id, { paymentChannelId: id });
   const untouched = await records.transaction(category.id, { paymentChannelId: other.id });
+  const deleted = await records.transaction(category.id, {
+    paymentChannelId: id,
+    deletedAt: new Date(),
+  });
   const item = await records.recurringItem(category.id, { paymentChannelId: id });
 
   await user.api.delete(`/payment-channels/${id}`).expect(204);
 
-  const transactions = await prisma.transaction.findMany({ where: { deletedAt: null } });
+  const transactions = await prisma.transaction.findMany();
   const channelOf = (target: string) =>
     transactions.find((row) => row.id === target)?.paymentChannelId;
   expect(channelOf(transaction.id)).toBeNull();
   expect(channelOf(untouched.id)).toBe(other.id);
+  expect(channelOf(deleted.id)).toBe(id);
   const savedItem = await prisma.recurringItem.findUniqueOrThrow({ where: { id: item.id } });
   expect(savedItem).toMatchObject({ paymentChannelId: null, deletedAt: null });
   expect(await list()).toEqual([other]);

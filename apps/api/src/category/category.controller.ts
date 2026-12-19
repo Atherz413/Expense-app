@@ -33,7 +33,7 @@ import {
 import { z } from 'zod';
 import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
-import { idSchema } from '../common/id-param';
+import { idParamSchema } from '../common/id-param';
 import { CategoryService } from './category.service';
 
 const categoryListSchema = z.array(categorySchema);
@@ -88,7 +88,7 @@ export class CategoryController {
   })
   update(
     @CurrentUserId() userId: string,
-    @Param('id', { schema: idSchema }) id: string,
+    @Param('id', { schema: idParamSchema }) id: string,
     @Body({ schema: updateCategorySchema }) body: UpdateCategoryInput,
   ) {
     return this.categories.update(userId, id, body);
@@ -98,7 +98,7 @@ export class CategoryController {
   @ApiOperation({ summary: 'จำนวนรายการที่จะถูกย้ายถ้าลบหมวดนี้' })
   @ApiOkResponse({ standardSchema: categoryUsageSchema })
   @ApiErrors({ 400: 'ข้อมูลไม่ถูกต้อง', ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
-  getUsage(@CurrentUserId() userId: string, @Param('id', { schema: idSchema }) id: string) {
+  getUsage(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.categories.getUsage(userId, id);
   }
 
@@ -113,7 +113,7 @@ export class CategoryController {
   })
   delete(
     @CurrentUserId() userId: string,
-    @Param('id', { schema: idSchema }) id: string,
+    @Param('id', { schema: idParamSchema }) id: string,
     @Query({ schema: deleteCategoryQuerySchema }) { moveToId }: DeleteCategoryQuery,
   ) {
     return this.categories.delete(userId, id, moveToId);
