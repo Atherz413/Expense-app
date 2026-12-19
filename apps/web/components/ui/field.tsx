@@ -42,7 +42,9 @@ export function Field({
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
         <span>
-          <label htmlFor={id}>{label}</label>
+          <label id={`${id}-label`} htmlFor={id}>
+            {label}
+          </label>
           {optional && <span className="text-ink-muted"> (ไม่บังคับ)</span>}
         </span>
         {counter && <span className="text-[13px] text-ink-muted tabular-nums">{counter}</span>}
