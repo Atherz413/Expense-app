@@ -1,0 +1,60 @@
+import { ArrowLeft, X } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ButtonLink } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+/** ความกว้างบน desktop กำหนดที่นี่ที่เดียว (design-system ข้อ 4.1 #3) 160 = 640 px, 120 = 480 px */
+const WIDTH_CLASS = { list: 'md:max-w-160', form: 'md:max-w-120' };
+
+const BACK = {
+  back: { label: 'กลับ', Icon: ArrowLeft },
+  close: { label: 'ปิด', Icon: X },
+};
+
+type PageShellProps = {
+  title: string;
+  width: keyof typeof WIDTH_CLASS;
+  /** หน้าแม่ที่กำหนดตายตัว ไม่ใช่ประวัติของเบราว์เซอร์ (session-guide ข้อ 6.4) */
+  back: { href: string; icon: keyof typeof BACK };
+  children: ReactNode;
+};
+
+/** โครงของทุกหน้าข้อมูล: header ติดบน + เนื้อหากลางจอ (design-system ข้อ 5.3 #1) */
+export function PageShell({ title, width, back, children }: PageShellProps) {
+  const { label, Icon } = BACK[back.icon];
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-20 border-b-2 border-ink bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
+        <div className="mx-auto grid h-14 max-w-5xl grid-cols-[44px_1fr_44px] items-center px-1.5 md:px-4">
+          <ButtonLink variant="icon" href={back.href} aria-label={label}>
+            <Icon aria-hidden className="size-5" />
+          </ButtonLink>
+          <div className="-skew-x-8 justify-self-center rounded-sm bg-ink px-4 text-paper">
+            <h1 className="skew-x-8 font-heading text-2xl leading-[1.5] font-extrabold md:text-[28px]">
+              {title}
+            </h1>
+          </div>
+        </div>
+      </header>
+      <main
+        className={cn(
+          'mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[calc(env(safe-area-inset-bottom)+24px)]',
+          'pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]',
+          'md:pr-[calc(env(safe-area-inset-right)+24px)] md:pl-[calc(env(safe-area-inset-left)+24px)]',
+          WIDTH_CLASS[width],
+        )}
+      >
+        {children}
+      </main>
+    </div>
+  );
+}
+
+/** ปุ่มหลักของฟอร์ม: มือถือติดล่างจอ desktop ต่อท้ายฟอร์ม (design-system ข้อ 4.1 #12) */
+export function FormFooter({ children }: { children: ReactNode }) {
+  return (
+    <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-[calc(env(safe-area-inset-bottom)+24px)] flex flex-col gap-3 border-t-2 border-ink bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] md:static md:mx-0 md:mt-2 md:mb-0 md:border-0 md:p-0">
+      {children}
+    </div>
+  );
+}

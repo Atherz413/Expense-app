@@ -6,9 +6,12 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
+import { CategoryModule } from './category/category.module';
 import { ClientIpThrottlerGuard, throttlerOptions } from './common/throttling';
 import { validateEnv } from './config/env';
+import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { TransactionModule } from './transaction/transaction.module';
 
 @Module({
   imports: [
@@ -17,6 +20,9 @@ import { PrismaModule } from './prisma/prisma.module';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthModule,
+    CategoryModule,
+    PaymentChannelModule,
+    TransactionModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
   providers: [

@@ -7,11 +7,13 @@ import {
 } from '@nestjs/common';
 import type { AuthSession, AuthUser, LoginInput, SignUpInput } from '@expense/shared';
 import { createSignUpCategories } from '../category/sign-up-categories';
-import { Prisma, type User } from '../generated/prisma/client';
+import { isUniqueViolation } from '../common/unique-violation';
+import type { User } from '../generated/prisma/client';
+import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessTokenService } from './access-token.service';
 import { hashPassword, verifyPassword } from './password';
-import { type IssuedRefreshToken, lockUser, RefreshTokenService } from './refresh-token.service';
+import { type IssuedRefreshToken, RefreshTokenService } from './refresh-token.service';
 
 const MAX_FAILED_LOGINS = 5;
 const LOCK_MS = 15 * 60 * 1000;
@@ -45,7 +47,7 @@ export class AuthService {
       })
       .catch((error: unknown) => {
         // สมัครอีเมลเดียวกันพร้อมกัน ผ่านการเช็คด้านบนทั้งคู่ แต่ DB ยอมให้สร้างได้แถวเดียว
-        throw isDuplicateUser(error) ? emailTaken() : error;
+        throw isUniqueViolation(error, 'User') ? emailTaken() : error;
       });
     return this.toSession(signedIn);
   }
@@ -137,8 +139,3 @@ function accountLocked(until: Date) {
   const left = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   return new HttpException(`ล็อกชั่วคราว ลองใหม่ได้ใน ${left} นาที`, HTTP_LOCKED);
 }
-
-const isDuplicateUser = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002' &&
-  error.meta?.modelName === 'User';

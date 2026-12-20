@@ -123,7 +123,7 @@ function JaggedFrame({
           edgeClass,
         )}
       />
-      <span className="relative flex size-full items-center justify-center px-6 group-not-disabled:group-active:translate-1">
+      <span className="relative flex size-full items-center justify-center px-4 whitespace-nowrap group-not-disabled:group-active:translate-1">
         <span aria-hidden className={cn('absolute inset-0', JAGGED_SHAPE, edgeClass)} />
         <span aria-hidden className={cn('absolute inset-[3px]', JAGGED_SHAPE, faceClass)} />
         <span className="relative inline-flex items-center gap-2">{children}</span>

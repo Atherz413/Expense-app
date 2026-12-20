@@ -2,16 +2,16 @@
 
 import { authUserSchema } from '@expense/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { AppToaster, showErrorToast } from '@/components/ui/toast';
+import { showErrorToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api/client';
 import { logoutAction } from '@/lib/auth/actions';
 import { LOGIN_PATH } from '@/lib/auth/route-access';
 
 /** หน้าชั่วคราวของ Home (จริงใน Phase 3) และ /admin (จริงใน Phase 8) */
-export function TemporaryAccountPage({ title }: { title: string }) {
+export function TemporaryAccountPage({ title, children }: { title: string; children?: ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const me = useQuery({
     queryKey: ['me'],
@@ -51,6 +51,7 @@ export function TemporaryAccountPage({ title }: { title: string }) {
           </p>
         )}
       </Card>
+      {children}
       <Button
         variant="secondary"
         loading={isLoggingOut}
@@ -59,7 +60,6 @@ export function TemporaryAccountPage({ title }: { title: string }) {
       >
         ออกจากระบบ
       </Button>
-      <AppToaster />
     </main>
   );
 }

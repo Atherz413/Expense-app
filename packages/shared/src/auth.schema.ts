@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { hasNoNul } from './text.js';
 
 const PASSWORD_MIN_LENGTH = 6;
 const PASSWORD_MAX_BYTES = 72;
@@ -29,8 +30,7 @@ export const signUpSchema = z.object({
     .trim()
     .min(1, 'กรุณากรอกชื่อ')
     .max(50, 'ชื่อยาวเกิน 50 ตัวอักษร')
-    // Postgres เก็บตัวอักษร NUL ไม่ได้
-    .refine((name) => !name.includes('\u0000'), 'ชื่อมีตัวอักษรที่ใช้ไม่ได้'),
+    .refine(hasNoNul, 'ชื่อมีตัวอักษรที่ใช้ไม่ได้'),
   email: emailSchema,
   password: passwordSchema,
 });

@@ -1,0 +1,42 @@
+'use client';
+
+import { formatDate, todayInBangkok } from '@expense/shared';
+import { Calendar as CalendarIcon, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Calendar } from '@/components/ui/calendar';
+import { Dialog } from '@/components/ui/dialog';
+import { PickerField } from '@/components/ui/picker-field';
+
+type DateFieldProps = {
+  label: string;
+  value: string;
+  onChange: (date: string) => void;
+  error?: string;
+};
+
+/** เลือกได้ไม่เกินวันนี้ตามเวลาไทย */
+export function DateField({ label, value, onChange, error }: DateFieldProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <PickerField
+        label={label}
+        icon={CalendarIcon}
+        endIcon={ChevronRight}
+        value={formatDate(value)}
+        onOpen={() => setIsOpen(true)}
+        error={error}
+      />
+      <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="เลือกวันที่" variant="list">
+        <Calendar
+          value={value}
+          max={todayInBangkok()}
+          onChange={(date) => {
+            onChange(date);
+            setIsOpen(false);
+          }}
+        />
+      </Dialog>
+    </>
+  );
+}

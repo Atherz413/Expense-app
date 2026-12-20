@@ -9,3 +9,9 @@ export const ApiErrors = (errors: Record<number, string>) =>
       ApiResponse({ status: Number(status), description, standardSchema: apiErrorSchema }),
     ),
   );
+
+/** error ที่ทุก endpoint ของ USER ตอบได้ */
+export const USER_ENDPOINT_ERRORS = {
+  401: 'ยังไม่ได้เข้าสู่ระบบ หรือบัญชีถูกระงับ',
+  403: 'ไม่ใช่บัญชี USER',
+};
