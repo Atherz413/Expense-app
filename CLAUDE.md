@@ -77,6 +77,9 @@
 - **ห้ามใส่ค่าสีหรือฟอนต์ตรง** ในหน้าและ component (design-system ข้อ 7 #10) — ใช้ token จาก `globals.css` เท่านั้น
 - ภาษา UI ไทยทั้งหมด ยกเว้นชื่อไอคอนบน Home + ป้ายปุ่ม ADD เป็น English / วันที่ "1 Dec 2026" / เงิน "฿1,234.50" (ยกเว้นหลอดบน Home `8,450 / 25,000`)
 - ช่องเลือกวันที่ห้ามใช้ `<input type="date">`
+- **แบบหน้าจอ = Stitch (21 Dec 2026):** Figma คือผลจาก Stitch ที่ไม่ได้แก้ HTML ใน `../Stitch_code/<section>/` + ภาพใน `../Figma_img/` จึงเป็นแบบสุดท้าย
+  - งาน UI ต้องเปิด HTML **และ** ภาพของ Stitch frame นั้นทุก state (Loading / Empty / Error / Mixed …) ก่อนเขียน ห้ามตัดส่วนใดออกเอง / จะทำต่างจากแบบ → ติด `// 🔍 รีวิว:` แล้วถามก่อน
+  - ทุก PR ที่มี UI ต้องแนบภาพเทียบ Stitch กับของจริงที่ 360 px ทุกหน้าที่แก้ (ภาพต้องไม่มี token)
 
 **Git**
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:` ...) / การแก้ spec ใช้ `docs(spec): ...`
