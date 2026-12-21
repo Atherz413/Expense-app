@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type {
+  CreateTransactionInput,
   ListTransactionsQuery,
   Paginated,
   Transaction,
@@ -8,6 +9,7 @@ import type {
 import { assertCategoryUsable } from '../category/category-rules';
 import { fieldError } from '../common/field-error';
 import { toPage, toSkipTake } from '../common/pagination';
+import { isUniqueViolation } from '../common/unique-violation';
 import { Prisma } from '../generated/prisma/client';
 import { assertChannelUsable } from '../payment-channel/payment-channel-rules';
 import { lockUser } from '../prisma/lock-user';
@@ -46,12 +48,29 @@ export class TransactionService {
     return toTransaction(await findOwn(this.prisma, userId, id));
   }
 
-  create(userId: string, input: TransactionInput): Promise<Transaction> {
+  /**
+   * id มาจากหน้าเว็บ ส่งซ้ำได้รายการเดิมโดยไม่แก้ทับ (spec ข้อ 11 "กดบันทึกซ้ำ")
+   * ผู้ใช้คนเดียวกันส่งพร้อมกันรอกันที่ lockUser / คนละคนชน PK แทน
+   */
+  create(userId: string, input: CreateTransactionInput): Promise<Transaction> {
     return this.write(userId, async (tx) => {
+      const saved = await tx.transaction.findUnique({
+        where: { id: input.id },
+        include: WITH_NAMES,
+      });
+      if (saved) {
+        if (saved.userId !== userId || saved.deletedAt) throw notFound();
+        return toTransaction(saved);
+      }
       await assertCategoryUsable(tx, { userId, ...input });
       await assertChannelUsable(tx, { userId, ...input });
-      const data = { ...toData(input), userId, source: 'MANUAL' as const };
-      return toTransaction(await tx.transaction.create({ data, include: WITH_NAMES }));
+      const data = { ...toData(input), id: input.id, userId, source: 'MANUAL' as const };
+      try {
+        return toTransaction(await tx.transaction.create({ data, include: WITH_NAMES }));
+      } catch (error) {
+        if (isUniqueViolation(error, 'Transaction')) throw notFound();
+        throw error;
+      }
     });
   }
 
@@ -99,9 +118,11 @@ async function findOwn(tx: Prisma.TransactionClient, userId: string, id: string)
     where: { id, userId, deletedAt: null },
     include: WITH_NAMES,
   });
-  if (!row) throw new NotFoundException('ไม่พบรายการนี้');
+  if (!row) throw notFound();
   return row;
 }
+
+const notFound = () => new NotFoundException('ไม่พบรายการนี้');
 
 /** คอลัมน์ date ไม่มีเวลา Prisma แทนด้วยเที่ยงคืน UTC ของวันนั้น */
 function toDbDate(date: string): Date;

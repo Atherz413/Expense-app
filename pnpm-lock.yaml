@@ -296,6 +296,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      uuid:
+        specifier: 14.0.3
+        version: 14.0.3
 
   apps/web:
     dependencies:
@@ -344,6 +347,9 @@ importers:
       tailwind-merge:
         specifier: 3.7.3
         version: 3.7.3
+      uuid:
+        specifier: 14.0.3
+        version: 14.0.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -6400,6 +6406,10 @@ packages:
     peerDependenciesMeta:
       '@types/react':
         optional: true
+
+  uuid@14.0.3:
+    resolution: {integrity: sha512-Sc5u1VVln93y1Xnz4R+CunOZc7R9LUcTmhj7Rc7Eg3HVcf7rVn2FOoa812fe0W8p3jD7xeoGSYbfqCGGH2B6xw==}
+    hasBin: true
 
   v8-to-istanbul@9.3.0:
     resolution: {integrity: sha512-kiGUalWN+rgBJ/1OHZsBtU4rXZOfj/7rKQxULKlIzwzQSvMJUUNgPwJEEh7gU6xEVxC0ahoOBvN2YI8GH6FNgA==}
@@ -12912,6 +12922,8 @@ snapshots:
       tslib: 2.9.1
     optionalDependencies:
       '@types/react': 19.3.4
+
+  uuid@14.0.3: {}
 
   v8-to-istanbul@9.3.0:
     dependencies:

@@ -61,6 +61,7 @@ const amount = () => screen.getByLabelText<HTMLInputElement>('จำนวนเ
 const chip = (name: string) => screen.findByRole('button', { name });
 const press = async (name: string) => userEvent.click(await chip(name));
 const save = () => press('บันทึกรายการ');
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const sent = () => api.post.mock.calls[0]?.[1] as Record<string, unknown>;
 
 test('an amount, one category and save are enough', async () => {
@@ -70,6 +71,7 @@ test('an amount, one category and save are enough', async () => {
   await save();
   await waitFor(() => expect(replace).toHaveBeenCalledWith('/history'));
   expect(api.post).toHaveBeenCalledExactlyOnceWith('/transactions', {
+    id: expect.stringMatching(UUID_V7) as string,
     type: 'EXPENSE',
     amount: '65.00',
     date: todayInBangkok(),
@@ -78,6 +80,28 @@ test('an amount, one category and save are enough', async () => {
     note: null,
   });
   expect(screen.getByText('บันทึกรายการแล้ว')).toBeTruthy();
+});
+
+// spec ข้อ 11 "กดบันทึกซ้ำ": ส่งใหม่ด้วย id เดิม api จึงไม่สร้างรายการซ้ำ
+test('saving again after a failure sends the same id, a new form gets a new one', async () => {
+  api.post.mockRejectedValueOnce(new Error('timeout')).mockResolvedValue({ data: saved });
+  const { unmount } = show();
+  await userEvent.type(amount(), '65');
+  await press('มื้อหลัก');
+  await save();
+  await waitFor(() => expect(api.post).toHaveBeenCalledOnce());
+  await save();
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+  const [first, second] = api.post.mock.calls.map(([, body]) => (body as { id: string }).id);
+  expect(second).toBe(first);
+  unmount();
+
+  show();
+  await userEvent.type(amount(), '65');
+  await press('มื้อหลัก');
+  await save();
+  await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3));
+  expect((api.post.mock.calls[2]?.[1] as { id: string }).id).not.toBe(first);
 });
 
 test('leaving while it is still saving does not pull you back later', async () => {

@@ -1,4 +1,5 @@
 import {
+  type CreateTransactionInput,
   paginatedSchema,
   type Transaction,
   type TransactionInput,
@@ -28,7 +29,7 @@ export const useTransaction = (id: string) =>
 export function useCreateTransaction() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: TransactionInput) => {
+    mutationFn: async (input: CreateTransactionInput) => {
       await apiClient.post('/transactions', input);
     },
     onSettled: () => refreshLists(queryClient),

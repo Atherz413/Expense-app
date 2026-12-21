@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { listTransactionsQuerySchema, transactionInputSchema } from './transaction.schema.js';
+import {
+  createTransactionInputSchema,
+  listTransactionsQuerySchema,
+  transactionInputSchema,
+} from './transaction.schema.js';
 
 const id = '0193d7a0-0000-7000-8000-000000000001';
 const valid = {
@@ -52,6 +56,27 @@ describe('transaction', () => {
 
   test('a category is required', () => {
     expect(messages({ categoryId: '' })).toEqual(['กรุณาเลือกหมวด']);
+  });
+});
+
+describe('create', () => {
+  const create = (newId: unknown) =>
+    createTransactionInputSchema.safeParse({ ...valid, id: newId });
+
+  test('needs a UUID v7 from the form, in the form the database returns', () => {
+    expect(create('0193D7A0-0000-7000-8000-0000000000AB').data?.id).toBe(
+      '0193d7a0-0000-7000-8000-0000000000ab',
+    );
+  });
+
+  test.each([
+    ['missing', undefined],
+    ['not a UUID', 'abc'],
+    ['a UUID v4', '0193d7a0-0000-4000-8000-000000000001'],
+  ])('rejects an id that is %s', (_, newId) => {
+    expect(create(newId).error?.issues).toEqual([
+      expect.objectContaining({ path: ['id'], message: 'รหัสรายการไม่ถูกต้อง' }),
+    ]);
   });
 });
 

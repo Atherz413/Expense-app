@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { transactionTypeSchema } from './category.schema.js';
 import { calendarDateSchema, todayInBangkok } from './date.js';
-import { idSchema } from './id.js';
+import { idSchema, newIdSchema } from './id.js';
 import { amountSchema } from './money.js';
 import { paginationQuerySchema } from './pagination.schema.js';
 import { paymentChannelSchema } from './payment-channel.schema.js';
@@ -26,6 +26,12 @@ export const transactionInputSchema = z.object({
     .nullable(),
 });
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
+
+/** ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่ (spec ข้อ 11 "กดบันทึกซ้ำ") */
+export const createTransactionInputSchema = transactionInputSchema.extend({
+  id: newIdSchema('รหัสรายการไม่ถูกต้อง'),
+});
+export type CreateTransactionInput = z.infer<typeof createTransactionInputSchema>;
 
 export const transactionSchema = z.object({
   id: z.uuid(),
