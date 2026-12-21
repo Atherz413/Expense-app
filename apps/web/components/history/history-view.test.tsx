@@ -1,0 +1,193 @@
+import type { Category, PaymentChannel } from '@expense/shared';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { api, renderPage, replyToGet, testId } from '@/test/api';
+import { defaultFilters, type HistoryFilters, historyHref, readFilters } from '@/lib/history-path';
+import { DateRangeDialog } from './date-range-dialog';
+import { HistoryView } from './history-view';
+import { SEARCH_DELAY_MS } from './history-filter-bar';
+
+const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }) }));
+vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
+
+const category = (number: number, name: string, override: Partial<Category> = {}): Category => ({
+  id: testId(number),
+  name,
+  type: 'EXPENSE',
+  costType: 'FLEXIBLE',
+  isProtected: false,
+  ...override,
+});
+const SNACK = category(1, 'ขนม');
+const MEAL = category(2, 'มื้อหลัก');
+const NONE = category(3, 'ไม่ระบุหมวด', { isProtected: true });
+const SALARY = category(4, 'เงินเดือน', { type: 'INCOME', costType: null });
+const CATEGORIES = [SNACK, MEAL, NONE, SALARY];
+const KBANK: PaymentChannel = { id: testId(50), name: 'KBank' };
+const EMPTY_PAGE = { data: [], total: 0, totalPages: 0 };
+const SUMMARY = { income: '25000.00', expense: '8450.00', net: '16550.00' };
+
+const replies = (override: Record<string, unknown> = {}) =>
+  replyToGet({
+    '/categories': CATEGORIES,
+    '/payment-channels': [KBANK],
+    '/transactions': EMPTY_PAGE,
+    '/transactions/summary': SUMMARY,
+    ...override,
+  });
+
+beforeEach(() => {
+  // เดือนปัจจุบันตามเวลาไทย = Dec 2026 (UTC ยังเป็น 30 Nov)
+  vi.useFakeTimers({ now: new Date('2026-11-30T17:30:00Z'), toFake: ['Date'] });
+  vi.resetAllMocks();
+  replies();
+});
+afterEach(() => vi.useRealTimers());
+
+const show = (filters: Partial<HistoryFilters> = {}) =>
+  renderPage(<HistoryView filters={{ ...defaultFilters(), ...filters }} page={1} />);
+const lastUrl = () => replace.mock.lastCall?.[0] as string;
+const chip = (name: RegExp) => screen.getByRole('button', { name });
+
+describe('filters', () => {
+  test('start at this month in Thailand with nothing else and no clear button', () => {
+    show();
+    expect(chip(/^ช่วงวันที่: 1 Dec 2026 – 31 Dec 2026/)).toBeTruthy();
+    expect(chip(/^ประเภท: ทั้งหมด/)).toBeTruthy();
+    expect(chip(/^หมวด: ทั้งหมด/)).toBeTruthy();
+    expect(chip(/^ช่องทาง: ทั้งหมด/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'ล้างตัวกรอง' })).toBeNull();
+  });
+
+  test('the search waits for typing to stop, then starts again from page 1', async () => {
+    show();
+    await userEvent.type(screen.getByRole('searchbox', { name: 'ค้นหาในหมายเหตุ' }), ' กาแฟ ');
+    expect(replace).not.toHaveBeenCalled();
+    await waitFor(() => expect(replace).toHaveBeenCalledOnce(), { timeout: SEARCH_DELAY_MS * 3 });
+    expect(lastUrl()).toBe(
+      `/history?from=2026-12-01&to=2026-12-31&q=${encodeURIComponent('กาแฟ')}`,
+    );
+  });
+
+  test('several categories at once, "ไม่ระบุหมวด" included', async () => {
+    show();
+    await userEvent.click(chip(/^หมวด:/));
+    const dialog = await screen.findByRole('dialog', { name: 'หมวด' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ขนม' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ไม่ระบุหมวด' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ใช้ตัวกรอง (2)' }));
+    expect(lastUrl()).toBe(
+      `/history?from=2026-12-01&to=2026-12-31&categoryIds=${encodeURIComponent(`${SNACK.id},${NONE.id}`)}`,
+    );
+  });
+
+  test('choosing a type drops the categories of the other type', async () => {
+    show({ categoryIds: [SNACK.id, SALARY.id] });
+    expect(await screen.findByRole('button', { name: /^หมวด: 2 หมวด/ })).toBeTruthy();
+    await userEvent.click(chip(/^ประเภท:/));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'รายรับ' }),
+    );
+    expect(readFilters(Object.fromEntries(new URL(lastUrl(), 'http://x').searchParams))).toEqual({
+      ...defaultFilters(),
+      type: 'INCOME',
+      categoryIds: [SALARY.id],
+    });
+  });
+
+  test('a channel or no channel at all', async () => {
+    show();
+    await userEvent.click(chip(/^ช่องทาง:/));
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'ไม่ระบุช่องทาง' }),
+    );
+    expect(lastUrl()).toContain('channelId=none');
+  });
+
+  test('a range wider than 366 days cannot be used', async () => {
+    renderPage(
+      <DateRangeDialog from="2025-12-30" to="2026-12-31" onClose={vi.fn()} onApply={vi.fn()} />,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'ช่วงวันที่' });
+    expect(dialog.textContent).toContain('ช่วงวันที่กว้างได้ไม่เกิน 366 วัน');
+    expect(within(dialog).getByRole('button', { name: 'ใช้ช่วงนี้' })).toHaveProperty('disabled', true);
+  });
+
+  test('366 days is fine', async () => {
+    const onApply = vi.fn();
+    renderPage(
+      <DateRangeDialog from="2025-12-31" to="2026-12-31" onClose={vi.fn()} onApply={onApply} />,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'ใช้ช่วงนี้' }));
+    expect(onApply).toHaveBeenCalledWith({ from: '2025-12-31', to: '2026-12-31' });
+  });
+
+  test('filters in use show their values and a way to clear them', async () => {
+    show({ type: 'EXPENSE', categoryIds: [SNACK.id], channelId: KBANK.id, q: 'กาแฟ' });
+    expect(await screen.findByRole('button', { name: /^หมวด: ขนม/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^ช่องทาง: KBank/ })).toBeTruthy();
+    expect(chip(/^ประเภท: รายจ่าย/)).toBeTruthy();
+    const [clear] = screen.getAllByRole('link', { name: 'ล้างตัวกรอง' });
+    expect(clear?.getAttribute('href')).toBe('/history');
+  });
+});
+
+describe('totals', () => {
+  test('of every match with signs and colors, asked with the same filters', async () => {
+    show({ type: 'EXPENSE' });
+    const card = await screen.findByRole('region', { name: 'ยอดรวมตามตัวกรอง' });
+    expect(card.textContent).toBe('รายรับ+฿25,000.00รายจ่าย−฿8,450.00สุทธิ+฿16,550.00');
+    expect(api.get).toHaveBeenCalledWith('/transactions/summary', {
+      params: { from: '2026-12-01', to: '2026-12-31', type: 'EXPENSE' },
+    });
+  });
+
+  test('a negative net is red with a minus sign', async () => {
+    replies({ '/transactions/summary': { income: '0.00', expense: '120.00', net: '-120.00' } });
+    show();
+    const net = await screen.findByText('−฿120.00', { selector: '.text-danger-strong' });
+    expect(net).toBeTruthy();
+  });
+
+  test('failing totals do not hide the list', async () => {
+    replies({ '/transactions/summary': new Error('network') });
+    show();
+    expect(await screen.findByText('โหลดยอดรวมไม่สำเร็จ')).toBeTruthy();
+    expect(await screen.findByText('ยังไม่มีรายการในช่วงนี้')).toBeTruthy();
+  });
+});
+
+describe('the address', () => {
+  test('reads every filter back', () => {
+    const href = historyHref(
+      { type: 'EXPENSE', categoryIds: [SNACK.id, NONE.id], channelId: 'none', q: 'กาแฟ' },
+      2,
+    );
+    const params = Object.fromEntries(new URL(href, 'http://x').searchParams);
+    expect(readFilters(params)).toEqual({
+      from: '2026-12-01',
+      to: '2026-12-31',
+      type: 'EXPENSE',
+      categoryIds: [SNACK.id, NONE.id],
+      channelId: 'none',
+      q: 'กาแฟ',
+    });
+  });
+
+  test.each([
+    [{ from: '2026-12-10', to: '2026-12-01' }],
+    [{ from: '2025-01-01', to: '2026-12-31' }],
+    [{ from: 'abc', to: '2026-12-01' }],
+    [{ from: '2026-12-10' }],
+  ])('an unusable range %j falls back to this month', (params) => {
+    expect(readFilters(params)).toMatchObject({ from: '2026-12-01', to: '2026-12-31' });
+  });
+
+  test('values that cannot be used are ignored', () => {
+    expect(
+      readFilters({ type: 'BOTH', categoryIds: `abc,${SNACK.id}`, channelId: 'x', q: ['a', 'b'] }),
+    ).toEqual({ ...defaultFilters(), categoryIds: [SNACK.id] });
+  });
+});

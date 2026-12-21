@@ -58,8 +58,9 @@ function useCategoryMutation<Input>(mutationFn: (input: Input) => Promise<void>)
     mutationFn,
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['categories'] });
-      // ชื่อหมวดแสดงในรายการด้วย
+      // ชื่อหมวดแสดงในรายการด้วย / ลบหมวดแล้วรายการย้ายหมวด ยอดแยกหมวดใน Dashboard เปลี่ยน
       void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

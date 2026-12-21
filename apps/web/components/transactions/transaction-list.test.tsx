@@ -2,9 +2,9 @@ import type { Transaction } from '@expense/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, renderPage, testId } from '@/test/api';
-import { readPage } from '@/lib/history-path';
+import { defaultFilters, type HistoryFilters, readPage } from '@/lib/history-path';
 import { TransactionList } from './transaction-list';
 
 const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -38,10 +38,14 @@ const page = (data: Transaction[], total = data.length, totalPages = Math.ceil(t
 });
 
 beforeEach(() => {
+  // เดือนปัจจุบันตามเวลาไทย = Dec 2026
+  vi.useFakeTimers({ now: new Date('2026-12-21T05:00:00Z'), toFake: ['Date'] });
   vi.resetAllMocks();
   api.get.mockResolvedValue(page(ITEMS));
 });
-const show = (pageNumber = 1) => renderPage(<TransactionList page={pageNumber} />);
+afterEach(() => vi.useRealTimers());
+const show = (pageNumber = 1, filters: Partial<HistoryFilters> = {}) =>
+  renderPage(<TransactionList filters={{ ...defaultFilters(), ...filters }} page={pageNumber} />);
 
 describe('list', () => {
   test('shows a skeleton while loading', () => {
@@ -63,20 +67,29 @@ describe('list', () => {
     expect(screen.getAllByRole('link')[0]?.getAttribute('href')).toBe(`/history/${testId(1)}`);
   });
 
-  test('has no search, filter or totals yet', async () => {
+  test('asks for this month by default', async () => {
     show();
     await screen.findByText('ขนม');
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByText('สุทธิ')).toBeNull();
+    expect(api.get).toHaveBeenCalledWith('/transactions', {
+      params: { from: '2026-12-01', to: '2026-12-31', page: 1 },
+    });
   });
 
-  test('an empty list leads to the record page and comes back here', async () => {
+  test('an empty range leads to the record page and comes back here', async () => {
     api.get.mockResolvedValue(page([]));
     show();
-    expect(await screen.findByText('ยังไม่มีรายการ')).toBeTruthy();
+    expect(await screen.findByText('ยังไม่มีรายการในช่วงนี้')).toBeTruthy();
+    expect(screen.queryByText('ไม่พบรายการที่ตรงกับตัวกรอง')).toBeNull();
     const link = screen.getByRole('link', { name: 'บันทึกรายการ' });
     expect(link.getAttribute('href')).toBe('/record?from=history');
+  });
+
+  test('nothing matching the filters is told apart and can be cleared', async () => {
+    api.get.mockResolvedValue(page([]));
+    show(1, { q: 'กาแฟ' });
+    expect(await screen.findByText('ไม่พบรายการที่ตรงกับตัวกรอง')).toBeTruthy();
+    expect(screen.queryByText('ยังไม่มีรายการในช่วงนี้')).toBeNull();
+    expect(screen.getByRole('link', { name: 'ล้างตัวกรอง' }).getAttribute('href')).toBe('/history');
   });
 
   test('an error can be tried again', async () => {
@@ -118,8 +131,22 @@ describe('pages', () => {
     api.get.mockResolvedValue(page(ITEMS, 45));
     show(2);
     expect(await screen.findByText('หน้า 2 จาก 3')).toBeTruthy();
-    expect(api.get).toHaveBeenCalledWith('/transactions', { params: { page: 2 } });
+    expect(api.get).toHaveBeenCalledWith('/transactions', {
+      params: { from: '2026-12-01', to: '2026-12-31', page: 2 },
+    });
     expect(screen.getByRole('link', { name: 'ถัดไป' }).getAttribute('href')).toBe('/history?page=3');
+  });
+
+  test('the other pages keep the filters', async () => {
+    api.get.mockResolvedValue(page(ITEMS, 45));
+    show(1, { type: 'EXPENSE', channelId: 'none' });
+    await screen.findByText('หน้า 1 จาก 3');
+    expect(api.get).toHaveBeenCalledWith('/transactions', {
+      params: { from: '2026-12-01', to: '2026-12-31', type: 'EXPENSE', channelId: 'none', page: 1 },
+    });
+    expect(screen.getByRole('link', { name: 'ถัดไป' }).getAttribute('href')).toBe(
+      '/history?from=2026-12-01&to=2026-12-31&type=EXPENSE&channelId=none&page=2',
+    );
   });
 
   // เช่น ลบรายการสุดท้ายของหน้า 3
@@ -127,7 +154,7 @@ describe('pages', () => {
     api.get.mockResolvedValue(page([], 40));
     show(3);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/history?page=2'));
-    expect(screen.queryByText('ยังไม่มีรายการ')).toBeNull();
+    expect(screen.queryByText('ยังไม่มีรายการในช่วงนี้')).toBeNull();
   });
 
   // หน้า 3 เคยว่างและถูกจำไว้ แต่ตอนนี้มีรายการแล้ว
@@ -137,7 +164,7 @@ describe('pages', () => {
     const open = () =>
       render(
         <QueryClientProvider client={client}>
-          <TransactionList page={3} />
+          <TransactionList filters={defaultFilters()} page={3} />
         </QueryClientProvider>,
       );
     const first = open();

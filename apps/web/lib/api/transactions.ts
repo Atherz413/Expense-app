@@ -2,8 +2,10 @@ import {
   type CreateTransactionInput,
   paginatedSchema,
   type Transaction,
+  type TransactionFilterParams,
   type TransactionInput,
   transactionSchema,
+  transactionSummarySchema,
 } from '@expense/shared';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from './client';
@@ -11,11 +13,22 @@ import { apiClient } from './client';
 const pageSchema = paginatedSchema(transactionSchema);
 const detailKey = (id: string) => ['transactions', 'detail', id];
 
-export const useTransactions = ({ page }: { page: number }) =>
+type ListParams = TransactionFilterParams & { page?: number; limit?: number };
+
+export const useTransactions = (params: ListParams) =>
   useQuery({
-    queryKey: ['transactions', 'list', { page }],
+    queryKey: ['transactions', 'list', params],
+    queryFn: async () => pageSchema.parse((await apiClient.get('/transactions', { params })).data),
+  });
+
+/** ยอดรวมของทุกหน้า เปลี่ยนหน้าแล้วไม่ต้องโหลดใหม่ (key ไม่มีเลขหน้า) */
+export const useTransactionSummary = (params: TransactionFilterParams) =>
+  useQuery({
+    queryKey: ['transactions', 'summary', params],
     queryFn: async () =>
-      pageSchema.parse((await apiClient.get('/transactions', { params: { page } })).data),
+      transactionSummarySchema.parse(
+        (await apiClient.get('/transactions/summary', { params })).data,
+      ),
   });
 
 export const useTransaction = (id: string) =>
@@ -58,6 +71,9 @@ export function useDeleteTransaction() {
 
 function refreshLists(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['transactions', 'list'] });
+  void queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });
+  // ยอดใน Dashboard และหลอดบน Home
+  void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   // หมวดที่ใช้บ่อยนับจากรายการ ช่องทางและหมวดที่ error อาจถูกลบไปแล้วจากอีกเครื่อง
   void queryClient.invalidateQueries({ queryKey: ['categories'] });
   void queryClient.invalidateQueries({ queryKey: ['payment-channels'] });

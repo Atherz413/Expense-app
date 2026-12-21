@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { amountSchema, formatMoney, formatSignedMoney } from './money.js';
+import { amountSchema, formatMoney, formatNetMoney, formatSignedMoney, signOf } from './money.js';
 
 test.each([
   ['65', '65.00'],
@@ -36,4 +36,16 @@ test('shows money with a separator and 2 decimals, and a sign that is not only a
   expect(formatMoney('-1234.50')).toBe('-฿1,234.50');
   expect(formatSignedMoney('EXPENSE', '65.00')).toBe('−฿65.00');
   expect(formatSignedMoney('INCOME', '25000.00')).toBe('+฿25,000.00');
+});
+
+test('net amounts always carry a sign except zero', () => {
+  expect(formatNetMoney('16550.00')).toBe('+฿16,550.00');
+  expect(formatNetMoney('-2300.00')).toBe('−฿2,300.00');
+  expect(formatNetMoney('0.00')).toBe('฿0.00');
+  expect(formatNetMoney('-0.00')).toBe('฿0.00');
+  expect([signOf('1.00'), signOf('-0.01'), signOf('0.00')]).toEqual([
+    'positive',
+    'negative',
+    'zero',
+  ]);
 });
