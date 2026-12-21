@@ -89,6 +89,17 @@
 - **Status:** Receipt (UPLOADED / PROCESSING / EXTRACTED / FAILED / CONFIRMED) และ RecurringOccurrence (UPCOMING / PAID / OVERDUE / SKIPPED) ต้องตรงกับ spec ข้อ 6 ทุกเอกสาร / สีป้ายตาม design-system ข้อ 1.5
 - **เลขอ้างอิงใน SRS (ฉบับ 0.3):** FR แบ่งหมวดละ 10 เลข (01–09 Auth, 10s Category, 20s PaymentChannel, 30s Transaction, 40s Receipt, 50s รายการประจำ, 60s LINE, 70s ค้นหา / Dashboard / Home — **FR-72 = หน้า Home**, 80s Admin, 90s PWA) / NFR: Performance 01–09, Security 10–29, Usability 30–39, Maintainability 40–49 — ER / Figma / โค้ดที่อ้าง requirement ให้ใช้เลขเหล่านี้
 - **Figma / Stitch prompt:** ห้ามอ้างชื่อเกมต้นแบบ / ห้ามให้ AI วาดมาสคอต (placeholder เท่านั้น) / ไอคอนใช้ **Lucide** ตาม design-system ข้อ 6 (Home แต่งเงา teal, หน้าข้อมูลไม่แต่ง) ห้ามใช้ไอคอนจากเกม / สี ฟอนต์ ขนาด ระยะ ต้องมาจาก design-system เท่านั้น / หน้าข้อมูลใช้หน้าตาตามภาพอ้างอิงใน design-system ข้อ 0 / กล่องเอียงสั่งเป็น "parallelogram" (Figma ไม่มี skew, design-system 7.1) / Stitch: ต้องสั่งตัวอักษรปุ่มหลักสีขาว, chip / toggle เอียง, ห้ามเติมของที่ไม่ได้สั่ง (ผลรอบแรก 12 Dec 2026 พลาดทั้ง 3 ข้อ)
+
+**รหัสอ้างอิงที่เจอในเอกสาร** (เป็นเลขอ้างอิงในเอกสาร ไม่ใช่ชื่อ field / component ในโค้ด — เพิ่ม 21 Dec 2026):
+| รหัส | หมายถึง | อยู่ในไฟล์ |
+|---|---|---|
+| S1–S29 | จุดที่เจอตอนรีวิวหน้าจอจาก Google Stitch (🔴 / 🟡 / ⚪) | `claude/figma-review.md` (อยู่ใน claude.ai Project ไม่ได้อยู่ใน repo) |
+| P1–P29, P31 (ไม่มี P30) | prompt ที่ใช้สั่ง Google Stitch สร้างหน้าจอ | `claude/stitch-prompts.md` (อยู่ใน claude.ai Project ไม่ได้อยู่ใน repo) |
+| P1–P3 ใน `project-spec.md` | ปัญหาที่แอปแก้ (ข้อ 2) — คนละชุดกับเลข prompt ด้านบน | `docs/project-spec.md` ข้อ 2 |
+| D1–D16 | การตัดสินใจเรื่องออกแบบ ER | `docs/erd.md` |
+| FR-xx / NFR-xx | requirement ใน SRS ฉบับ 0.3 (เลขแบ่งหมวด ดูข้อ 4 "เลขอ้างอิงใน SRS") | SRS ฉบับ 0.3 (Claude Docs ลิงก์ในข้อ 1 — ไม่ได้อยู่ใน repo) |
+| vX.YY (เช่น v2.27) | เวอร์ชันของ spec ที่ตัดสินเรื่องนั้น | `docs/spec-changelog.md` |
+- ถ้ารหัสอ้างไปไฟล์ที่ไม่อยู่ใน repo ให้ยึดข้อความที่เขียนไว้ตรงจุดนั้น ถ้าไม่พอให้ถามผู้ใช้ ไม่ต้องเดา
  
 ## 5. ER Diagram
 > **ยืนยันแล้ว 9 Dec 2026** (spec v2.21, ไม่มีจุดค้าง) — รายละเอียดทั้งหมดอยู่ใน `docs/erd.md` (10 ตาราง, 10 enum, 15 relation, D1–D16) ไม่ต้องออกแบบใหม่ / ถ้าจะเปลี่ยนต้องแก้ spec ก่อนตามข้อ 3
@@ -112,6 +123,7 @@
 - ADMIN: สถิติรวม `/admin`, รายชื่อผู้ใช้, หมวดตั้งต้น
 - Dialog: ยืนยันลบ, ลบหมวด + เลือกปลายทาง, เพิ่ม/แก้ หมวด / ช่องทาง / หมวดตั้งต้น, "+ เพิ่มช่องทาง" ในฟอร์ม, ฟอร์มจ่ายรอบ REMIND, ยืนยันข้ามรอบ / ไม่ได้ตัด, ยืนยันระงับบัญชี
 - **ชื่อ frame ใน Figma / Stitch (ใช้อ้างอิงตอนคุยและตอนโค้ด):** Landing, Login (+ Locked, Suspended), Sign Up, Home, Record, History, Transaction Detail, Slips, Confirm Slip (Reading / AI Result / Failed), Recurring, Add Recurring (ใช้เป็นฟอร์มแก้ไขด้วย — ไม่มี frame แยก), Recurring Detail (REMIND) + Recurring Detail — AUTO, Dashboard, Categories, Channels, Settings (+ Linked), Admin Overview, Admin Users, Admin Default Categories / dialog: Choose Category, Choose Channel (+ Empty), Row Menu (เมนู ⋯ — frame ตัวอย่างบน History), Confirm Delete, Add / Edit Channel, Add / Edit / Delete Category, Record Payment, Skip Recurring, Not Charged Recurring, Suspend User, Add / Edit / Delete Default Category (Edit ใช้ frame Add เดิมแบบ Add Recurring)
+  - **Dashboard — Mixed (frame ตัวอย่าง ไม่ใช่หน้าแยก):** แสดงว่าแต่ละ widget ในหน้าสรุปภาพรวมมี loading / empty / error ของตัวเอง (spec 11.1, design-system 5.4 #2 "พังแค่ widget เดียวแสดงแค่ใน widget นั้น ส่วนอื่นใช้ต่อได้") — ใน frame: A ปกติ / B error ในการ์ดตัวเอง + "ลองใหม่" / C empty "ไม่มีรายการประจำที่ต้องดู" / D ซ่อน (ไม่มีสลิปค้าง) / E ปกติ (A มียอดแปลว่าเดือนนั้นมีรายการ E จึงต้องมีอย่างน้อย 1 รายการ) / ตอนโค้ด: แยก component + query ต่อ widget (ข้อ 6.5 #2) ไม่ใช้ query เดียวทั้งหน้า
  
 ### 6.3 รายละเอียดที่ต้องมีในแต่ละหน้า
 - **Login / สมัคร (11):** ข้อความ error "อีเมลหรือรหัสผ่านไม่ถูกต้อง" (ไม่บอกว่าผิดช่องไหน), ล็อก 15 นาทีพร้อมเวลาที่เหลือ, "บัญชีของคุณถูกระงับ กรุณาติดต่อผู้ดูแลระบบ" / สมัคร: ชื่อ 1–50, รหัสผ่าน 6–72 มีตัวเลขและตัวพิมพ์ใหญ่ (ควรแสดง hint)
