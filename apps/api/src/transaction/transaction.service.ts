@@ -49,15 +49,14 @@ export class TransactionService {
   }
 
   /**
-   * id มาจากหน้าเว็บ ส่งซ้ำได้รายการเดิมโดยไม่แก้ทับ (spec ข้อ 11 "กดบันทึกซ้ำ")
+   * id มาจากหน้าเว็บ ส่งซ้ำได้รายการเดิมโดยไม่แก้ทับ / ไม่ส่งมา DB สร้างให้ (spec ข้อ 11 "กดบันทึกซ้ำ")
    * ผู้ใช้คนเดียวกันส่งพร้อมกันรอกันที่ lockUser / คนละคนชน PK แทน
    */
   create(userId: string, input: CreateTransactionInput): Promise<Transaction> {
     return this.write(userId, async (tx) => {
-      const saved = await tx.transaction.findUnique({
-        where: { id: input.id },
-        include: WITH_NAMES,
-      });
+      const saved =
+        input.id &&
+        (await tx.transaction.findUnique({ where: { id: input.id }, include: WITH_NAMES }));
       if (saved) {
         if (saved.userId !== userId || saved.deletedAt) throw notFound();
         return toTransaction(saved);

@@ -69,8 +69,13 @@ describe('create', () => {
     );
   });
 
+  test('can be left out, then the api makes one', () => {
+    const result = create(undefined);
+    expect(result.success).toBe(true);
+    expect(result.data?.id).toBeUndefined();
+  });
+
   test.each([
-    ['missing', undefined],
     ['not a UUID', 'abc'],
     ['a UUID v4', '0193d7a0-0000-4000-8000-000000000001'],
   ])('rejects an id that is %s', (_, newId) => {

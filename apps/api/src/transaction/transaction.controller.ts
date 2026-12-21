@@ -57,7 +57,8 @@ export class TransactionController {
   @Post()
   @ApiOperation({
     summary: 'บันทึกรายการเอง (source = MANUAL)',
-    description: 'id เป็น UUID v7 ที่หน้าเว็บสุ่มตอนเปิดฟอร์ม ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่และไม่แก้ทับ',
+    description:
+      'id (ไม่บังคับ) เป็น UUID v7 ที่หน้าเว็บสุ่มตอนเปิดฟอร์ม ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่และไม่แก้ทับ / ไม่ส่ง id มา api สร้างให้และไม่กันซ้ำ',
   })
   @ApiCreatedResponse({ standardSchema: transactionSchema })
   @ApiErrors({

@@ -27,9 +27,12 @@ export const transactionInputSchema = z.object({
 });
 export type TransactionInput = z.infer<typeof transactionInputSchema>;
 
-/** ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่ (spec ข้อ 11 "กดบันทึกซ้ำ") */
+/**
+ * ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่ (spec ข้อ 11 "กดบันทึกซ้ำ")
+ * หน้าเว็บส่งเสมอ / ไม่ส่งมา api สร้างเองและไม่กันซ้ำ ให้ลองใน Swagger ได้
+ */
 export const createTransactionInputSchema = transactionInputSchema.extend({
-  id: newIdSchema('รหัสรายการไม่ถูกต้อง'),
+  id: newIdSchema('รหัสรายการไม่ถูกต้อง').optional(),
 });
 export type CreateTransactionInput = z.infer<typeof createTransactionInputSchema>;
 

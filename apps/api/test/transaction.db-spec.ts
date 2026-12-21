@@ -166,9 +166,19 @@ describe('create', () => {
       expect(await prisma.transaction.count({ where: { userId: user.userId } })).toBe(1);
     });
 
+    test('leaving the id out lets the api make one, with no check for a repeat', async () => {
+      const body = { ...input(), id: undefined };
+      const [a, b] = [
+        parse(await user.api.post('/transactions', body), 201),
+        parse(await user.api.post('/transactions', body), 201),
+      ];
+      expect(a.id).not.toBe(b.id);
+      expect(await prisma.transaction.count()).toBe(2);
+    });
+
     test.each([
-      ['missing', undefined],
-      ['not a UUID v7', randomUUID()],
+      ['not a UUID', 'abc'],
+      ['a UUID v4', randomUUID()],
     ])('an id that is %s is rejected', async (_, id) => {
       const response = await send({ id });
       expect(response.status).toBe(400);
