@@ -19,6 +19,8 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  type CreateTransactionInput,
+  createTransactionInputSchema,
   type ListTransactionsQuery,
   listTransactionsQuerySchema,
   paginatedSchema,
@@ -53,12 +55,20 @@ export class TransactionController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'บันทึกรายการเอง (source = MANUAL)' })
+  @ApiOperation({
+    summary: 'บันทึกรายการเอง (source = MANUAL)',
+    description:
+      'id (ไม่บังคับ) เป็น UUID v7 ที่หน้าเว็บสุ่มตอนเปิดฟอร์ม ส่งซ้ำด้วย id เดิมได้รายการเดิม ไม่สร้างใหม่และไม่แก้ทับ / ไม่ส่ง id มา api สร้างให้และไม่กันซ้ำ',
+  })
   @ApiCreatedResponse({ standardSchema: transactionSchema })
-  @ApiErrors({ 400: 'ข้อมูลไม่ถูกต้อง หมวดหรือช่องทางใช้ไม่ได้', ...USER_ENDPOINT_ERRORS })
+  @ApiErrors({
+    400: 'ข้อมูลไม่ถูกต้อง หมวดหรือช่องทางใช้ไม่ได้',
+    ...USER_ENDPOINT_ERRORS,
+    404: 'id นี้เป็นของรายการที่ลบแล้วหรือของผู้ใช้อื่น',
+  })
   create(
     @CurrentUserId() userId: string,
-    @Body({ schema: transactionInputSchema }) body: TransactionInput,
+    @Body({ schema: createTransactionInputSchema }) body: CreateTransactionInput,
   ) {
     return this.transactions.create(userId, body);
   }

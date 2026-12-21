@@ -40,12 +40,15 @@
     "@types/express": "5.0.6",
     "@types/jest": "30.0.0",
     "@types/node": "catalog:",
+    "@types/pg": "8.23.1",
     "@types/supertest": "7.2.1",
     "jest": "30.5.2",
+    "pg": "8.23.1",
     "prisma": "7.10.1",
     "supertest": "7.3.2",
     "ts-jest": "29.4.15",
     "tsx": "4.23.16",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "uuid": "14.0.3"
   }
 }

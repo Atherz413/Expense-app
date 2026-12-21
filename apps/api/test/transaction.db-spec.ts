@@ -5,11 +5,13 @@ import {
   type ApiError,
   paginatedSchema,
   todayInBangkok,
+  type CreateTransactionInput,
   type TransactionInput,
   transactionSchema,
   type TransactionType,
 } from '@expense/shared';
 import type { Response } from 'supertest';
+import { v7 as uuidv7 } from 'uuid';
 import { seedDefaultCategories } from '../prisma/seed/seed';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { type Account, loginAdmin, signUpUser } from './support/account';
@@ -45,7 +47,8 @@ async function createChannel(name = 'KBank', account = user) {
   return (response.body as { id: string }).id;
 }
 
-const input = (override: Partial<TransactionInput> = {}): TransactionInput => ({
+const input = (override: Partial<CreateTransactionInput> = {}): CreateTransactionInput => ({
+  id: uuidv7(),
   type: 'EXPENSE',
   amount: '65',
   date: '2026-12-01',
@@ -54,13 +57,14 @@ const input = (override: Partial<TransactionInput> = {}): TransactionInput => ({
   note: null,
   ...override,
 });
-const send = (override: Partial<TransactionInput> = {}) =>
+const send = (override: Partial<CreateTransactionInput> = {}) =>
   user.api.post('/transactions', input(override));
 const parse = (response: Response, status = 200) => {
   expect(response.status).toBe(status);
   return transactionSchema.strict().parse(response.body);
 };
-const create = async (override: Partial<TransactionInput> = {}) => parse(await send(override), 201);
+const create = async (override: Partial<CreateTransactionInput> = {}) =>
+  parse(await send(override), 201);
 
 function expectFieldError(response: Response, path: string, message: string) {
   expect(response.status).toBe(400);
@@ -123,6 +127,65 @@ describe('create', () => {
   test('tomorrow is rejected', async () => {
     const date = addDays(todayInBangkok(), 1);
     expect((await send({ date })).status).toBe(400);
+  });
+
+  // spec ข้อ 11 "กดบันทึกซ้ำ"
+  describe('saving again with the same id', () => {
+    test('returns the first transaction and does not overwrite it', async () => {
+      const first = await create({ amount: '65' });
+      const again = await create({ id: first.id.toUpperCase(), amount: '999', note: 'ใหม่' });
+      expect(again).toEqual(first);
+      expect(await prisma.transaction.count()).toBe(1);
+    });
+
+    test('two requests at the same time make one transaction', async () => {
+      const id = uuidv7();
+      const [a, b] = await Promise.all([send({ id }), send({ id, amount: '70' })]);
+      expect(parse(a, 201)).toEqual(parse(b, 201));
+      expect(await prisma.transaction.count()).toBe(1);
+    });
+
+    test("another user's id or a deleted one is not found, and shows nothing of it", async () => {
+      const other = await signUpUser(app, 'other@mail.com');
+      const theirs = uuidv7();
+      await other.api
+        .post(
+          '/transactions',
+          input({ id: theirs, categoryId: await categoryId('ขนม', 'EXPENSE', other) }),
+        )
+        .expect(201);
+      const deleted = await create();
+      await user.api.delete(`/transactions/${deleted.id}`).expect(204);
+
+      for (const id of [theirs, deleted.id]) {
+        const response = await send({ id });
+        expect(response.status).toBe(404);
+        expect(response.body).toMatchObject({ message: 'ไม่พบรายการนี้' });
+        expect(JSON.stringify(response.body)).not.toContain('65');
+      }
+      expect(await prisma.transaction.count({ where: { userId: user.userId } })).toBe(1);
+    });
+
+    test('leaving the id out lets the api make one, with no check for a repeat', async () => {
+      const body = { ...input(), id: undefined };
+      const [a, b] = [
+        parse(await user.api.post('/transactions', body), 201),
+        parse(await user.api.post('/transactions', body), 201),
+      ];
+      expect(a.id).not.toBe(b.id);
+      expect(await prisma.transaction.count()).toBe(2);
+    });
+
+    test.each([
+      ['not a UUID', 'abc'],
+      ['a UUID v4', randomUUID()],
+    ])('an id that is %s is rejected', async (_, id) => {
+      const response = await send({ id });
+      expect(response.status).toBe(400);
+      expect((response.body as ApiError).details).toEqual([
+        { path: 'id', message: 'รหัสรายการไม่ถูกต้อง' },
+      ]);
+    });
   });
 });
 
