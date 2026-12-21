@@ -383,10 +383,20 @@ describe('list', () => {
     '?categoryIds=abc',
     '?categoryIds=1;DROP TABLE',
     '?channelId=abc',
+    // ส่งซ้ำ Express แปลงเป็น array / ส่งแบบ object ต้องไม่หลุดเป็นตัวกรองของ Prisma
+    `?categoryIds=${randomUUID()}&categoryIds=${randomUUID()}`,
     `?q=${'x'.repeat(101)}`,
     '/abc',
   ])('%s is a bad request, not a crash', async (suffix) => {
     expect((await user.api.get(`/transactions${suffix}`)).status).toBe(400);
+  });
+
+  test('bracket keys are not Prisma filters, they are ignored like any unknown field', async () => {
+    await create({ note: 'มี' });
+    // Express 5 อ่าน type[in] เป็นชื่อ key ตรงๆ แล้ว z.object() ตัดทิ้ง
+    for (const query of ['?type[in]=INCOME', '?channelId[not]=x', '?userId=x']) {
+      expect(await notes(query)).toEqual(['มี']);
+    }
   });
 });
 

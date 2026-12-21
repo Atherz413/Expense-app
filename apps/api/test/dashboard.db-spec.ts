@@ -272,11 +272,14 @@ describe('pending receipts (widget D) and badges', () => {
   });
 });
 
-test.each(['2026-13', '2026-1', 'Dec', '1899-12'])('month=%s is a bad request', async (month) => {
-  for (const path of ['summary', 'categories']) {
-    expect((await user.api.get(`/dashboard/${path}?month=${month}`)).status).toBe(400);
-  }
-});
+test.each(['2026-13', '2026-1', 'Dec', '1899-12', '2026-12&month=2026-11', '[gt]=2026-01'])(
+  'month=%s is a bad request',
+  async (month) => {
+    for (const path of ['summary', 'categories']) {
+      expect((await user.api.get(`/dashboard/${path}?month=${month}`)).status).toBe(400);
+    }
+  },
+);
 
 test('an admin cannot use the dashboard', async () => {
   const admin = await loginAdmin(app);

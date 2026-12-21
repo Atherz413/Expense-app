@@ -71,7 +71,8 @@ export class DashboardService {
       _sum: { amount: true },
     });
     const categories = await this.prisma.category.findMany({
-      where: { id: { in: sums.map((row) => row.categoryId) } },
+      // id มาจากรายการของผู้ใช้คนนี้อยู่แล้ว ใส่ userId กันพลาดอีกชั้น (ไม่กรอง deletedAt: หมวดที่ลบแล้วยังต้องมีชื่อ)
+      where: { userId, id: { in: sums.map((row) => row.categoryId) } },
       select: { id: true, name: true, isProtected: true, sortOrder: true },
     });
     const byId = new Map(categories.map((category) => [category.id, category]));
