@@ -1,22 +1,11 @@
-import { TemporaryAccountPage } from '@/components/auth/temporary-account-page';
-import { ButtonLink } from '@/components/ui/button';
+import type { Metadata } from 'next';
+import { connection } from 'next/server';
+import { HomeScreen } from '@/components/home/home-screen';
 
-// ทางเข้าชั่วคราวจนกว่าจะมีตารางไอคอนใน Phase 3
-const LINKS = [
-  { href: '/history', label: 'ประวัติรายการ' },
-  { href: '/categories', label: 'หมวด' },
-  { href: '/channels', label: 'ช่องทางจ่าย' },
-];
+export const metadata: Metadata = { title: 'หน้าหลัก' };
 
-export default function HomePage() {
-  return (
-    <TemporaryAccountPage title="หน้าหลัก (ชั่วคราว)">
-      <ButtonLink href="/record">บันทึกรายการ</ButtonLink>
-      {LINKS.map((link) => (
-        <ButtonLink key={link.href} href={link.href} variant="secondary">
-          {link.label}
-        </ButtonLink>
-      ))}
-    </TemporaryAccountPage>
-  );
+export default async function HomePage() {
+  // วันที่ใน header ต้องเป็นวันนี้ ไม่ใช่วันที่ build (ไม่ prerender เป็นหน้า static)
+  await connection();
+  return <HomeScreen />;
 }

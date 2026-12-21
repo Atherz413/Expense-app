@@ -3,8 +3,11 @@ import type { ReactNode } from 'react';
 import { ButtonLink } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-/** ความกว้างบน desktop กำหนดที่นี่ที่เดียว (design-system ข้อ 4.1 #3) 160 = 640 px, 120 = 480 px */
-const WIDTH_CLASS = { list: 'md:max-w-160', form: 'md:max-w-120' };
+/**
+ * ความกว้างบน desktop กำหนดที่นี่ที่เดียว (design-system ข้อ 4.1 #3)
+ * 160 = 640 px (หน้ารายการ), 120 = 480 px (ฟอร์ม), 5xl = 1024 px (สรุปภาพรวม)
+ */
+const WIDTH_CLASS = { list: 'md:max-w-160', form: 'md:max-w-120', wide: 'md:max-w-5xl' };
 
 const BACK = {
   back: { label: 'กลับ', Icon: ArrowLeft },

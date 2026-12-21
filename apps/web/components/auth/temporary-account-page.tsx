@@ -2,34 +2,19 @@
 
 import { authUserSchema } from '@expense/shared';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { showErrorToast } from '@/components/ui/toast';
 import { apiClient } from '@/lib/api/client';
-import { logoutAction } from '@/lib/auth/actions';
-import { LOGIN_PATH } from '@/lib/auth/route-access';
+import { LogoutButton } from './logout-button';
 
-/** หน้าชั่วคราวของ Home (จริงใน Phase 3) และ /admin (จริงใน Phase 8) */
+/** หน้าชั่วคราวของ /admin (จริงใน Phase 8) */
 export function TemporaryAccountPage({ title, children }: { title: string; children?: ReactNode }) {
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const me = useQuery({
     queryKey: ['me'],
     queryFn: async () => authUserSchema.parse((await apiClient.get('/auth/me')).data),
     retry: false,
   });
-
-  async function logout() {
-    setIsLoggingOut(true);
-    try {
-      await logoutAction();
-      // โหลดหน้าใหม่ทั้งหน้า เพื่อล้างข้อมูลของบัญชีนี้ที่ค้างในหน่วยความจำ
-      window.location.assign(LOGIN_PATH);
-    } catch {
-      setIsLoggingOut(false);
-      showErrorToast('ออกจากระบบไม่สำเร็จ กรุณาลองใหม่');
-    }
-  }
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-4 p-4">
@@ -52,14 +37,7 @@ export function TemporaryAccountPage({ title, children }: { title: string; child
         )}
       </Card>
       {children}
-      <Button
-        variant="secondary"
-        loading={isLoggingOut}
-        loadingText="กำลังออกจากระบบ..."
-        onClick={() => void logout()}
-      >
-        ออกจากระบบ
-      </Button>
+      <LogoutButton />
     </main>
   );
 }

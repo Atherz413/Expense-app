@@ -105,6 +105,12 @@
   --shadow-hard-lg: 4px 4px 0 var(--navy-950);
 }
 
+/* design-system 3.3 ขอบรอบตัวอักษร (ป้ายไอคอน Home, "!") ตัว paper ขอบ 5 px navy-950 */
+@utility text-outline-ink {
+  -webkit-text-stroke: 5px var(--navy-950);
+  paint-order: stroke fill;
+}
+
 @layer base {
   *,
   ::before,
