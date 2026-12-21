@@ -55,7 +55,7 @@
 
 **Database (Prisma 7 + PostgreSQL)**
 - **Prisma 7 เท่านั้น** (spec v2.28) — ล็อก `prisma` + `@prisma/client` เป็นเวอร์ชัน 7 ใน `package.json` (`npm install prisma` ได้ Prisma 8 ซึ่งยังเป็น RC) / **ห้ามใช้ syntax Prisma 8** (`@onCreate`, `db.orm...`)
-- id ทุกตาราง UUID v7: `@default(uuid(7))` / Receipt สร้าง id ฝั่ง api ก่อนเขียน DB
+- id ทุกตาราง UUID v7: `@default(uuid(7))` / Receipt สร้าง id ฝั่ง api ก่อนเขียน DB / Transaction จากฟอร์มรับ id ที่หน้าเว็บสุ่ม กันบันทึกซ้ำ (spec ข้อ 11)
 - partial unique index `lower(name)` `WHERE "deletedAt" IS NULL` (Category, PaymentChannel, RecurringItem, DefaultCategory) + CHECK constraint → เขียน raw SQL ใน migration (ไม่เปิด preview `partialIndexes`) / เช็คว่ารัน `prisma migrate dev` ครั้งถัดไปแล้วไม่ drop index ที่เขียนเอง
 - soft delete (`deletedAt`) ตาม spec ข้อ 7 — ทุก query ต้องกรองข้อมูลที่ถูกลบ / ไม่มีการลบ User (ระงับบัญชีแทน)
 - เงิน: `Decimal(12,2)` ช่วง 0.01 – 9,999,999.99 (Zod + CHECK) / ห้ามคำนวณเงินด้วย float
