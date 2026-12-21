@@ -26,7 +26,11 @@ export const amountSchema = z
       return z.NEVER;
     }
     return `${digits}.${decimals.padEnd(2, '0')}`;
-  });
+  })
+  .meta({ example: '65.00', description: 'บาท ทศนิยมไม่เกิน 2 ตำแหน่ง 0.01 – 9,999,999.99' });
+
+/** ยอดเงินใน response: string ทศนิยม 2 ตำแหน่งเสมอ (spec ข้อ 11) */
+export const moneySchema = z.string().meta({ example: '65.00' });
 
 /** ใส่ลูกน้ำคั่นหลักพัน "1234.50" → "1,234.50" */
 export function groupThousands(amount: string): string {
@@ -35,8 +39,9 @@ export function groupThousands(amount: string): string {
   return decimals === undefined ? grouped : `${grouped}.${decimals}`;
 }
 
-/** "1234.50" → "฿1,234.50" */
-export const formatMoney = (amount: string) => `฿${groupThousands(amount)}`;
+/** "1234.50" → "฿1,234.50" / ติดลบ "-120.00" → "-฿120.00" */
+export const formatMoney = (amount: string) =>
+  amount.startsWith('-') ? `-฿${groupThousands(amount.slice(1))}` : `฿${groupThousands(amount)}`;
 
 /** มีเครื่องหมายเสมอ ไม่ใช้สีอย่างเดียวบอกความหมาย (design-system ข้อ 1.4) */
 export const formatSignedMoney = (type: TransactionType, amount: string) =>

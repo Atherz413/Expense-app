@@ -33,6 +33,7 @@ test.each([
 test('shows money with a separator and 2 decimals, and a sign that is not only a colour', () => {
   expect(formatMoney('1234.50')).toBe('฿1,234.50');
   expect(formatMoney('9999999.99')).toBe('฿9,999,999.99');
+  expect(formatMoney('-1234.50')).toBe('-฿1,234.50');
   expect(formatSignedMoney('EXPENSE', '65.00')).toBe('−฿65.00');
   expect(formatSignedMoney('INCOME', '25000.00')).toBe('+฿25,000.00');
 });

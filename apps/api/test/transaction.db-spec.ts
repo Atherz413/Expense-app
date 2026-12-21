@@ -8,6 +8,7 @@ import {
   type CreateTransactionInput,
   type TransactionInput,
   transactionSchema,
+  transactionSummarySchema,
   type TransactionType,
 } from '@expense/shared';
 import type { Response } from 'supertest';
@@ -17,6 +18,7 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { type Account, loginAdmin, signUpUser } from './support/account';
 import { createTestApp } from './support/app';
 import { truncateAll } from './support/prisma';
+import { freezeDate, unfreezeDate } from './support/clock';
 import { createRecords } from './support/records';
 
 let app: NestExpressApplication;
@@ -26,10 +28,15 @@ let records: ReturnType<typeof createRecords>;
 let snackId: string;
 
 beforeAll(async () => {
+  // หน้าประวัติไม่ส่งช่วง = เดือนปัจจุบัน ตรึงวันไว้ให้ test ได้ผลเดิมทุกวัน
+  freezeDate('2026-12-21T05:00:00Z');
   app = await createTestApp();
   prisma = app.get(PrismaService);
 });
-afterAll(() => app.close());
+afterAll(async () => {
+  await app.close();
+  unfreezeDate();
+});
 beforeEach(async () => {
   await truncateAll(prisma);
   await seedDefaultCategories(prisma);
@@ -306,7 +313,7 @@ describe('list', () => {
     await create({ date: '2026-12-03', note: 'b' });
     await create({ date: '2026-12-02', note: 'c' });
     await create({ date: '2026-11-30', note: 'd' });
-    expect(await notes()).toEqual(['b', 'c', 'a', 'd']);
+    expect(await notes('?from=2026-11-01')).toEqual(['b', 'c', 'a', 'd']);
   });
 
   test('pages of 20 with the total of every page', async () => {
@@ -346,6 +353,24 @@ describe('list', () => {
     expect(await list('?from=2026-12-10')).toMatchObject({ total: 2 });
   });
 
+  test('no range means this month in Thailand, to alone looks back 365 days', async () => {
+    await create({ date: '2026-11-30', note: 'nov' });
+    await create({ date: '2026-12-01', note: 'dec' });
+    await create({ date: '2025-12-08', note: 'last year' });
+    expect(await notes()).toEqual(['dec']);
+    expect(await notes('?to=2026-12-09')).toEqual(['dec', 'nov']); // 9 Dec 2025 – 9 Dec 2026
+    expect(await notes('?to=2026-12-08')).toEqual(['dec', 'nov', 'last year']);
+  });
+
+  test('a range of 366 days is fine, 367 is not', async () => {
+    expect((await user.api.get('/transactions?from=2026-01-01&to=2027-01-01')).status).toBe(200);
+    const tooWide = await user.api.get('/transactions?from=2026-01-01&to=2027-01-02');
+    expect(tooWide.status).toBe(400);
+    expect((tooWide.body as ApiError).details).toEqual([
+      { path: 'to', message: 'ช่วงวันที่กว้างได้ไม่เกิน 366 วัน' },
+    ]);
+  });
+
   test.each([
     '?page=abc',
     '?page=0',
@@ -353,10 +378,146 @@ describe('list', () => {
     '?limit=101',
     '?from=2026-12-11&to=2026-12-10',
     '?from=2026-02-30',
+    '?from=2025-01-01',
+    '?type=BOTH',
+    '?categoryIds=abc',
+    '?categoryIds=1;DROP TABLE',
+    '?channelId=abc',
+    `?q=${'x'.repeat(101)}`,
     '/abc',
   ])('%s is a bad request, not a crash', async (suffix) => {
     expect((await user.api.get(`/transactions${suffix}`)).status).toBe(400);
   });
+});
+
+describe('filters and totals', () => {
+  type CategoryKey = 'snack' | 'meal' | 'salary' | 'none';
+  type Row = { note: string; type?: TransactionType; amount?: string; category?: CategoryKey };
+  const summaryOf = async (query = '') => {
+    const response = await user.api.get(`/transactions/summary${query}`);
+    expect(response.status).toBe(200);
+    return transactionSummarySchema.strict().parse(response.body);
+  };
+  const notesOf = async (query: string) => {
+    const response = await user.api.get(`/transactions${query}`);
+    expect(response.status).toBe(200);
+    return paginatedSchema(transactionSchema)
+      .parse(response.body)
+      .data.map((item) => item.note);
+  };
+
+  let kbank: string;
+  let ids: Record<CategoryKey, string>;
+  beforeEach(async () => {
+    kbank = await createChannel('KBank');
+    ids = {
+      snack: snackId,
+      meal: await categoryId('มื้อหลัก'),
+      salary: await categoryId('เงินเดือน', 'INCOME'),
+      none: await categoryId('ไม่ระบุหมวด'),
+    };
+    // คนละวัน ลำดับในผลลัพธ์จึงชัด (ใหม่ไปเก่า)
+    const rows: (Row & { channel?: boolean; date: string })[] = [
+      { note: 'Coffee เย็น', category: 'snack', amount: '60', channel: true, date: '2026-12-10' },
+      { note: 'กาแฟร้อน', category: 'snack', amount: '45.50', date: '2026-12-11' },
+      { note: 'ข้าวมันไก่', category: 'meal', amount: '65', channel: true, date: '2026-12-12' },
+      { note: 'เงินเดือน', category: 'salary', type: 'INCOME', amount: '25000', date: '2026-12-13' },
+      { note: 'ลด 100%_off', category: 'none', amount: '10', date: '2026-12-14' },
+    ];
+    for (const row of rows) {
+      if (row.category === 'none') {
+        // "ไม่ระบุหมวด" เลือกผ่าน api ไม่ได้ มีได้จากการลบหมวดเท่านั้น
+        await records.transaction(ids.none, {
+          note: row.note,
+          amount: row.amount,
+          date: new Date(row.date),
+        });
+        continue;
+      }
+      await create({
+        note: row.note,
+        type: row.type ?? 'EXPENSE',
+        amount: row.amount ?? '1',
+        categoryId: ids[row.category ?? 'snack'],
+        paymentChannelId: row.channel ? kbank : null,
+        date: row.date,
+      });
+    }
+  });
+
+  test('several filters at once', async () => {
+    const both = `${ids.snack},${ids.none}`;
+    expect(await notesOf(`?type=EXPENSE&categoryIds=${both}&channelId=none`)).toEqual([
+      'ลด 100%_off',
+      'กาแฟร้อน',
+    ]);
+    expect(await notesOf(`?categoryIds=${ids.snack}&channelId=${kbank}&q=COFFEE`)).toEqual([
+      'Coffee เย็น',
+    ]);
+    expect(await notesOf('?type=INCOME')).toEqual(['เงินเดือน']);
+  });
+
+  test('the search is case-insensitive and % or _ are plain characters', async () => {
+    expect(await notesOf('?q=coffee')).toEqual(['Coffee เย็น']);
+    expect(await notesOf(`?q=${encodeURIComponent('%')}`)).toEqual(['ลด 100%_off']);
+    expect(await notesOf('?q=_')).toEqual(['ลด 100%_off']);
+    expect(await notesOf(`?q=${encodeURIComponent('\\')}`)).toEqual([]);
+    expect(await notesOf('?q=กาแฟ')).toEqual(['กาแฟร้อน']);
+  });
+
+  test('totals count every page and follow the filters', async () => {
+    expect(await summaryOf()).toEqual({ income: '25000.00', expense: '180.50', net: '24819.50' });
+    expect(await summaryOf(`?categoryIds=${ids.snack}`)).toEqual({
+      income: '0.00',
+      expense: '105.50',
+      net: '-105.50',
+    });
+    const onePage = await user.api.get('/transactions?limit=1');
+    expect(onePage.body).toMatchObject({ total: 5 });
+    expect(await summaryOf('?from=2026-11-01&to=2026-11-30')).toEqual({
+      income: '0.00',
+      expense: '0.00',
+      net: '0.00',
+    });
+  });
+
+  test('totals leave out deleted rows and rows of someone else', async () => {
+    const extra = await create({ amount: '1000', note: 'ลบ' });
+    await user.api.delete(`/transactions/${extra.id}`).expect(204);
+    const other = await signUpUser(app, 'other@mail.com');
+    const theirSnack = await categoryId('ขนม', 'EXPENSE', other);
+    await createRecords(prisma, other.userId).transaction(theirSnack, {
+      amount: '999',
+      date: new Date('2026-12-10'),
+    });
+    expect(await summaryOf()).toMatchObject({ expense: '180.50' });
+    // หมวดของคนอื่นไม่ error แต่ไม่ตรงกับอะไร
+    expect(await notesOf(`?categoryIds=${theirSnack}`)).toEqual([]);
+    expect(await summaryOf(`?categoryIds=${theirSnack}`)).toMatchObject({ expense: '0.00' });
+  });
+
+  test('a link with more than 50 categories still works', async () => {
+    const created: string[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      const response = await user.api.post('/categories', {
+        name: `หมวด ${i}`,
+        type: 'EXPENSE',
+        costType: 'FLEXIBLE',
+      });
+      created.push((response.body as { id: string }).id);
+    }
+    await create({ categoryId: created[59], note: 'หมวดที่ 60', amount: '5' });
+    const query = `?categoryIds=${created.join(',')}`;
+    expect(await notesOf(query)).toEqual(['หมวดที่ 60']);
+    expect(await summaryOf(query)).toMatchObject({ expense: '5.00' });
+  });
+
+  test.each(['?categoryIds=abc', '?channelId=abc', '?from=2026-01-01&to=2027-01-02', '?type=x'])(
+    'summary%s is a bad request',
+    async (query) => {
+      expect((await user.api.get(`/transactions/summary${query}`)).status).toBe(400);
+    },
+  );
 });
 
 test('an admin cannot use transactions', async () => {

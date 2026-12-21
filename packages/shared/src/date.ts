@@ -27,7 +27,8 @@ const EARLIEST_DATE = '1900-01-01';
 /** วันตามปฏิทินใน API "YYYY-MM-DD" เทียบก่อนหลังด้วย < > ได้ตรงๆ */
 export const calendarDateSchema = z.iso
   .date({ error: 'วันที่ไม่ถูกต้อง', abort: true })
-  .refine((date) => date >= EARLIEST_DATE, { error: 'วันที่ไม่ถูกต้อง', abort: true });
+  .refine((date) => date >= EARLIEST_DATE, { error: 'วันที่ไม่ถูกต้อง', abort: true })
+  .meta({ example: '2026-12-21' });
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -42,4 +43,40 @@ export function addDays(date: string, days: number): string {
   const result = new Date(`${date}T00:00:00Z`);
   result.setUTCDate(result.getUTCDate() + days);
   return result.toISOString().slice(0, 10);
+}
+
+/** จำนวนวันจาก from ถึง to เช่น 1 Dec → 31 Dec = 30 (ไม่นับวันแรก) */
+export const daysBetween = (from: string, to: string): number =>
+  (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000;
+
+/** เดือนใน API "YYYY-MM" */
+export const MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+export const monthSchema = z
+  .string('เดือนไม่ถูกต้อง')
+  .regex(MONTH_PATTERN, 'เดือนไม่ถูกต้อง')
+  .refine((month) => month >= EARLIEST_DATE.slice(0, 7), 'เดือนไม่ถูกต้อง')
+  .meta({ example: '2026-12' });
+
+/** เดือนปัจจุบันตามเวลาไทย "YYYY-MM" (spec ข้อ 11) */
+export const currentMonthInBangkok = (now: Date = new Date()): string =>
+  todayInBangkok(now).slice(0, 7);
+
+/** วันแรกและวันสุดท้ายของเดือน "2026-02" → { from: "2026-02-01", to: "2026-02-28" } */
+export function monthRange(month: string): { from: string; to: string } {
+  const from = `${month}-01`;
+  return { from, to: addDays(`${addMonths(month, 1)}-01`, -1) };
+}
+
+/** "2026-12" + 1 → "2027-01" */
+export function addMonths(month: string, months: number): string {
+  const [year = 0, index = 1] = month.split('-').map(Number);
+  const total = year * 12 + (index - 1) + months;
+  return `${String(Math.floor(total / 12)).padStart(4, '0')}-${String((total % 12) + 1).padStart(2, '0')}`;
+}
+
+/** "2026-12" → "Dec 2026" (spec ข้อ 11.1) */
+export function formatMonth(month: string): string {
+  const [year, index] = month.split('-').map(Number);
+  return `${MONTHS[(index ?? 1) - 1]} ${year}`;
 }

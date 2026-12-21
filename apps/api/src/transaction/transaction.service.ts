@@ -1,10 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import type {
-  CreateTransactionInput,
-  ListTransactionsQuery,
-  Paginated,
-  Transaction,
-  TransactionInput,
+import {
+  type CreateTransactionInput,
+  type ListTransactionsQuery,
+  NO_CHANNEL,
+  type Paginated,
+  type Transaction,
+  type TransactionFilter,
+  type TransactionInput,
+  type TransactionSummary,
 } from '@expense/shared';
 import { assertCategoryUsable } from '../category/category-rules';
 import { fieldError } from '../common/field-error';
@@ -27,11 +30,7 @@ export class TransactionService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(userId: string, query: ListTransactionsQuery): Promise<Paginated<Transaction>> {
-    const where = {
-      userId,
-      deletedAt: null,
-      date: { gte: toDbDate(query.from), lte: toDbDate(query.to) },
-    } satisfies Prisma.TransactionWhereInput;
+    const where = toWhere(userId, query);
     const [rows, total] = await Promise.all([
       this.prisma.transaction.findMany({
         where,
@@ -42,6 +41,23 @@ export class TransactionService {
       this.prisma.transaction.count({ where }),
     ]);
     return toPage(rows.map(toTransaction), total, query.limit);
+  }
+
+  /** ยอดรวมของทุกรายการที่ตรงตัวกรอง ไม่ใช่แค่หน้าที่แสดง (spec ข้อ 10 F3) คิดใน DB */
+  async summary(userId: string, filter: TransactionFilter): Promise<TransactionSummary> {
+    const sums = await this.prisma.transaction.groupBy({
+      by: ['type'],
+      where: toWhere(userId, filter),
+      _sum: { amount: true },
+    });
+    const sumOf = (type: string) =>
+      sums.find((row) => row.type === type)?._sum.amount ?? new Prisma.Decimal(0);
+    const [income, expense] = [sumOf('INCOME'), sumOf('EXPENSE')];
+    return {
+      income: income.toFixed(2),
+      expense: expense.toFixed(2),
+      net: income.minus(expense).toFixed(2),
+    };
   }
 
   async get(userId: string, id: string): Promise<Transaction> {
@@ -122,6 +138,26 @@ async function findOwn(tx: Prisma.TransactionClient, userId: string, id: string)
 }
 
 const notFound = () => new NotFoundException('ไม่พบรายการนี้');
+
+/** ตัวกรองชุดเดียวของรายการและยอดรวม หมวด/ช่องทางของคนอื่นไม่ตรงอยู่แล้วเพราะกรอง userId */
+function toWhere(userId: string, filter: TransactionFilter): Prisma.TransactionWhereInput {
+  return {
+    userId,
+    deletedAt: null,
+    date: { gte: toDbDate(filter.from), lte: toDbDate(filter.to) },
+    type: filter.type,
+    categoryId: filter.categoryIds && { in: filter.categoryIds },
+    paymentChannelId: filter.channelId === NO_CHANNEL ? null : filter.channelId,
+    note:
+      filter.q === undefined ? undefined : { contains: escapeLike(filter.q), mode: 'insensitive' },
+  };
+}
+
+/**
+ * Prisma ส่ง contains ไปเป็น ILIKE '%คำ%' ตรงๆ ไม่ escape (ทดสอบแล้ว 21 Dec 2026: ค้น "%" ได้ทุกแถว)
+ * ใส่ \ หน้า \ % _ ให้เป็นตัวอักษรธรรมดา (\ เป็นตัว escape ตั้งต้นของ LIKE ใน Postgres)
+ */
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 /** คอลัมน์ date ไม่มีเวลา Prisma แทนด้วยเที่ยงคืน UTC ของวันนั้น */
 function toDbDate(date: string): Date;

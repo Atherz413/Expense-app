@@ -87,10 +87,13 @@ describe('create', () => {
 
 describe('list query', () => {
   const parse = (query: object) => listTransactionsQuerySchema.safeParse(query);
+  const errors = (query: object) =>
+    parse(query).error?.issues.map(({ path, message }) => ({ path: path.join('.'), message }));
 
-  test('defaults to the first 20 of every day', () => {
-    expect(parse({}).data).toEqual({ page: 1, limit: 20 });
-    expect(parse({ page: '2', limit: '100' }).data).toEqual({ page: 2, limit: 100 });
+  test('defaults to the first 20 of this month in Thailand', () => {
+    // เวลาไทยเป็น 17 Dec แล้ว แม้ UTC ยังเป็น 16 Dec
+    expect(parse({}).data).toEqual({ page: 1, limit: 20, from: '2026-12-01', to: '2026-12-31' });
+    expect(parse({ page: '2', limit: '100' }).data).toMatchObject({ page: 2, limit: 100 });
   });
 
   test.each([
@@ -102,13 +105,65 @@ describe('list query', () => {
     { limit: '101' },
     { from: '2026-12-10', to: '2026-12-09' },
     { from: 'yesterday' },
+    { type: 'BOTH' },
+    { categoryIds: 'abc' },
+    { categoryIds: [id, id] },
+    { channelId: 'nothing' },
+    { q: 'x'.repeat(101) },
   ])('rejects %j', (query) => {
     expect(parse(query).success).toBe(false);
   });
 
-  test('one end of the range is enough', () => {
-    expect(parse({ from: '2026-12-10' }).success).toBe(true);
-    expect(parse({ to: '2026-12-10' }).success).toBe(true);
+  test('from alone ends today, to alone starts 365 days earlier', () => {
+    expect(parse({ from: '2026-12-10' }).data).toMatchObject({
+      from: '2026-12-10',
+      to: '2026-12-17',
+    });
+    expect(parse({ to: '2026-12-10' }).data).toMatchObject({
+      from: '2025-12-10',
+      to: '2026-12-10',
+    });
     expect(parse({ from: '2026-12-10', to: '2026-12-10' }).success).toBe(true);
+  });
+
+  test('366 days including both ends is the widest range', () => {
+    expect(parse({ from: '2026-01-01', to: '2027-01-01' }).success).toBe(true); // 366 วัน
+    expect(errors({ from: '2026-01-01', to: '2027-01-02' })).toEqual([
+      { path: 'to', message: 'ช่วงวันที่กว้างได้ไม่เกิน 366 วัน' },
+    ]);
+    expect(errors({ from: '2025-12-16' })).toEqual([
+      { path: 'to', message: 'ช่วงวันที่กว้างได้ไม่เกิน 366 วัน' },
+    ]);
+  });
+
+  test('from after today when to is left out is explained on from', () => {
+    expect(errors({ from: '2026-12-18' })).toEqual([
+      { path: 'from', message: 'วันเริ่มต้นต้องไม่เกินวันนี้' },
+    ]);
+  });
+
+  test('categories are split, lower-cased and de-duplicated', () => {
+    const upper = id.toUpperCase();
+    expect(parse({ categoryIds: `${upper},${id},` }).data?.categoryIds).toEqual([id]);
+  });
+
+  test('up to 200 categories', () => {
+    const ids = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, i) => `0193d7a0-0000-7000-8000-${String(i).padStart(12, '0')}`,
+      );
+    expect(parse({ categoryIds: ids(200).join(',') }).success).toBe(true);
+    expect(parse({ categoryIds: ids(201).join(',') }).success).toBe(false);
+  });
+
+  test('a channel id or none for no channel', () => {
+    expect(parse({ channelId: 'none' }).data?.channelId).toBe('none');
+    expect(parse({ channelId: id.toUpperCase() }).data?.channelId).toBe(id);
+  });
+
+  test('an empty search is no search', () => {
+    expect(parse({ q: '  ' }).data?.q).toBeUndefined();
+    expect(parse({ q: ' กาแฟ ' }).data?.q).toBe('กาแฟ');
   });
 });
