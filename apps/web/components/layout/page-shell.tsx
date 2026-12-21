@@ -28,20 +28,20 @@ export function PageShell({ title, width, back, children }: PageShellProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b-2 border-ink bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
-        <div className="mx-auto grid h-14 max-w-5xl grid-cols-[44px_1fr_44px] items-center px-1.5 md:px-4">
+        {/* design-system 8.1 #2 #3: px 16 / py 12 + ปุ่ม 44 / ชื่อหน้า Kanit 600 18 ในกล่องเอียง −12° */}
+        <div className="mx-auto grid max-w-5xl grid-cols-[44px_1fr_44px] items-center px-4 py-3">
           <ButtonLink variant="icon" href={back.href} aria-label={label}>
             <Icon aria-hidden className="size-5" />
           </ButtonLink>
-          <div className="-skew-x-8 justify-self-center rounded-sm bg-ink px-4 text-paper">
-            <h1 className="skew-x-8 font-heading text-2xl leading-[1.5] font-extrabold md:text-[28px]">
-              {title}
-            </h1>
+          <div className="-skew-x-12 justify-self-center rounded-md border-2 border-ink bg-ink px-4 py-1 text-paper">
+            <h1 className="skew-x-12 font-heading text-headline font-semibold">{title}</h1>
           </div>
         </div>
       </header>
       <main
         className={cn(
-          'mx-auto flex w-full flex-1 flex-col gap-6 pt-6 pb-[calc(env(safe-area-inset-bottom)+24px)]',
+          // design-system 8.1 #4: py 16 ระหว่างส่วน 16
+          'mx-auto flex w-full min-w-0 flex-1 flex-col gap-4 pt-4 pb-[calc(env(safe-area-inset-bottom)+16px)]',
           'pr-[calc(env(safe-area-inset-right)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]',
           'md:pr-[calc(env(safe-area-inset-right)+24px)] md:pl-[calc(env(safe-area-inset-left)+24px)]',
           WIDTH_CLASS[width],
@@ -56,7 +56,7 @@ export function PageShell({ title, width, back, children }: PageShellProps) {
 /** ปุ่มหลักของฟอร์ม: มือถือติดล่างจอ desktop ต่อท้ายฟอร์ม (design-system ข้อ 4.1 #12) */
 export function FormFooter({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-[calc(env(safe-area-inset-bottom)+24px)] flex flex-col gap-3 border-t-2 border-ink bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] md:static md:mx-0 md:mt-2 md:mb-0 md:border-0 md:p-0">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-auto -mb-[calc(env(safe-area-inset-bottom)+16px)] flex flex-col gap-3 border-t-2 border-ink bg-background px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] md:static md:mx-0 md:mt-2 md:mb-0 md:border-0 md:p-0">
       {children}
     </div>
   );

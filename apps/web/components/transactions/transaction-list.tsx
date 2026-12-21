@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDate, type Transaction } from '@expense/shared';
+import { formatDate, monthRange, type Transaction } from '@expense/shared';
 import { Receipt, SearchX } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -38,13 +38,19 @@ export function TransactionList({ filters, page }: { filters: HistoryFilters; pa
 
   if (transactions.isPending || isPastLastPage) return <TransactionListSkeleton />;
   if (!transactions.data) {
+    // การ์ดเดียวกลางพื้นที่ที่เหลือ ไม่มีการ์ดยอดรวม (Stitch History — Error)
     return (
-      <ErrorState
-        description="ไม่สามารถดึงรายการได้ กรุณาลองใหม่อีกครั้ง"
-        onRetry={() => void transactions.refetch()}
-      />
+      <div className="flex flex-1 flex-col justify-center py-6">
+        <ErrorState
+          description="ไม่สามารถดึงรายการได้ กรุณาลองใหม่อีกครั้ง"
+          onRetry={() => void transactions.refetch()}
+        />
+      </div>
     );
   }
+  const isWholeMonth =
+    filters.from === monthRange(filters.from.slice(0, 7)).from &&
+    filters.to === monthRange(filters.from.slice(0, 7)).to;
 
   return (
     <>
@@ -53,7 +59,7 @@ export function TransactionList({ filters, page }: { filters: HistoryFilters; pa
           <EmptyState
             icon={SearchX}
             title="ไม่พบรายการที่ตรงกับตัวกรอง"
-            description="ลองเปลี่ยนหรือล้างตัวกรอง"
+            description="ลองเปลี่ยนช่วงวันที่หรือตัวกรอง"
             action={
               <ButtonLink variant="secondary" href={historyHref()}>
                 ล้างตัวกรอง
@@ -61,31 +67,41 @@ export function TransactionList({ filters, page }: { filters: HistoryFilters; pa
             }
           />
         ) : (
+          // ช่วงเป็นเดือนเต็มพอดี → คำของ Stitch / ช่วงที่ตั้งเอง → "ในช่วงนี้" (spec v2.39)
           <EmptyState
             icon={Receipt}
-            title="ยังไม่มีรายการในช่วงนี้"
-            description="เพิ่มรายรับหรือรายจ่ายได้เลย"
-            action={<ButtonLink href="/record?from=history">บันทึกรายการ</ButtonLink>}
+            title={isWholeMonth ? 'ยังไม่มีรายการเดือนนี้' : 'ยังไม่มีรายการในช่วงนี้'}
+            description={
+              isWholeMonth ? 'เพิ่มรายรับหรือรายจ่ายแรกของเดือนนี้ได้เลย' : 'เพิ่มรายรับหรือรายจ่ายได้เลย'
+            }
+            action={
+              <ButtonLink href="/record?from=history" className="w-full">
+                บันทึกรายการ
+              </ButtonLink>
+            }
           />
         )
       ) : (
-        groupByDate(items).map(([date, group]) => (
-          <section key={date} aria-label={formatDate(date)}>
-            <h2 className="mb-1.5 text-[13px] text-ink-secondary tabular-nums">
-              {formatDate(date)}
-            </h2>
-            <ListCard>
-              {group.map((transaction) => (
-                <TransactionRow
-                  key={transaction.id}
-                  transaction={transaction}
-                  onEdit={() => router.push(transactionHref(transaction.id))}
-                  onDelete={() => setDeleting(transaction)}
-                />
-              ))}
-            </ListCard>
-          </section>
-        ))
+        // กลุ่มวันห่างกัน 12 / หัววัน Kanit 12 → การ์ด 4 (design-system 8.2 #3, 8.1 #10)
+        <div className="flex flex-col gap-3">
+          {groupByDate(items).map(([date, group]) => (
+            <section key={date} aria-label={formatDate(date)} className="flex flex-col gap-1">
+              <h2 className="px-1 font-heading text-xs font-semibold text-ink-secondary tabular-nums">
+                {formatDate(date)}
+              </h2>
+              <ListCard>
+                {group.map((transaction) => (
+                  <TransactionRow
+                    key={transaction.id}
+                    transaction={transaction}
+                    onEdit={() => router.push(transactionHref(transaction.id))}
+                    onDelete={() => setDeleting(transaction)}
+                  />
+                ))}
+              </ListCard>
+            </section>
+          ))}
+        </div>
       )}
       <Pagination
         page={page}
@@ -100,10 +116,10 @@ export function TransactionList({ filters, page }: { filters: HistoryFilters; pa
 }
 
 const TransactionListSkeleton = () => (
-  <Loading className="flex flex-col gap-6">
+  <Loading className="flex flex-col gap-3">
     {[3, 2].map((rows) => (
-      <div key={rows}>
-        <Skeleton className="mb-2 h-3 w-20" />
+      <div key={rows} className="flex flex-col gap-1">
+        <Skeleton className="ml-1 h-4 w-20" />
         <ListCardSkeleton rows={rows} detailed />
       </div>
     ))}

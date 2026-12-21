@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { Card } from './card';
 
 export const Skeleton = ({ className }: { className?: string }) => (
-  <div aria-hidden className={cn('h-4 animate-pulse rounded-sm bg-muted', className)} />
+  <div aria-hidden className={cn('h-4 animate-pulse rounded-md bg-muted', className)} />
 );
 
 /** ครอบ skeleton ของทั้งส่วน ให้ screen reader รู้ว่ากำลังโหลด */
@@ -20,12 +20,16 @@ export function ListCardSkeleton({ rows, detailed }: { rows: number; detailed?: 
   return (
     <Card className="divide-y divide-border p-0">
       {Array.from({ length: rows }, (_, index) => (
-        <div key={index} className="flex min-h-12 items-center justify-between gap-4 px-4 py-3">
-          <div className="flex flex-col gap-2">
-            <Skeleton className={NAME_WIDTHS[index % NAME_WIDTHS.length]} />
+        // ทรงเดียวกับแถวจริง px 12 py 12 (design-system 8.1 #8) / แถวรายการมีกล่อง ⋯ ท้ายแถว
+        <div key={index} className="flex min-h-12 items-center justify-between gap-2 p-3">
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className={cn('h-5', NAME_WIDTHS[index % NAME_WIDTHS.length])} />
             {detailed && <Skeleton className="h-3 w-36" />}
           </div>
-          <Skeleton className={detailed ? 'w-20' : 'w-5'} />
+          <div className="flex items-center gap-2">
+            <Skeleton className={detailed ? 'h-5 w-20' : 'w-5'} />
+            {detailed && <Skeleton className="size-6" />}
+          </div>
         </div>
       ))}
     </Card>

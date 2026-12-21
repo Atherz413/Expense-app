@@ -3,15 +3,18 @@ import { cn } from '@/lib/utils';
 
 type BarStatus = Extract<SpendingStatus, { kind: 'normal' | 'near' | 'over' }>;
 
-/** fill สีพื้นทึบไม่มีลาย: ปกติ paper / ใกล้หมด warning / เกิน danger เต็มหลอด (design-system 1.6) */
+/** fill สีพื้นทึบ: ปกติ paper / ใกล้หมด warning / เกิน danger เต็มหลอด (design-system 1.6) */
 const FILL = { normal: 'bg-paper', near: 'bg-warning-vivid', over: 'bg-danger-vivid' } as const;
 
-/** หลอดสูง 12 px ขอบ 2 px track blue-600 / "!" ทับปลายขวา Bangers 32 px (desktop 40) */
+/**
+ * หลอดสูง 8 ไม่มีขอบ track blue-600 (design-system 8.4 #5)
+ * "!" Bangers 34 หมุน +6° ขอบตัวอักษร 3.5 px กึ่งกลางแนวตั้งของหลอด ห่างขวา 4 px (8.4 #6)
+ */
 export function SpendingBar({ status }: { status: BarStatus }) {
   const marks = status.kind === 'over' ? '!'.repeat(status.marks) : null;
   return (
-    <div className="relative" data-kind={status.kind}>
-      <div className="h-3 w-full overflow-hidden border-2 border-ink bg-primary">
+    <div className="relative w-full" data-kind={status.kind}>
+      <div className="h-2 w-full overflow-hidden bg-primary">
         <div
           className={cn('h-full', FILL[status.kind])}
           style={{ width: `${Math.min(status.fillPercent, 100)}%` }}
@@ -21,7 +24,7 @@ export function SpendingBar({ status }: { status: BarStatus }) {
         <span
           aria-hidden
           data-testid="over-marks"
-          className="absolute -right-0.5 -bottom-1.5 -rotate-6 font-display text-[32px] leading-none text-paper text-outline-ink md:text-[40px]"
+          className="pointer-events-none absolute top-1/2 right-1 -translate-y-1/2 rotate-6 font-display text-[34px] leading-none tracking-tight text-paper select-none text-outline-ink"
         >
           {marks}
         </span>
@@ -31,5 +34,5 @@ export function SpendingBar({ status }: { status: BarStatus }) {
 }
 
 export const SpendingBarSkeleton = () => (
-  <div aria-hidden className="h-3 w-full animate-pulse bg-primary" />
+  <div aria-hidden className="h-2 w-full animate-pulse bg-primary" />
 );

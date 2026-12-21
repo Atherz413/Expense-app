@@ -1,36 +1,45 @@
-import { cn } from '@/lib/utils';
-
 export type MascotMood = 'happy' | 'worried' | 'shocked' | 'dazed' | 'error' | 'loading';
 
-/** ชื่อหน้าบน placeholder เพื่อตรวจตอนเปิดแอปจริงว่าหน้าเปลี่ยนตามยอดถูก (spec v2.38) */
-const MOOD_LABEL: Record<Exclude<MascotMood, 'loading'>, string> = {
+/**
+ * มาสคอต 92 px (design-system 8.4 #3) — ตอนนี้เป็น placeholder ผู้ใช้ยังวาดไม่เสร็จ
+ * ป้ายชื่อหน้า HAPPY … ตาม Stitch (spec v2.39) / วาดเสร็จแล้วเปลี่ยนที่นี่ที่เดียว:
+ * next/image จาก /mascot/{mood}.png (PNG โปร่งใส 288 × 288, spec v2.38)
+ */
+/** ชื่อหน้าสำหรับ screen reader (ข้อความ UI เป็นไทย) */
+const SPOKEN: Record<Exclude<MascotMood, 'loading'>, string> = {
   happy: 'ยิ้ม',
   worried: 'กังวล',
   shocked: 'ตกใจ',
   dazed: 'ตาลอย',
-  error: 'error',
+  error: 'โหลดไม่สำเร็จ',
 };
 
-/**
- * มาสคอต 96 px (design-system 1.6) — ตอนนี้เป็น placeholder เพราะผู้ใช้ยังวาดไม่เสร็จ
- * วาดเสร็จแล้วเปลี่ยนที่นี่ที่เดียว: next/image จาก /mascot/{mood}.png (PNG โปร่งใส 288×288, spec v2.38)
- */
 export function Mascot({ mood }: { mood: MascotMood }) {
   if (mood === 'loading') {
-    // skeleton บนพื้นเข้มใช้ blue-600 (design-system 1.6, 5.4 #1)
-    return <div aria-hidden className="size-24 shrink-0 animate-pulse rounded-full bg-primary" />;
+    // skeleton บนพื้นเข้มใช้ blue-600 (design-system 1.6)
+    return (
+      <div aria-hidden className="size-[92px] shrink-0 animate-pulse rounded-full bg-primary" />
+    );
   }
   return (
     <div
       role="img"
-      aria-label={`มาสคอต หน้า${MOOD_LABEL[mood]}`}
+      aria-label={`มาสคอต หน้า${SPOKEN[mood]}`}
       data-mood={mood}
-      className={cn(
-        'grid size-24 shrink-0 place-items-center rounded-full border-[1.5px] border-dashed border-paper',
-      )}
+      className="relative grid size-[92px] shrink-0 place-items-center"
     >
-      <span className="font-heading text-lg leading-none font-semibold text-paper">
-        {MOOD_LABEL[mood]}
+      <svg aria-hidden viewBox="0 0 92 92" className="absolute inset-0 size-full">
+        <circle
+          cx="46"
+          cy="46"
+          r="43"
+          strokeWidth="2"
+          strokeDasharray="5 4"
+          className="fill-ink stroke-paper"
+        />
+      </svg>
+      <span className="relative font-display text-home-fab tracking-wider text-paper uppercase italic">
+        {mood}
       </span>
     </div>
   );

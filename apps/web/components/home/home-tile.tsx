@@ -2,62 +2,76 @@ import Link from 'next/link';
 import type { NavItem } from '@/lib/nav-items';
 import { cn } from '@/lib/utils';
 
-/** ทรงหยักของ tile และ badge (design-system 3.1 #4, 1.6) ค่าที่ไม่เก็บเป็น token อยู่ที่นี่ที่เดียว */
-const TILE_SHAPE = '[clip-path:polygon(6%_0,100%_4%,94%_100%,0_96%)]';
-const BADGE_SHAPE = '[clip-path:polygon(10%_10%,84%_0,100%_25%,89%_90%,21%_100%,0_75%)]';
-
 /** เกิน 99 แสดง "99+" (spec v2.38) */
 export const badgeText = (count: number) => (count > 99 ? '99+' : String(count));
 
-/** ไอคอนบน Home (design-system 3.1, 3.2, 6.1) */
+/** ทรงหกเหลี่ยมของ badge ในกรอบ 24 × 24 (design-system 8.4 #10) */
+const BADGE_POINTS = '5,1 20,2 23,12 17,22 3,22 1,12';
+
+/**
+ * ไอคอนบน Home (design-system 3.2, 6.1, 8.4 #7–#8): tile แต่ละอันทรงไม่ซ้ำกัน (item.shape กรอบ 60 × 58)
+ * วาด 66 × 62 (desktop 96 × 90) ขอบ 2.5 เงาเลื่อน 4 / 5 / ไอคอน 32 เส้น 2.4 หมุน −3° เงา teal 2.5
+ */
 export function HomeTile({ item, badgeCount = 0 }: { item: NavItem; badgeCount?: number }) {
   const Icon = item.icon;
-  const badgeTone = item.badge === 'recurring' ? 'bg-danger-vivid' : 'bg-warning-vivid';
   return (
     <Link
       href={item.href}
       aria-label={badgeCount > 0 ? `${item.label} (${badgeText(badgeCount)})` : item.label}
-      className="group relative isolate flex flex-col items-center gap-1.5 outline-none select-none [-webkit-tap-highlight-color:transparent]"
+      className="group relative isolate flex flex-col items-center gap-1 outline-none select-none [-webkit-tap-highlight-color:transparent]"
     >
       {/* 3.2: กล่อง teal เอียงด้านหลัง เฉพาะตอนกดค้าง / focus ด้วยคีย์บอร์ด */}
       <span
         aria-hidden
         className="absolute -inset-x-1 -inset-y-1.5 -z-10 hidden -rotate-4 -skew-x-10 border-3 border-ink bg-teal group-focus-visible:block group-active:block"
       />
-      {/* box-shadow ใช้กับ clip-path ไม่ได้ จึงวาด 3 ชั้น: เงา ขอบ พื้น */}
-      <span className="relative block size-18 group-active:translate-1 md:size-24">
+      <span className="relative flex h-[62px] w-[66px] items-center justify-center md:h-[90px] md:w-24">
+        <svg
+          aria-hidden
+          viewBox="0 0 60 58"
+          className="pointer-events-none absolute inset-0 size-full overflow-visible"
+        >
+          <polygon points={item.shape} transform="translate(4,5)" className="fill-ink" />
+          <polygon
+            points={item.shape}
+            strokeWidth={2.5}
+            strokeLinejoin="miter"
+            className="fill-card stroke-ink group-active:translate-1"
+          />
+        </svg>
         <span
           aria-hidden
-          className={cn('absolute inset-0 translate-1 bg-ink group-active:hidden', TILE_SHAPE)}
-        />
-        <span aria-hidden className={cn('absolute inset-0 bg-ink', TILE_SHAPE)} />
-        <span aria-hidden className={cn('absolute inset-[3px] bg-paper', TILE_SHAPE)} />
-        {/* 6.1: ไอคอน 2 ชั้น teal เลื่อนลงขวา 3 px / navy ด้านหน้า */}
-        <span aria-hidden className="absolute inset-0 grid place-items-center">
+          className="relative grid -rotate-3 place-items-center group-active:translate-1"
+        >
           <Icon
-            className="col-start-1 row-start-1 size-9 translate-[3px] text-teal md:size-11"
-            strokeWidth={2.5}
+            className="col-start-1 row-start-1 size-8 translate-[2.5px] text-teal md:size-11"
+            strokeWidth={2.4}
           />
-          <Icon className="col-start-1 row-start-1 size-9 text-ink md:size-11" strokeWidth={2.5} />
+          <Icon className="col-start-1 row-start-1 size-8 text-ink md:size-11" strokeWidth={2.4} />
         </span>
         {badgeCount > 0 && (
-          <span aria-hidden className="absolute -top-2 -right-2 rotate-8">
-            <span
-              className={cn(
-                'relative grid h-5 min-w-5 place-items-center bg-ink px-1',
-                BADGE_SHAPE,
-              )}
-            >
-              <span className={cn('absolute inset-[2.5px]', badgeTone, BADGE_SHAPE)} />
-              <span className="relative font-heading text-xs leading-none font-semibold text-ink">
-                {badgeText(badgeCount)}
-              </span>
-            </span>
+          <span
+            aria-hidden
+            className="absolute -top-1 -right-1 z-20 grid size-6 place-items-center font-heading text-xs leading-none font-bold text-ink"
+          >
+            <svg viewBox="0 0 24 24" className="absolute inset-0 size-full overflow-visible">
+              <polygon points={BADGE_POINTS} transform="translate(1.5,2)" className="fill-ink" />
+              <polygon
+                points={BADGE_POINTS}
+                strokeWidth={2}
+                strokeLinejoin="miter"
+                className={cn(
+                  'stroke-ink',
+                  item.badge === 'recurring' ? 'fill-danger-vivid' : 'fill-warning-vivid',
+                )}
+              />
+            </svg>
+            <span className="relative">{badgeText(badgeCount)}</span>
           </span>
         )}
       </span>
-      {/* 2.2 #1: Bangers ตัวใหญ่ เว้น 1 px เอียง −10° ตัว paper ขอบ navy 5 px */}
-      <span className="inline-block -skew-x-10 font-display text-base leading-none tracking-[1px] whitespace-nowrap text-paper uppercase text-outline-ink md:text-lg">
+      {/* 8.4 #8: Bangers 14 / 16 ระยะ 0.8 ตัวเอียง ขอบตัวอักษรด้วยเงา */}
+      <span className="font-display text-home-label tracking-[0.8px] whitespace-nowrap text-paper uppercase italic text-comic-outline md:text-lg">
         {item.label}
       </span>
     </Link>

@@ -1,55 +1,71 @@
 'use client';
 
+import type { TransactionSummary } from '@expense/shared';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
-import { useTransactionSummary } from '@/lib/api/transactions';
-import { type HistoryFilters, toApiParams } from '@/lib/history-path';
+import { cn } from '@/lib/utils';
 import { ExpenseText, IncomeText, NetText } from './money-text';
 
-/** ยอดรวมของทุกรายการที่ตรงตัวกรอง ไม่ใช่แค่หน้าที่แสดง (spec ข้อ 10 F3) */
-export function HistorySummary({ filters }: { filters: HistoryFilters }) {
-  const summary = useTransactionSummary(toApiParams(filters));
+const CELL = 'flex min-w-0 flex-col gap-1';
+const DIVIDED = 'border-l border-border pl-2';
 
-  if (summary.isPending) {
+/**
+ * ยอดรวมของทุกรายการที่ตรงตัวกรอง (spec ข้อ 10 F3) การ์ด p 12 ระยะ 8 ยอด Kanit 14 (design-system 8.1 #6)
+ * ยอดยาวมาก (≥ ฿1,000,000.00) ลดเป็น 12 px ไม่ให้ตัดบรรทัดกลางตัวเลข
+ */
+export function HistorySummary({
+  summary,
+  onRetry,
+}: {
+  summary: TransactionSummary | undefined;
+  /** มีค่า = โหลดยอดรวมไม่สำเร็จ */
+  onRetry?: () => void;
+}) {
+  if (onRetry) {
+    // 🔍 รีวิว: Stitch ไม่มี frame ยอดรวมโหลดไม่สำเร็จแต่รายการโหลดได้ — ทำเป็นการ์ดเล็กในที่เดิม (spec 11.1 ทุกส่วนมี error state)
     return (
-      <Loading>
-        <Card className="grid grid-cols-3 gap-3">
-          {[0, 1, 2].map((column) => (
-            <div key={column} className="flex flex-col gap-2">
-              <Skeleton className="h-3 w-12" />
-              <Skeleton className="w-20" />
-            </div>
-          ))}
-        </Card>
-      </Loading>
-    );
-  }
-  if (!summary.data) {
-    return (
-      <Card role="alert" className="flex items-center justify-between gap-3">
+      <Card role="alert" className="flex items-center justify-between gap-3 p-3">
         <p className="text-sm">โหลดยอดรวมไม่สำเร็จ</p>
-        <Button variant="secondary" onClick={() => void summary.refetch()}>
+        <Button variant="secondary" onClick={onRetry}>
           ลองใหม่
         </Button>
       </Card>
     );
   }
-
-  const { income, expense, net } = summary.data;
+  if (!summary) return <HistorySummarySkeleton />;
   const cells = [
-    { label: 'รายรับ', value: <IncomeText amount={income} /> },
-    { label: 'รายจ่าย', value: <ExpenseText amount={expense} /> },
-    { label: 'สุทธิ', value: <NetText amount={net} /> },
+    { label: 'รายรับ', amount: summary.income, Text: IncomeText },
+    { label: 'รายจ่าย', amount: summary.expense, Text: ExpenseText },
+    { label: 'สุทธิ', amount: summary.net, Text: NetText },
   ];
   return (
-    <Card aria-label="ยอดรวมตามตัวกรอง" role="region" className="grid grid-cols-3 gap-3">
-      {cells.map(({ label, value }, index) => (
-        <div key={label} className={index > 0 ? 'border-l border-border pl-3' : undefined}>
-          <p className="text-[13px] text-ink-secondary">{label}</p>
-          <p className="font-heading text-sm font-semibold break-all sm:text-base">{value}</p>
+    <Card role="region" aria-label="ยอดรวมตามตัวกรอง" className="grid grid-cols-3 gap-2 p-3">
+      {cells.map(({ label, amount, Text }, index) => (
+        <div key={label} className={cn(CELL, index > 0 && DIVIDED)}>
+          <p className="text-xs text-ink-secondary">{label}</p>
+          <Text
+            amount={amount}
+            className={cn(
+              'font-heading font-semibold',
+              amount.replace('-', '').length > 10 ? 'text-xs' : 'text-sm',
+            )}
+          />
         </div>
       ))}
     </Card>
   );
 }
+
+export const HistorySummarySkeleton = () => (
+  <Loading>
+    <Card className="grid grid-cols-3 gap-2 p-3">
+      {[0, 1, 2].map((column) => (
+        <div key={column} className={cn(CELL, column > 0 && DIVIDED)}>
+          <Skeleton className="h-3 w-10" />
+          <Skeleton className="h-5 w-20" />
+        </div>
+      ))}
+    </Card>
+  </Loading>
+);

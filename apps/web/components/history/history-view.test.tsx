@@ -21,19 +21,36 @@ const category = (number: number, name: string, override: Partial<Category> = {}
   ...override,
 });
 const SNACK = category(1, 'ขนม');
+const MEAL_ID = testId(2);
 const MEAL = category(2, 'มื้อหลัก');
 const NONE = category(3, 'ไม่ระบุหมวด', { isProtected: true });
 const SALARY = category(4, 'เงินเดือน', { type: 'INCOME', costType: null });
 const CATEGORIES = [SNACK, MEAL, NONE, SALARY];
 const KBANK: PaymentChannel = { id: testId(50), name: 'KBank' };
 const EMPTY_PAGE = { data: [], total: 0, totalPages: 0 };
+const ONE_ROW = {
+  data: [
+    {
+      id: testId(90),
+      type: 'EXPENSE',
+      amount: '65.00',
+      date: '2026-12-11',
+      note: 'ข้าวมันไก่',
+      source: 'MANUAL',
+      category: { id: MEAL_ID, name: 'มื้อหลัก', isProtected: false },
+      paymentChannel: { id: testId(50), name: 'KBank' },
+    },
+  ],
+  total: 1,
+  totalPages: 1,
+};
 const SUMMARY = { income: '25000.00', expense: '8450.00', net: '16550.00' };
 
 const replies = (override: Record<string, unknown> = {}) =>
   replyToGet({
     '/categories': CATEGORIES,
     '/payment-channels': [KBANK],
-    '/transactions': EMPTY_PAGE,
+    '/transactions': ONE_ROW,
     '/transactions/summary': SUMMARY,
     ...override,
   });
@@ -56,14 +73,14 @@ describe('filters', () => {
     show();
     expect(chip(/^ช่วงวันที่: 1 Dec 2026 – 31 Dec 2026/)).toBeTruthy();
     expect(chip(/^ประเภท: ทั้งหมด/)).toBeTruthy();
-    expect(chip(/^หมวด: ทั้งหมด/)).toBeTruthy();
+    expect(chip(/^หมวดหมู่: ทั้งหมด/)).toBeTruthy();
     expect(chip(/^ช่องทาง: ทั้งหมด/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'ล้างตัวกรอง' })).toBeNull();
   });
 
   test('the search waits for typing to stop, then starts again from page 1', async () => {
     show();
-    await userEvent.type(screen.getByRole('searchbox', { name: 'ค้นหาในหมายเหตุ' }), ' กาแฟ ');
+    await userEvent.type(screen.getByRole('searchbox', { name: 'ค้นหาในบันทึกช่วยจำ' }), ' กาแฟ ');
     expect(replace).not.toHaveBeenCalled();
     await waitFor(() => expect(replace).toHaveBeenCalledOnce(), { timeout: SEARCH_DELAY_MS * 3 });
     expect(lastUrl()).toBe(
@@ -73,7 +90,7 @@ describe('filters', () => {
 
   test('several categories at once, "ไม่ระบุหมวด" included', async () => {
     show();
-    await userEvent.click(chip(/^หมวด:/));
+    await userEvent.click(chip(/^หมวดหมู่:/));
     const dialog = await screen.findByRole('dialog', { name: 'หมวด' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'ขนม' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'ไม่ระบุหมวด' }));
@@ -85,7 +102,7 @@ describe('filters', () => {
 
   test('choosing a type drops the categories of the other type', async () => {
     show({ categoryIds: [SNACK.id, SALARY.id] });
-    expect(await screen.findByRole('button', { name: /^หมวด: 2 หมวด/ })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^หมวดหมู่: 2 หมวด/ })).toBeTruthy();
     await userEvent.click(chip(/^ประเภท:/));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', { name: 'รายรับ' }),
@@ -124,13 +141,16 @@ describe('filters', () => {
     expect(onApply).toHaveBeenCalledWith({ from: '2025-12-31', to: '2026-12-31' });
   });
 
-  test('filters in use show their values and a way to clear them', async () => {
+  test('filters in use show their values on dark chips, without a clear button while rows show', async () => {
     show({ type: 'EXPENSE', categoryIds: [SNACK.id], channelId: KBANK.id, q: 'กาแฟ' });
-    expect(await screen.findByRole('button', { name: /^หมวด: ขนม/ })).toBeTruthy();
+    const category = await screen.findByRole('button', { name: /^หมวดหมู่: ขนม/ });
     expect(await screen.findByRole('button', { name: /^ช่องทาง: KBank/ })).toBeTruthy();
-    expect(chip(/^ประเภท: รายจ่าย/)).toBeTruthy();
-    const [clear] = screen.getAllByRole('link', { name: 'ล้างตัวกรอง' });
-    expect(clear?.getAttribute('href')).toBe('/history');
+    expect(chip(/^ประเภท: รายจ่าย/).className).toContain('bg-ink');
+    expect(category.className).toContain('bg-ink');
+    // ช่วงวันที่เป็นพื้นเข้มเสมอ / ตัวกรองที่ไม่ได้ใช้พื้นขาว
+    expect(chip(/^ช่วงวันที่:/).className).toContain('bg-ink');
+    await screen.findByText('ข้าวมันไก่ · KBank');
+    expect(screen.queryByRole('link', { name: 'ล้างตัวกรอง' })).toBeNull();
   });
 });
 
@@ -155,7 +175,30 @@ describe('totals', () => {
     replies({ '/transactions/summary': new Error('network') });
     show();
     expect(await screen.findByText('โหลดยอดรวมไม่สำเร็จ')).toBeTruthy();
-    expect(await screen.findByText('ยังไม่มีรายการในช่วงนี้')).toBeTruthy();
+    expect(await screen.findByText('ข้าวมันไก่ · KBank')).toBeTruthy();
+  });
+
+  test('no totals card when nothing matches or the list cannot load (Stitch)', async () => {
+    replies({ '/transactions': EMPTY_PAGE });
+    const { unmount } = show({ q: 'zzz' });
+    expect(await screen.findByText('ไม่พบรายการที่ตรงกับตัวกรอง')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'ยอดรวมตามตัวกรอง' })).toBeNull();
+    // ปุ่มล้างตัวกรองมีที่เดียว
+    expect(screen.getAllByRole('link', { name: 'ล้างตัวกรอง' })).toHaveLength(1);
+    unmount();
+
+    replies({ '/transactions': new Error('network') });
+    show();
+    expect(await screen.findByText('ไม่สามารถดึงรายการได้ กรุณาลองใหม่อีกครั้ง')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'ยอดรวมตามตัวกรอง' })).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  test('zero totals have no sign', async () => {
+    replies({ '/transactions/summary': { income: '0.00', expense: '65.00', net: '-65.00' } });
+    show();
+    const card = await screen.findByRole('region', { name: 'ยอดรวมตามตัวกรอง' });
+    expect(card.textContent).toBe('รายรับ฿0.00รายจ่าย−฿65.00สุทธิ−฿65.00');
   });
 });
 

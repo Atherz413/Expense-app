@@ -5,7 +5,7 @@ import type {
   RecurringOverview,
   Transaction,
 } from '@expense/shared';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, renderPage, replyToGet, testId } from '@/test/api';
@@ -69,7 +69,14 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const show = (month = '2026-12') => renderPage(<DashboardView month={month} />);
-const widget = (name: string) => screen.findByRole('region', { name });
+/** รอจน widget โหลดเสร็จ: ตอนโหลดการ์ดเป็น skeleton คนละ element กับตอนมีข้อมูล */
+async function widget(name: string) {
+  await waitFor(() => {
+    const region = screen.getByRole('region', { name });
+    if (region.getAttribute('aria-busy')) throw new Error(`${name} ยังโหลดอยู่`);
+  });
+  return screen.getByRole('region', { name });
+}
 
 describe('each widget on its own (frame "Dashboard — Mixed")', () => {
   test('B failing shows the error only inside B, the rest still works', async () => {
@@ -151,6 +158,16 @@ describe('B categories', () => {
     );
   });
 
+  test('each bar is its share of the whole month, with the rest included', async () => {
+    show();
+    const b = await widget('รายจ่ายแยกหมวด');
+    const widths = [...b.querySelectorAll<HTMLElement>('.bg-primary')].map(
+      (bar) => bar.style.width,
+    );
+    // รวม 2,800 + 2,150 + 700 = 5,650 → 49.55%, 38.05%, 12.38%
+    expect(widths).toEqual(['49.55%', '38.05%', '12.38%']);
+  });
+
   test('a month without spending says so', async () => {
     replies({ '/dashboard/categories': { top: [], others: null } });
     show();
@@ -182,11 +199,12 @@ describe('C recurring', () => {
     expect((await within(c).findByRole('region', { name: 'เลยกำหนด' })).textContent).toContain(
       'ค่าเน็ต฿599.00 · 8 Dec 2026เลยกำหนด',
     );
-    expect(within(c).getByRole('region', { name: 'ครบกำหนดใน 7 วัน' }).textContent).toContain(
-      'รอครบกำหนด',
+    // ครบกำหนดใน 7 วัน: วันที่อย่างเดียว / ระบบลงให้: ยอดอย่างเดียว ไม่มีป้าย (spec v2.39)
+    expect(within(c).getByRole('region', { name: 'ครบกำหนดใน 7 วัน' }).textContent).toBe(
+      'ครบกำหนดใน 7 วันค่าไฟ8 Dec 2026รอครบกำหนด',
     );
-    expect(within(c).getByRole('region', { name: 'ระบบลงให้ล่าสุด' }).textContent).toContain(
-      'Netflix',
+    expect(within(c).getByRole('region', { name: 'ระบบลงให้ล่าสุด' }).textContent).toBe(
+      'ระบบลงให้ล่าสุดNetflix฿599.00',
     );
     expect(within(c).queryByRole('link', { name: 'ดูทั้งหมด' })).toBeNull();
     // ปุ่ม "ไม่ได้ตัด" มาใน Phase 4
@@ -251,8 +269,19 @@ describe('D slips to handle', () => {
       path === '/dashboard/pending-receipts' ? new Promise(() => undefined) : Promise.resolve({}),
     );
     show();
-    const d = await widget('ต้องจัดการ');
+    const d = await screen.findByRole('region', { name: 'ต้องจัดการ' });
+    expect(d.getAttribute('aria-busy')).toBe('true');
     expect(within(d).getByRole('status', { name: 'กำลังโหลด' })).toBeTruthy();
+  });
+
+  test('every widget shows its own skeleton, title included, while loading (frame "Dashboard — Loading")', async () => {
+    api.get.mockReturnValue(new Promise(() => undefined));
+    show();
+    for (const name of ['สรุปเดือน', 'รายจ่ายแยกหมวด', 'รายการประจำ', 'ต้องจัดการ', 'รายการล่าสุด']) {
+      const region = await screen.findByRole('region', { name });
+      expect(within(region).queryByRole('heading')).toBeNull();
+      expect(within(region).getByRole('status', { name: 'กำลังโหลด' })).toBeTruthy();
+    }
   });
 });
 
@@ -277,7 +306,9 @@ describe('E recent and the page', () => {
     expect(screen.getByRole('link', { name: /^เดือนก่อน/ }).getAttribute('href')).toBe(
       '/dashboard?month=2026-11',
     );
+    // › แสดงแต่กดไม่ได้ (spec v2.39)
     expect(screen.queryByRole('link', { name: /^เดือนถัดไป/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /^เดือนถัดไป/ })).toHaveProperty('disabled', true);
   });
 
   test('an earlier month can go forward again', () => {

@@ -100,15 +100,41 @@
   --font-heading: var(--font-kanit), sans-serif;
   --font-body: var(--font-plex-thai), sans-serif;
 
-  /* 7 #7 เงาแข็ง */
+  /* 7 #7 เงาแข็ง / hard-xs = Stitch card-hard-shadow-sm (design-system 8.1 #7) */
+  --shadow-hard-xs: 2px 2px 0 var(--navy-950);
   --shadow-hard-sm: 3px 3px 0 var(--navy-950);
   --shadow-hard-lg: 4px 4px 0 var(--navy-950);
+
+  /* ขนาดตัวอักษรของ Stitch ที่ Tailwind ไม่มี (design-system 8) / text-xs = 12/16, text-sm = 14/20 ตรงอยู่แล้ว */
+  --text-title: 1rem;
+  --text-title--line-height: 1.375rem;
+  --text-headline: 1.125rem;
+  --text-headline--line-height: 1.5rem;
+  --text-headline-lg: 1.25rem;
+  --text-headline-lg--line-height: 1.625rem;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.125rem;
+  --text-home-label: 0.875rem;
+  --text-home-label--line-height: 1rem;
+  --text-home-fab: 1.25rem;
+  --text-home-fab--line-height: 1.5rem;
 }
 
-/* design-system 3.3 ขอบรอบตัวอักษร (ป้ายไอคอน Home, "!") ตัว paper ขอบ 5 px navy-950 */
+/* "!" บนหลอด: ตัว paper ขอบ 3.5 px navy-950 (design-system 8.4 #6) */
 @utility text-outline-ink {
-  -webkit-text-stroke: 5px var(--navy-950);
+  -webkit-text-stroke: 3.5px var(--navy-950);
   paint-order: stroke fill;
+}
+
+/* ป้ายชื่อ tile บน Home: ขอบตัวอักษรด้วยเงา 6 ทิศ (design-system 8.4 #8) */
+@utility text-comic-outline {
+  text-shadow:
+    -1.5px -1.5px 0 var(--navy-950),
+    1.5px -1.5px 0 var(--navy-950),
+    -1.5px 1.5px 0 var(--navy-950),
+    1.5px 1.5px 0 var(--navy-950),
+    0 2px 0 var(--navy-950),
+    2px 2.5px 0 var(--navy-950);
 }
 
 @layer base {

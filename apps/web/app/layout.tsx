@@ -7,12 +7,14 @@ import './globals.css';
 // design-system ข้อ 2.1: เปลี่ยนฟอนต์ที่นี่ที่เดียว
 const bangers = Bangers({ weight: '400', subsets: ['latin'], variable: '--font-bangers' });
 const kanit = Kanit({
-  weight: ['600', '800'],
+  // Stitch ใช้ 500 (ป้าย 12 px), 600 (หัวข้อ / ยอด), 700 (ยอดใหญ่ / วันที่บน Home) / 800 ยังใช้ในหน้า Auth
+  weight: ['500', '600', '700', '800'],
   subsets: ['thai', 'latin'],
   variable: '--font-kanit',
 });
 const plexThai = IBM_Plex_Sans_Thai({
-  weight: ['400', '600'],
+  // 500 = chip ตัวกรอง (Stitch label-sm)
+  weight: ['400', '500', '600'],
   subsets: ['thai', 'latin'],
   variable: '--font-plex-thai',
 });

@@ -75,10 +75,11 @@ describe('list', () => {
     });
   });
 
-  test('an empty range leads to the record page and comes back here', async () => {
+  test('an empty month leads to the record page and comes back here', async () => {
     api.get.mockResolvedValue(page([]));
     show();
-    expect(await screen.findByText('ยังไม่มีรายการในช่วงนี้')).toBeTruthy();
+    expect(await screen.findByText('ยังไม่มีรายการเดือนนี้')).toBeTruthy();
+    expect(screen.getByText('เพิ่มรายรับหรือรายจ่ายแรกของเดือนนี้ได้เลย')).toBeTruthy();
     expect(screen.queryByText('ไม่พบรายการที่ตรงกับตัวกรอง')).toBeNull();
     const link = screen.getByRole('link', { name: 'บันทึกรายการ' });
     expect(link.getAttribute('href')).toBe('/record?from=history');
@@ -88,8 +89,25 @@ describe('list', () => {
     api.get.mockResolvedValue(page([]));
     show(1, { q: 'กาแฟ' });
     expect(await screen.findByText('ไม่พบรายการที่ตรงกับตัวกรอง')).toBeTruthy();
-    expect(screen.queryByText('ยังไม่มีรายการในช่วงนี้')).toBeNull();
+    expect(screen.queryByText('ยังไม่มีรายการเดือนนี้')).toBeNull();
+    expect(screen.getByText('ลองเปลี่ยนช่วงวันที่หรือตัวกรอง')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'ล้างตัวกรอง' }).getAttribute('href')).toBe('/history');
+  });
+
+  test('a custom range that is empty says "in this range"', async () => {
+    api.get.mockResolvedValue(page([]));
+    show(1, { from: '2026-12-05', to: '2026-12-10' });
+    expect(await screen.findByText('ยังไม่มีรายการในช่วงนี้')).toBeTruthy();
+  });
+
+  test('the second line is "note · channel" and long text wraps instead of being cut', async () => {
+    const long = 'เงินเดือนธันวาคมและโบนัสปลายปีจากบริษัท';
+    api.get.mockResolvedValue(
+      page([transaction(9, { note: long, paymentChannel: { id: testId(51), name: 'โอนเข้าบัญชี' } })]),
+    );
+    show();
+    const detail = await screen.findByText(`${long} · โอนเข้าบัญชี`);
+    expect(detail.className).not.toMatch(/truncate|ellipsis/);
   });
 
   test('an error can be tried again', async () => {
@@ -134,7 +152,9 @@ describe('pages', () => {
     expect(api.get).toHaveBeenCalledWith('/transactions', {
       params: { from: '2026-12-01', to: '2026-12-31', page: 2 },
     });
-    expect(screen.getByRole('link', { name: 'ถัดไป' }).getAttribute('href')).toBe('/history?page=3');
+    expect(screen.getByRole('link', { name: 'ถัดไป ›' }).getAttribute('href')).toBe(
+      '/history?page=3',
+    );
   });
 
   test('the other pages keep the filters', async () => {
@@ -144,7 +164,7 @@ describe('pages', () => {
     expect(api.get).toHaveBeenCalledWith('/transactions', {
       params: { from: '2026-12-01', to: '2026-12-31', type: 'EXPENSE', channelId: 'none', page: 1 },
     });
-    expect(screen.getByRole('link', { name: 'ถัดไป' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'ถัดไป ›' }).getAttribute('href')).toBe(
       '/history?from=2026-12-01&to=2026-12-31&type=EXPENSE&channelId=none&page=2',
     );
   });
@@ -154,7 +174,7 @@ describe('pages', () => {
     api.get.mockResolvedValue(page([], 40));
     show(3);
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/history?page=2'));
-    expect(screen.queryByText('ยังไม่มีรายการในช่วงนี้')).toBeNull();
+    expect(screen.queryByText('ยังไม่มีรายการเดือนนี้')).toBeNull();
   });
 
   // หน้า 3 เคยว่างและถูกจำไว้ แต่ตอนนี้มีรายการแล้ว

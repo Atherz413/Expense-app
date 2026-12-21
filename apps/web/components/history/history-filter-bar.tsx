@@ -1,12 +1,11 @@
 'use client';
 
 import { formatDate, NO_CHANNEL, type TransactionType } from '@expense/shared';
-import { ChevronDown, Search } from 'lucide-react';
+import { Calendar, type LucideIcon, Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
-import { ButtonLink } from '@/components/ui/button';
 import { useCategories } from '@/lib/api/categories';
 import { useChannels } from '@/lib/api/payment-channels';
-import { type HistoryFilters, isDefaultFilter } from '@/lib/history-path';
+import type { HistoryFilters } from '@/lib/history-path';
 import { cn } from '@/lib/utils';
 import { CategoryFilterDialog, ChannelFilterDialog, TypeFilterDialog } from './filter-dialogs';
 import { DateRangeDialog } from './date-range-dialog';
@@ -23,7 +22,7 @@ const TYPE_LABEL: Record<TransactionType, string> = { EXPENSE: 'รายจ่�
 
 type OpenDialog = 'range' | 'type' | 'category' | 'channel' | null;
 
-/** ช่องค้นหา + chip ตัวกรอง เปลี่ยนแล้วมีผลทันที (spec v2.38 ข้อ 10 F3) */
+/** ช่องค้นหา + chip ตัวกรอง เปลี่ยนแล้วมีผลทันที / ปุ่มล้างตัวกรองมีแค่ตอนกรองแล้วไม่เจอ (spec v2.39 ข้อ 10 F3) */
 export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
   const [open, setOpen] = useState<OpenDialog>(null);
   const categories = useCategories();
@@ -54,12 +53,14 @@ export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
   }
 
   return (
-    <section aria-label="ตัวกรอง" className="flex flex-col gap-3">
+    <section aria-label="ตัวกรอง" className="flex flex-col gap-2">
       <SearchBox value={filters.q} onSearch={(q) => onChange({ ...filters, q })} />
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <FilterChip
           label="ช่วงวันที่"
           value={`${formatDate(filters.from)} – ${formatDate(filters.to)}`}
+          active
+          icon={Calendar}
           onOpen={() => setOpen('range')}
         />
         <FilterChip
@@ -69,7 +70,7 @@ export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
           onOpen={() => setOpen('type')}
         />
         <FilterChip
-          label="หมวด"
+          label="หมวดหมู่"
           value={categoryLabel}
           active={filters.categoryIds.length > 0}
           onOpen={() => setOpen('category')}
@@ -81,11 +82,6 @@ export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
           onOpen={() => setOpen('channel')}
         />
       </div>
-      {!isDefaultFilter(filters) && (
-        <ButtonLink variant="secondary" href="/history" className="self-start">
-          ล้างตัวกรอง
-        </ButtonLink>
-      )}
 
       {open === 'range' && (
         <DateRangeDialog
@@ -136,48 +132,54 @@ function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) =
     return () => clearTimeout(timer);
   }, [text, value, onSearch]);
 
+  // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 8 ไอคอน 16 ตัวอักษร 14
   return (
-    <div className="relative">
+    <div className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 shadow-hard-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
       <label htmlFor={id} className="sr-only">
-        ค้นหาในหมายเหตุ
+        ค้นหาในบันทึกช่วยจำ
       </label>
-      <Search
-        aria-hidden
-        className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-ink-muted"
-      />
+      <Search aria-hidden className="size-4 shrink-0" />
       <input
         id={id}
         type="search"
         value={text}
         maxLength={100}
-        placeholder="ค้นหาในหมายเหตุ"
+        placeholder="ค้นหาในบันทึกช่วยจำ"
         onChange={(event) => setText(event.target.value)}
-        className="h-12 w-full rounded-md border-2 border-ink bg-card pr-3 pl-10 text-base placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-ink-muted"
       />
     </div>
   );
 }
 
-type FilterChipProps = { label: string; value: string; active?: boolean; onOpen: () => void };
+type FilterChipProps = {
+  label: string;
+  value: string;
+  active: boolean;
+  icon?: LucideIcon;
+  onOpen: () => void;
+};
 
-/** chip ตัวกรอง: กดได้จึงเอียงแบบปุ่มรอง / มีค่าที่ไม่ใช่ "ทั้งหมด" → พื้นกรมท่า (design-system 0, 1.1) */
-function FilterChip({ label, value, active = false, onOpen }: FilterChipProps) {
+/**
+ * chip ตัวกรอง (design-system 8.2 #2): ไม่เอียง ขอบ 2 มุม 4 px 12 py 4 Plex 500 12 + "▾"
+ * กำลังกรอง (และ chip ช่วงวันที่) พื้นกรมท่าไม่มีเงา / ปกติพื้นขาว เงา 2 px / พื้นที่กดสูง 44
+ */
+function FilterChip({ label, value, active, icon: Icon, onOpen }: FilterChipProps) {
   return (
     <button
       type="button"
       onClick={onOpen}
+      aria-label={`${label}: ${value}`}
       className={cn(
-        'group inline-flex min-h-11 max-w-full -skew-x-8 cursor-pointer items-center rounded-sm border-2 border-ink px-3 text-sm shadow-hard-sm',
-        'active:translate-[3px] active:shadow-none',
+        'relative inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md border-2 border-ink px-3 py-1 text-xs font-medium',
+        'after:absolute after:inset-x-0 after:-inset-y-2 active:translate-[2px] active:shadow-none',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-        active ? 'bg-ink text-paper' : 'bg-card',
+        active ? 'bg-ink text-paper' : 'bg-card shadow-hard-xs',
       )}
     >
-      <span className="inline-flex min-w-0 skew-x-8 items-center gap-1">
-        <span className="truncate">
-          {label}: <span className="font-semibold">{value}</span>
-        </span>
-        <ChevronDown aria-hidden className="size-4 shrink-0" />
+      {Icon && <Icon aria-hidden className="size-3 shrink-0" />}
+      <span className={cn('truncate', Icon && 'tabular-nums')}>
+        {Icon ? value : `${label}: ${value} ▾`}
       </span>
     </button>
   );

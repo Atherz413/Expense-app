@@ -12,23 +12,30 @@ import { WidgetCard, WidgetEmpty, WidgetError, WidgetRowsSkeleton } from './widg
 export const RECENT_COUNT = 5;
 
 /** E รายการล่าสุด 5 รายการของเดือนที่เลือก + "ดูทั้งหมด" ไปหน้าประวัติที่กรองเดือนนั้น (spec v2.26) */
-export function RecentWidget({ month }: { month: string }) {
+export function RecentWidget({ month, className }: { month: string; className?: string }) {
   const router = useRouter();
   const recent = useTransactions({ ...monthRange(month), page: 1, limit: RECENT_COUNT });
   const [deleting, setDeleting] = useState<Transaction | null>(null);
 
   return (
-    <WidgetCard title="รายการล่าสุด" viewAllHref={monthHistoryHref(month)}>
+    <WidgetCard
+      title="รายการล่าสุด"
+      viewAllHref={recent.isPending ? undefined : monthHistoryHref(month)}
+      loading={recent.isPending}
+      gap="sm"
+      className={className}
+    >
       {recent.isPending ? (
-        <WidgetRowsSkeleton rows={RECENT_COUNT} />
+        <WidgetRowsSkeleton rows={RECENT_COUNT} detailed />
       ) : !recent.data ? (
-        <WidgetError onRetry={() => void recent.refetch()} />
+        <WidgetError what="รายการล่าสุด" onRetry={() => void recent.refetch()} />
       ) : recent.data.data.length === 0 ? (
         <WidgetEmpty>ยังไม่มีรายการเดือนนี้</WidgetEmpty>
       ) : (
-        <ul className="-mx-4 divide-y divide-border border-t border-border">
+        <ul className="divide-y divide-border">
           {recent.data.data.map((transaction) => (
             <TransactionRow
+              variant="widget"
               key={transaction.id}
               transaction={transaction}
               onEdit={() => router.push(transactionHref(transaction.id))}
