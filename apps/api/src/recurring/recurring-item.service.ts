@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import {
   addDays,
   type CreateRecurringItemInput,
+  DUE_SOON_DAYS,
   type OccurrenceStatus,
   type Paginated,
   type RecurringItem as RecurringItemRow,
@@ -143,7 +144,7 @@ type ListRow = Omit<RecurringItemRow, 'status'> & {
 function statusOf(row: ListRow, today: string): OccurrenceStatus {
   if (row.hasOverdue) return 'OVERDUE';
   // ไม่เช็คขอบล่าง: หลังเที่ยงคืนก่อน cron รัน บิลที่เพิ่งเลยกำหนดยังเป็น UPCOMING
-  const isDueSoon = row.nextDueDate !== null && row.nextDueDate <= addDays(today, 7);
+  const isDueSoon = row.nextDueDate !== null && row.nextDueDate <= addDays(today, DUE_SOON_DAYS);
   if (row.mode === 'REMIND' && isDueSoon) return 'UPCOMING';
   return row.lastClosedStatus ?? 'UPCOMING';
 }

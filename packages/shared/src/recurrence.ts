@@ -30,6 +30,9 @@ function dueDateIn(month: string, dueDay: number): string {
 
 const twoDigits = (value: number) => String(value).padStart(2, '0');
 
+/** "ครบกำหนดใน 7 วัน" = วันนี้ถึงวันนี้ + 7 ใช้ทั้ง widget C และป้ายในหน้ารายการประจำ (spec ข้อ 10) */
+export const DUE_SOON_DAYS = 7;
+
 /** "ทุกเดือน วันที่ 15" / "ทุกปี 15 Dec" */
 export const describeCycle = ({ cycle, dueDay, dueMonth }: RecurrenceRule): string =>
   cycle === 'YEARLY' ? `ทุกปี ${dueDay} ${MONTHS[(dueMonth ?? 1) - 1]}` : `ทุกเดือน วันที่ ${dueDay}`;
