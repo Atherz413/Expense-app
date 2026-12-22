@@ -205,11 +205,38 @@ describe('C recurring', () => {
       'ครบกำหนดใน 7 วันค่าไฟ8 Dec 2026รอครบกำหนด',
     );
     expect(within(c).getByRole('region', { name: 'ระบบลงให้ล่าสุด' }).textContent).toBe(
-      'ระบบลงให้ล่าสุดNetflix฿599.00',
+      'ระบบลงให้ล่าสุดNetflix฿599.00ไม่ได้ตัด',
     );
     expect(within(c).queryByRole('link', { name: 'ดูทั้งหมด' })).toBeNull();
-    // ปุ่ม "ไม่ได้ตัด" มาใน Phase 4
-    expect(within(c).queryByRole('button', { name: 'ไม่ได้ตัด' })).toBeNull();
+    expect(within(c).getByRole('link', { name: /ค่าเน็ต/ }).getAttribute('href')).toBe(
+      `/recurring/${testId(90)}`,
+    );
+  });
+
+  test('"not charged" asks first, is not part of the row link, then reloads the totals', async () => {
+    replies({
+      '/dashboard/recurring': {
+        ...NO_RECURRING,
+        recentAuto: { items: [row(3, 'PAID', 'Netflix')], total: 1 },
+      },
+    });
+    api.post.mockResolvedValue({ data: '' });
+    show();
+    const button = await screen.findByRole('button', { name: 'ไม่ได้ตัด' });
+    expect(button.closest('a')).toBeNull();
+    await userEvent.click(button);
+    const dialog = await screen.findByRole('dialog', { name: 'Netflix ไม่ได้ตัดรอบนี้?' });
+    expect(dialog.textContent).toContain('ลบรายการ −฿599.00 ที่ระบบลงให้เมื่อ 8 Dec 2026');
+    expect(api.post).not.toHaveBeenCalled();
+    api.get.mockClear();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'ไม่ได้ตัด' }));
+    expect(await screen.findByText('ลบรายการที่ลงไว้แล้ว')).toBeTruthy();
+    expect(api.post).toHaveBeenCalledExactlyOnceWith(
+      `/recurring-occurrences/${testId(3)}/not-charged`,
+    );
+    const reloaded = api.get.mock.calls.map(([path]) => path as string);
+    expect(reloaded).toContain('/dashboard/summary');
+    expect(reloaded).toContain('/dashboard/recurring');
   });
 
   test('more than 5 overdue links to the recurring page', async () => {

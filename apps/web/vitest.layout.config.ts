@@ -12,6 +12,11 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('.', import.meta.url)) } },
   // next/link และ next/navigation อ่าน process.env ตอนรันนอก Next
   define: { 'process.env': {} },
+  // เตรียม package ของทุกหน้าก่อนเริ่ม ไม่งั้น Vite เจอทีหลังแล้วโหลดใหม่กลาง test จนมี React 2 ตัว
+  optimizeDeps: {
+    entries: ['components/**/*.tsx', '!**/*.test.tsx'],
+    include: ['@testing-library/react', 'react/jsx-dev-runtime'],
+  },
   test: {
     include: ['**/*.layout.test.tsx'],
     globals: true,

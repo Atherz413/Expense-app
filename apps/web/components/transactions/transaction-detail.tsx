@@ -16,10 +16,12 @@ import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { Button, ButtonLink } from '@/components/ui/button';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
+import { SmallLink } from '@/components/ui/small-link';
 import { showSuccessToast } from '@/components/ui/toast';
 import { statusOf, toSubmitFailure } from '@/lib/api/errors';
 import { useTransaction, useUpdateTransaction } from '@/lib/api/transactions';
 import { HISTORY_PATH } from '@/lib/history-path';
+import { recurringItemHref } from '@/lib/recurring-path';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { TransactionForm } from './transaction-form';
 
@@ -67,11 +69,16 @@ function EditTransaction({ transaction }: { transaction: Transaction }) {
   const source = SOURCE[transaction.source];
   return (
     <>
-      {/* ลิงก์ไปสลิปและรายการประจำเพิ่มตอนมีหน้านั้น (Phase 4, 5) / Stitch: ขอบ 2 เงา 2 px `px 12 / py 8` */}
-      <p className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 text-sm shadow-hard-xs">
-        <source.icon aria-hidden className="size-4 shrink-0" />
-        แหล่งที่มา: {source.label}
-      </p>
+      {/* ลิงก์ไปสลิปเพิ่มตอนมีหน้านั้น (Phase 5) / Stitch: ขอบ 2 เงา 2 px `px 12 / py 8` */}
+      <div className="flex items-center justify-between gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 text-sm shadow-hard-xs">
+        <p className="flex items-center gap-2">
+          <source.icon aria-hidden className="size-4 shrink-0" />
+          แหล่งที่มา: {source.label}
+        </p>
+        {transaction.recurringItemId && (
+          <SmallLink href={recurringItemHref(transaction.recurringItemId)}>ดูรายการประจำ</SmallLink>
+        )}
+      </div>
       <TransactionForm
         transaction={transaction}
         submitLabel="บันทึกการแก้ไข"
