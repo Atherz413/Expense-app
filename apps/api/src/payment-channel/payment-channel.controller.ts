@@ -23,8 +23,8 @@ import {
   paymentChannelSchema,
 } from '@expense/shared';
 import { z } from 'zod';
-import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
+import { CurrentUserId, Roles } from '../common/auth-decorators';
 import { idParamSchema } from '../common/id-param';
 import { PaymentChannelService } from './payment-channel.service';
 

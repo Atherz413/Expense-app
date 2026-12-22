@@ -3,7 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { apiErrorSchema, CLIENT_IP_HEADER, INTERNAL_SECRET_HEADER } from '@expense/shared';
 import request from 'supertest';
 import { z } from 'zod';
-import { Public } from '../src/auth/decorators';
+import { Public } from '../src/common/auth-decorators';
 import { AuthThrottle } from '../src/common/throttling';
 import { createTestApp, fromIp } from './support/app';
 

@@ -17,9 +17,9 @@ import {
   signUpSchema,
 } from '@expense/shared';
 import { ApiErrors } from '../common/api-docs';
+import { CurrentUserId, Public } from '../common/auth-decorators';
 import { AuthThrottle } from '../common/throttling';
 import { AuthService } from './auth.service';
-import { CurrentUserId, Public } from './decorators';
 
 @ApiTags('Auth')
 @Controller('auth')
