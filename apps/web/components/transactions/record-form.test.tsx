@@ -36,6 +36,7 @@ const saved = {
   date: '2026-12-17',
   note: null,
   source: 'MANUAL',
+  recurringItemId: null,
   category: { id: testId(1), name: 'มื้อหลัก', isProtected: false },
   paymentChannel: null,
 };

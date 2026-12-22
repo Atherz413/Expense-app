@@ -25,6 +25,7 @@ const transaction = (number: number) => ({
   date: '2026-12-11',
   note: LONG,
   source: 'MANUAL',
+  recurringItemId: null,
   category: { id: id(100), name: 'ของขวัญ & ทำบุญ', isProtected: false },
   paymentChannel: { id: id(50), name: 'บัตรเครดิตกรุงไทยสะสมแต้ม' },
 });

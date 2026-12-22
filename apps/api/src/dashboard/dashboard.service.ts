@@ -12,14 +12,11 @@ import {
   TOP_CATEGORY_COUNT,
   WIDGET_ROW_LIMIT,
 } from '@expense/shared';
+import { fromDbDate, toDbDate } from '../common/db-date';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 const ZERO = new Prisma.Decimal(0);
-
-/** วันที่ "YYYY-MM-DD" → ค่าที่ Prisma ใช้กับคอลัมน์ date (เที่ยงคืน UTC ของวันนั้น) */
-const toDbDate = (date: string) => new Date(date);
-const fromDbDate = (date: Date) => date.toISOString().slice(0, 10);
 
 /** รายการปัจจุบันของผู้ใช้: ไม่นับที่ลบแล้ว (spec ข้อ 7) */
 const liveTransactions = (userId: string, month: string): Prisma.TransactionWhereInput => {

@@ -47,6 +47,7 @@ const TRANSACTION: Transaction = {
   date: '2026-12-11',
   note: 'ข้าวมันไก่',
   source: 'MANUAL',
+  recurringItemId: null,
   category: named(2, 'มื้อหลัก'),
   paymentChannel: null,
 };

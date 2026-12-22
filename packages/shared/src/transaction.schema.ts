@@ -80,6 +80,8 @@ export const transactionSchema = z.object({
   source: transactionSourceSchema,
   category: transactionCategorySchema,
   paymentChannel: paymentChannelSchema.nullable(),
+  /** รายการประจำต้นทาง ใช้ทำลิงก์ / null = ไม่ได้มาจากรายการประจำ หรือรายการประจำถูกลบแล้ว */
+  recurringItemId: responseIdSchema.nullable(),
 });
 export type Transaction = z.infer<typeof transactionSchema>;
 

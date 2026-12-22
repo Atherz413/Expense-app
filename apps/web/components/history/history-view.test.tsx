@@ -37,6 +37,7 @@ const ONE_ROW = {
       date: '2026-12-11',
       note: 'ข้าวมันไก่',
       source: 'MANUAL',
+      recurringItemId: null,
       category: { id: MEAL_ID, name: 'มื้อหลัก', isProtected: false },
       paymentChannel: { id: testId(50), name: 'KBank' },
     },

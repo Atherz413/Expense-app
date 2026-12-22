@@ -19,6 +19,7 @@ const saved: Transaction = {
   date: '2026-12-09',
   note: 'ชานม',
   source: 'MANUAL',
+  recurringItemId: null,
   category: meal,
   paymentChannel: null,
 };

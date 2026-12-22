@@ -10,6 +10,7 @@ import {
   type TransactionSummary,
 } from '@expense/shared';
 import { assertCategoryUsable } from '../category/category-rules';
+import { toDbDate } from '../common/db-date';
 import { fieldError } from '../common/field-error';
 import { toPage, toSkipTake } from '../common/pagination';
 import { isUniqueViolation } from '../common/unique-violation';
@@ -17,13 +18,8 @@ import { Prisma } from '../generated/prisma/client';
 import { assertChannelUsable } from '../payment-channel/payment-channel-rules';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
-
-const WITH_NAMES = {
-  category: { select: { id: true, name: true, isProtected: true } },
-  paymentChannel: { select: { id: true, name: true } },
-} satisfies Prisma.TransactionInclude;
-
-type TransactionRow = Prisma.TransactionGetPayload<{ include: typeof WITH_NAMES }>;
+import { deleteTransaction } from './delete-transaction';
+import { toTransaction, TRANSACTION_INCLUDE } from './transaction-response';
 
 @Injectable()
 export class TransactionService {
@@ -34,7 +30,7 @@ export class TransactionService {
     const [rows, total] = await Promise.all([
       this.prisma.transaction.findMany({
         where,
-        include: WITH_NAMES,
+        include: TRANSACTION_INCLUDE,
         orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
         ...toSkipTake(query),
       }),
@@ -72,7 +68,10 @@ export class TransactionService {
     return this.write(userId, async (tx) => {
       const saved =
         input.id &&
-        (await tx.transaction.findUnique({ where: { id: input.id }, include: WITH_NAMES }));
+        (await tx.transaction.findUnique({
+          where: { id: input.id },
+          include: TRANSACTION_INCLUDE,
+        }));
       if (saved) {
         if (saved.userId !== userId || saved.deletedAt) throw notFound();
         return toTransaction(saved);
@@ -81,7 +80,7 @@ export class TransactionService {
       await assertChannelUsable(tx, { userId, ...input });
       const data = { ...toData(input), id: input.id, userId, source: 'MANUAL' as const };
       try {
-        return toTransaction(await tx.transaction.create({ data, include: WITH_NAMES }));
+        return toTransaction(await tx.transaction.create({ data, include: TRANSACTION_INCLUDE }));
       } catch (error) {
         if (isUniqueViolation(error, 'Transaction')) throw notFound();
         throw error;
@@ -100,20 +99,15 @@ export class TransactionService {
       await assertChannelUsable(tx, { userId, ...input });
       const data = toData(input);
       return toTransaction(
-        await tx.transaction.update({ where: { id }, data, include: WITH_NAMES }),
+        await tx.transaction.update({ where: { id }, data, include: TRANSACTION_INCLUDE }),
       );
     });
   }
 
-  /** ลบสลิปที่ผูกอยู่ด้วย ส่วนรอบของรายการประจำเป็น SKIPPED และเก็บ transactionId ไว้ (spec ข้อ 7) */
   delete(userId: string, id: string): Promise<void> {
     return this.write(userId, async (tx) => {
       await findOwn(tx, userId, id);
-      const deletedAt = new Date();
-      const linked = { transactionId: id, deletedAt: null };
-      await tx.receipt.updateMany({ where: linked, data: { deletedAt } });
-      await tx.recurringOccurrence.updateMany({ where: linked, data: { status: 'SKIPPED' } });
-      await tx.transaction.update({ where: { id }, data: { deletedAt } });
+      await deleteTransaction(tx, id);
     });
   }
 
@@ -131,7 +125,7 @@ export class TransactionService {
 async function findOwn(tx: Prisma.TransactionClient, userId: string, id: string) {
   const row = await tx.transaction.findFirst({
     where: { id, userId, deletedAt: null },
-    include: WITH_NAMES,
+    include: TRANSACTION_INCLUDE,
   });
   if (!row) throw notFound();
   return row;
@@ -159,13 +153,6 @@ function toWhere(userId: string, filter: TransactionFilter): Prisma.TransactionW
  */
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
-/** คอลัมน์ date ไม่มีเวลา Prisma แทนด้วยเที่ยงคืน UTC ของวันนั้น */
-function toDbDate(date: string): Date;
-function toDbDate(date: string | undefined): Date | undefined;
-function toDbDate(date: string | undefined) {
-  return date === undefined ? undefined : new Date(date);
-}
-
 const toData = ({ type, amount, date, categoryId, paymentChannelId, note }: TransactionInput) => ({
   type,
   amount,
@@ -173,15 +160,4 @@ const toData = ({ type, amount, date, categoryId, paymentChannelId, note }: Tran
   categoryId,
   paymentChannelId,
   note,
-});
-
-const toTransaction = (row: TransactionRow): Transaction => ({
-  id: row.id,
-  type: row.type,
-  amount: row.amount.toFixed(2),
-  date: row.date.toISOString().slice(0, 10),
-  note: row.note,
-  source: row.source,
-  category: row.category,
-  paymentChannel: row.paymentChannel,
 });
