@@ -57,5 +57,6 @@ function useRefreshAfterChange() {
     void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
     // ชื่อช่องทางแสดงในรายการด้วย
     void queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    void queryClient.invalidateQueries({ queryKey: ['recurring'] });
   };
 }

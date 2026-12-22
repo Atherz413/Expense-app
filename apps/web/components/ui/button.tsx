@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ComponentProps, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'link' | 'icon';
+type ButtonVariant = 'primary' | 'secondary' | 'small' | 'danger' | 'link' | 'icon';
 
 type ButtonProps = ComponentProps<'button'> & {
   variant?: ButtonVariant;
@@ -22,6 +22,8 @@ const variantClass: Record<ButtonVariant, string> = {
   primary: 'h-12 text-primary-foreground',
   danger: 'h-12 text-destructive',
   secondary: 'h-10 text-secondary-foreground',
+  // ในแถวรายการ: เห็นสูง 28 แต่พื้นที่กดสูง 44 (design-system 8.6 #6)
+  small: 'shrink-0 text-xs font-medium text-secondary-foreground after:absolute after:-inset-2',
   link: 'min-h-11 text-primary underline underline-offset-4',
   icon: 'size-11',
 };
@@ -91,6 +93,12 @@ function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: 
         // design-system 8.1 #1 #5: เอียง −12° px 24 เงา 2 px Kanit 600 16 / 20
         <span className="flex size-full -skew-x-12 items-center justify-center rounded-md border-2 border-ink bg-secondary px-6 leading-5 shadow-hard-xs group-not-disabled:group-active:translate-[2px] group-not-disabled:group-active:shadow-none group-disabled:shadow-none">
           <span className="inline-flex skew-x-12 items-center gap-2">{children}</span>
+        </span>
+      );
+    case 'small':
+      return (
+        <span className="flex -skew-x-12 items-center rounded-md border-2 border-ink bg-secondary px-3 py-1 shadow-hard-xs group-not-disabled:group-active:translate-[2px] group-not-disabled:group-active:shadow-none">
+          <span className="skew-x-12 whitespace-nowrap">{children}</span>
         </span>
       );
     default:

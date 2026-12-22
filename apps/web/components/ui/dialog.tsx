@@ -22,7 +22,7 @@ export function Dialog({ open, onClose, locked = false, ...content }: DialogProp
   return (
     <RadixDialog.Root open={open} onOpenChange={(isOpen) => !isOpen && !locked && onClose()}>
       <RadixDialog.Portal>
-        <RadixDialog.Overlay className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/60 pt-[calc(env(safe-area-inset-top)+16px)] pr-[calc(env(safe-area-inset-right)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]">
+        <RadixDialog.Overlay className="fixed inset-0 z-40 grid grid-cols-[minmax(0,1fr)] place-items-center overflow-y-auto bg-ink/60 pt-[calc(env(safe-area-inset-top)+16px)] pr-[calc(env(safe-area-inset-right)+16px)] pb-[calc(env(safe-area-inset-bottom)+16px)] pl-[calc(env(safe-area-inset-left)+16px)]">
           <DialogContent onClose={onClose} {...content} />
         </RadixDialog.Overlay>
       </RadixDialog.Portal>

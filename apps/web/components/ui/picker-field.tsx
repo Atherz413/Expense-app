@@ -3,6 +3,9 @@ import { cn } from '@/lib/utils';
 import { controlClass, Field, type FieldTexts } from './field';
 
 type PickerFieldProps = Pick<FieldTexts, 'label' | 'optional' | 'error'> & {
+  hideLabel?: boolean;
+  /** ใน dialog บันทึกการจ่าย: สูง 44 px 12 (design-system 8.6 #10) */
+  compact?: boolean;
   icon: LucideIcon;
   endIcon: LucideIcon;
   value: string;
@@ -17,6 +20,7 @@ export function PickerField({
   endIcon: EndIcon,
   value,
   valueClassName,
+  compact,
   onOpen,
   ...texts
 }: PickerFieldProps) {
@@ -34,7 +38,8 @@ export function PickerField({
           className={cn(
             controlClass,
             // Stitch: px 16 / py 12 → สูง 48 ไอคอน 16
-            'flex h-12 cursor-pointer items-center gap-2 px-4 text-left',
+            'flex cursor-pointer items-center gap-2 text-left',
+            compact ? 'h-11' : 'h-12 px-4',
             texts.error && 'border-destructive',
           )}
         >
