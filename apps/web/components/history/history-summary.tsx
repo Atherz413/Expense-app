@@ -1,11 +1,11 @@
 'use client';
 
 import type { TransactionSummary } from '@expense/shared';
+import { ExpenseText, IncomeText, NetText } from '@/components/common/money-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
-import { ExpenseText, IncomeText, NetText } from './money-text';
 
 const CELL = 'flex min-w-0 flex-col gap-1';
 const DIVIDED = 'border-l border-border pl-2';

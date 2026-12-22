@@ -2,7 +2,7 @@
 
 import { formatMoney } from '@expense/shared';
 import type { ReactNode } from 'react';
-import { ExpenseText, IncomeText, NetText } from '@/components/history/money-text';
+import { ExpenseText, IncomeText, NetText } from '@/components/common/money-text';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMonthSummary } from '@/lib/api/dashboard';
 import { cn } from '@/lib/utils';
