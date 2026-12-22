@@ -20,8 +20,14 @@ type DueDateFieldsProps = {
   monthError?: string;
 };
 
-/** เดือนที่สั้นที่สุดมี 28 วัน วันหลังจากนี้บางเดือนไม่มี */
-const LAST_DAY_IN_EVERY_MONTH = 28;
+/** จำนวนวันที่มีแน่ทุกปี Jan–Dec (Feb นับ 28 เพราะ 29 มีเฉพาะปีอธิกสุรทิน) */
+const DAYS_EVERY_YEAR = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+/** วันที่เลือกไม่มีในบางรอบ จึงต้องบอกว่าจะใช้วันสุดท้ายของเดือน (design-system 8.6 #8) */
+const isMissingInSomeRounds = (cycle: RecurringCycle, day: number, month: number | null) => {
+  if (cycle === 'MONTHLY') return day > Math.min(...DAYS_EVERY_YEAR);
+  return month !== null && day > (DAYS_EVERY_YEAR[month - 1] ?? 31);
+};
 
 /** ทุกเดือน = วันที่ช่องเดียว / ทุกปี = เดือน + วันที่ข้างกัน (design-system 8.6 #8) */
 export function DueDateFields({
@@ -63,7 +69,7 @@ export function DueDateFields({
       <FieldMessage
         id="due-day-hint"
         hint={
-          day !== undefined && day > LAST_DAY_IN_EVERY_MONTH
+          day !== undefined && isMissingInSomeRounds(cycle, day, month)
             ? 'เดือนที่ไม่มีวันนี้ใช้วันสุดท้ายของเดือน'
             : undefined
         }

@@ -26,7 +26,7 @@ export function OpenRoundCard({ item, round, isFirst, isOnly }: OpenRoundCardPro
   const closeDialog = () => setDialog(null);
   // AUTO ลงบัญชีให้เอง ยกเว้นบิลที่ค้างมาตั้งแต่ยังเป็น REMIND ต้องกดเอง (spec ข้อ 10 F2)
   const isAutomatic = item.mode === 'AUTO' && round.status === 'UPCOMING';
-  // 🔍 รีวิว: Stitch มีแค่ "รอบปัจจุบัน" (รอบเดียว) คำตอนมีหลายรอบยังไม่ได้ตกลง
+  // design-system 8.6 #13
   const label = isOnly ? 'รอบปัจจุบัน' : round.status === 'OVERDUE' ? 'รอบที่ค้างจ่าย' : 'รอบถัดไป';
   const dueDate = formatDate(round.dueDate);
 

@@ -121,6 +121,33 @@ describe('add', () => {
     expect(screen.getByText(note)).toBeTruthy();
   });
 
+  test('yearly explains only days that the chosen month does not always have', async () => {
+    const note = 'เดือนที่ไม่มีวันนี้ใช้วันสุดท้ายของเดือน';
+    const pickMonth = async (name: string) => {
+      await press(/^เดือนที่ครบกำหนด/);
+      await press(name);
+    };
+    renderPage(<NewRecurring />);
+    await userEvent.click(screen.getByRole('radio', { name: 'ทุกปี' }));
+    await pickDay(31);
+    expect(screen.queryByText(note), 'no month yet').toBeNull();
+    const cases: [month: string, day: number, explained: boolean][] = [
+      ['Dec', 31, false],
+      ['Feb', 28, false],
+      ['Feb', 29, true],
+      ['Apr', 30, false],
+      ['Apr', 31, true],
+      ['Jun', 31, true],
+      ['Sep', 31, true],
+      ['Nov', 31, true],
+    ];
+    for (const [month, day, explained] of cases) {
+      await pickMonth(month);
+      await pickDay(day);
+      expect(screen.queryByText(note) !== null, `${month} ${day}`).toBe(explained);
+    }
+  });
+
   test('reminder mode', async () => {
     renderPage(<NewRecurring />);
     await fillRequired();
