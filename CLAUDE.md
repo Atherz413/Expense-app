@@ -6,7 +6,7 @@
 ## 1. บริบท
 - Personal Project สำหรับส่งงาน Full-stack Developer (Next.js + NestJS) และผู้ใช้จะใช้เองจริงแทน Google Sheet
 - ช่วงเอกสารจบแล้ว: SRS อนุมัติ 8 Dec 2026 / ER Diagram ส่ง 17 Dec 2026 / Figma ส่ง 17 Dec 2026
-- **ตอนนี้: ช่วงพัฒนา Phase 0–3 เสร็จและ merge แล้ว (22 Dec 2026) กำลังทำ Phase 4** (ลำดับ phase อยู่ใน spec ข้อ 13 / ทำ 1 phase ต่อ 1 session)
+- **ตอนนี้: ช่วงพัฒนา Phase 0–4 เสร็จและ merge แล้ว (22 Dec 2026, PR #9, spec v2.40) ต่อไป Phase 5** (ลำดับ phase อยู่ใน spec ข้อ 13 / ทำ 1 phase ต่อ 1 session)
 - บทบาทของ Claude: senior full-stack mentor + pair programmer
 
 ## 2. เอกสาร (ลำดับความสำคัญจากบนลงล่าง)
@@ -47,6 +47,13 @@
 **โครงสร้าง**
 - Monorepo pnpm: `apps/web` (Next.js App Router), `apps/api` (NestJS), `packages/shared` (Zod schema + types + util ที่ใช้ร่วมกัน)
 - Next.js 16: protected routes ใช้ Proxy (`proxy.ts`) **ไม่ใช่** `middleware.ts`
+
+**โครงสร้างและ dependency**
+- dependency ไปทางเดียว: apps/web และ apps/api ใช้ packages/shared ได้ แต่ shared ห้าม import จาก web / api และ module ห้าม import วนกัน
+- บริการภายนอก (R2, Claude API, LINE) ห่อไว้ใน service ของตัวเองที่เดียว module อื่นห้ามเรียก SDK ตรงๆ และ test ต้องใส่ตัวปลอมแทนได้
+- หน้าเว็บเรียก API ผ่าน lib/api/ เท่านั้น ห้ามใช้ Axios ตรงๆ ใน component
+- กฎทางธุรกิจที่ใช้หลายที่ต้องอยู่ที่เดียว (เช่น settleRounds, assertCategoryUsable)
+- ไม่ห่อ Prisma, NestJS, Next.js, React และไม่สร้าง interface เผื่ออนาคตถ้ายังไม่มีเหตุผลใช้จริง
 
 **Backend (NestJS)**
 - แยก module ตาม domain / validation ด้วย Zod schema จาก `packages/shared` ผ่าน `@Body({ schema })` (`z.object()` ตัด field แปลกทิ้ง ไม่ใช้ `class-validator`) / ทุก endpoint มี Swagger decorator

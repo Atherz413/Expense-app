@@ -439,7 +439,7 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - [x] 1. **ทำก่อน endpoint แรก:** validation pipe กลาง (ตัด field ที่ไม่อยู่ใน schema), error format, Helmet, CORS, rate limit, Swagger (เช็คว่า endpoint ที่รับ body เป็น Zod แสดง schema ของ body ใน Swagger ครบ), seed (ADMIN + DefaultCategory 20 หมวด / รันซ้ำได้ทั้งคู่โดยไม่ทับหรือสร้างซ้ำ / อีเมลและรหัสผ่าน ADMIN มาจาก `.env` และ `.env.example` ไม่มีรหัสผ่านจริง) → Auth: sign-up (+ คัดลอกหมวด + สร้างไม่ระบุหมวด), login, JWT, refresh, protected routes, role guard
 - [x] 2. Category / PaymentChannel / Transaction CRUD + Pagination + soft delete ตามข้อ 7
 - [x] 3. Search / Filter (หลายหมวด) + Dashboard A–E (+ หลอดรายจ่าย สถานะมาสคอต และ "!" บน Home ใช้ aggregate เดียวกับ widget A)
-- [ ] 4. RecurringItem + RecurringOccurrence + cron
+- [x] 4. RecurringItem + RecurringOccurrence + cron
 - [ ] 5. Receipt upload + Cloudflare R2 (private bucket, presigned URL, sharp)
 - [ ] 6. Claude API extract + หน้ายืนยัน (ทดสอบความแม่นกับสลิปจริง)
   - เช็คที่ต้องทำตอนทดสอบ: การแปลงปี พ.ศ. → ค.ศ. (ข้อ 6.1) / ความกว้าง 720 px ยังอ่านตัวเลขได้ชัดไหม — ถ้าใบเสร็จยาวตัวเล็กอ่านพลาด ลองปรับเป็น ~1,000 px / รูปจากกล้องมือถือ 24–48 MP เกิน 5 MB ไหม — ถ้าเกินบ่อย ทางแก้คือให้หน้าเว็บย่อรูปก่อนอัปโหลด (เปลี่ยนการออกแบบ ต้องตัดสินใจกับผู้ใช้และแก้ spec ก่อน)

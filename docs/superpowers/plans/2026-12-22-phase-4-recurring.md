@@ -149,7 +149,7 @@ FR-57 ให้แก้ได้ทุกช่อง แต่ flow ของ 
 - [x] **Task 8 — ฟอร์ม `/recurring/new`, `/recurring/[id]/edit`**
 - [x] **Task 9 — รายละเอียด `/recurring/[id]`** + dialog จ่าย / ข้าม / ไม่ได้ตัด / ลบ
 - [x] **Task 10 — งานที่ค้างจาก Phase 3:** ปุ่ม "ไม่ได้ตัด" ใน widget C + ลิงก์แถว (D10) / ตรวจ badge บน Home ลดลงหลังจ่ายหรือข้าม / ลิงก์ "ดูรายการประจำ" (D11)
-- [ ] **Task 11 — ตรวจก่อน merge:** lint, typecheck, test, test:layout, build, format:check / checklist session-guide ข้อ 4 / ภาพเทียบ Stitch 360 px ทั้ง 10 frame + widget C ใน `docs/screenshots/phase-4/` (ไม่มี token ในภาพ) / `/security-review` รายงานเป็นไทย / ถามก่อน push
+- [x] **Task 11 — ตรวจก่อน merge:** lint, typecheck, test, test:layout, build, format:check / checklist session-guide ข้อ 4 / ภาพเทียบ Stitch 360 px ทั้ง 10 frame + widget C ใน `docs/screenshots/phase-4/` (ไม่มี token ในภาพ) / `/security-review` รายงานเป็นไทย / ถามก่อน push
 
 ## 7. Test ที่ต้องมี
 
