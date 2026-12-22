@@ -30,7 +30,7 @@ export function CategoryFormDialog({ onClose, initialType, category }: CategoryF
     defaultValues: {
       name: category?.name ?? '',
       type: category?.type ?? initialType,
-      // 🔍 รีวิว: Stitch Add Category เลือก "คงที่" ไว้ก่อน — ยังให้ผู้ใช้เลือกเอง (กันหมวดเข้ากลุ่มผิดโดยไม่ตั้งใจ)
+      // Stitch Add Category เลือก "คงที่" ไว้ก่อน แต่ให้ผู้ใช้เลือกเอง กันหมวดเข้ากลุ่มผิดโดยไม่ตั้งใจ (ผู้ใช้รับ 22 Dec 2026)
       costType: category?.costType ?? null,
     },
     submit: async (input) => {

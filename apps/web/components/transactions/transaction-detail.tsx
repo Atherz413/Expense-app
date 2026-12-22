@@ -24,7 +24,7 @@ import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { TransactionForm } from './transaction-form';
 
 const SOURCE: Record<TransactionSource, { label: string; icon: LucideIcon }> = {
-  // 🔍 รีวิว: Stitch มีแต่สลิป (receipt-text) ไอคอนของแหล่งอื่นใช้ไอคอนเดียวกับเมนู Home ของฟีเจอร์นั้น
+  // Stitch มีแต่สลิป (receipt-text) แหล่งอื่นใช้ไอคอนเดียวกับเมนู Home ของฟีเจอร์นั้น (ผู้ใช้รับ 22 Dec 2026)
   MANUAL: { label: 'บันทึกเอง', icon: SquarePen },
   RECEIPT: { label: 'สลิป', icon: ReceiptText },
   RECURRING: { label: 'รายการประจำ', icon: CalendarSync },

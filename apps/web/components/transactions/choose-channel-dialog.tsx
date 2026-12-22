@@ -67,7 +67,7 @@ export function ChooseChannelDialog({ open, onClose, value, onSelect }: ChooseCh
         type="button"
         onClick={() => setIsAdding(true)}
         className={cn(
-          'flex min-h-9 w-full cursor-pointer items-center px-4 py-2 text-left text-sm text-primary',
+          'flex min-h-11 w-full cursor-pointer items-center px-4 py-2 text-left text-sm text-primary',
           'hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink',
           channels.data?.length !== 0 && 'border-t border-border',
         )}
