@@ -51,7 +51,7 @@
 **โครงสร้างและ dependency**
 - dependency ไปทางเดียว: apps/web และ apps/api ใช้ packages/shared ได้ แต่ shared ห้าม import จาก web / api และ module ห้าม import วนกัน
 - บริการภายนอก (R2, Claude API, LINE) ห่อไว้ใน service ของตัวเองที่เดียว module อื่นห้ามเรียก SDK ตรงๆ และ test ต้องใส่ตัวปลอมแทนได้
-- หน้าเว็บเรียก API ผ่าน lib/api/ เท่านั้น ห้ามใช้ Axios ตรงๆ ใน component
+- หน้าเว็บเรียก API ผ่าน lib/api/ เท่านั้น ห้ามใช้ Axios ตรงๆ ใน component ยกเว้น lib/auth/auth-api.ts ซึ่งรันบน server ของ Next และใช้ secret ภายใน
 - กฎทางธุรกิจที่ใช้หลายที่ต้องอยู่ที่เดียว (เช่น settleRounds, assertCategoryUsable)
 - ไม่ห่อ Prisma, NestJS, Next.js, React และไม่สร้าง interface เผื่ออนาคตถ้ายังไม่มีเหตุผลใช้จริง
 
