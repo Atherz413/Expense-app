@@ -26,8 +26,6 @@ type TransactionFormProps = {
   onSubmit: (input: TransactionInput) => Promise<SubmitResult>;
   /** ปุ่มอื่นใต้ปุ่มบันทึก */
   secondaryAction?: ReactNode;
-  /** ปุ่มสลับประเภทและปุ่มหมวดเอียง −8° (Stitch หน้ารายละเอียดรายการ) */
-  tilted?: boolean;
 };
 
 /** ใช้ทั้งหน้าบันทึกรายการและหน้ารายละเอียดรายการ */
@@ -36,7 +34,6 @@ export function TransactionForm({
   submitLabel,
   onSubmit: submit,
   secondaryAction,
-  tilted = false,
 }: TransactionFormProps) {
   const { form, onSubmit, isPending, errorOf, fieldProps } = useSubmitForm({
     schema: transactionInputSchema,
@@ -66,7 +63,6 @@ export function TransactionForm({
       <ToggleField
         label="ประเภท"
         hideLabel
-        tilted={tilted}
         options={TYPE_OPTIONS}
         value={values.type}
         // รายการประจำเป็นรายจ่ายเสมอ (spec ข้อ 10 F1)
@@ -89,7 +85,6 @@ export function TransactionForm({
         onChange={(categoryId) => change('categoryId', categoryId)}
         error={errorOf('categoryId')}
         current={transaction?.category}
-        tilted={tilted}
       />
       <DateField
         label="วันที่"

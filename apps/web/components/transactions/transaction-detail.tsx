@@ -73,8 +73,6 @@ function EditTransaction({ transaction }: { transaction: Transaction }) {
         แหล่งที่มา: {source.label}
       </p>
       <TransactionForm
-        // Stitch: ปุ่มสลับประเภทและปุ่มหมวดในหน้ารายละเอียดเอียง −8° (หน้าบันทึกรายการไม่เอียง)
-        tilted
         transaction={transaction}
         submitLabel="บันทึกการแก้ไข"
         onSubmit={async (input) => {
