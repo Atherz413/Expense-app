@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
 import { showErrorToast } from '@/components/ui/toast';
 import { toSubmitFailure } from '@/lib/api/errors';
+import { cn } from '@/lib/utils';
 
 export type ConfirmDialogProps = {
   open: boolean;
@@ -53,7 +54,15 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onClose={onClose} title={title} locked={isPending}>
-      <div className="mt-1 text-sm break-words text-ink-secondary">{description}</div>
+      {/* Stitch: dialog ลบห่างหัวข้อ 4 (Confirm Delete) / ข้ามรอบและไม่ได้ตัดห่าง 8 */}
+      <div
+        className={cn(
+          'text-sm break-words text-pretty text-ink-secondary',
+          confirmVariant === 'danger' ? 'mt-1' : 'mt-2',
+        )}
+      >
+        {description}
+      </div>
       <DialogActions even={evenButtons}>
         <Button variant="secondary" disabled={isPending} onClick={onClose}>
           ยกเลิก

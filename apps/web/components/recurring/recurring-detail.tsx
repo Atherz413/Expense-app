@@ -59,12 +59,12 @@ function Detail({ item }: { item: RecurringItemDetail }) {
       ))}
       <RoundHistory item={item} />
       <div className="flex items-center justify-center gap-8">
-        <ButtonLink variant="link" href={recurringEditHref(item.id)} className="leading-5">
+        <ButtonLink variant="link" href={recurringEditHref(item.id)} className="px-2 leading-5">
           แก้ไข
         </ButtonLink>
         <Button
           variant="link"
-          className="leading-5 text-destructive"
+          className="px-2 leading-5 text-destructive"
           onClick={() => setIsDeleting(true)}
         >
           ลบรายการประจำ
