@@ -49,7 +49,7 @@ export function showSuccessToast(message: string) {
 
 /** ด้านบนจอ ใต้รอยบากของเครื่อง และใต้ header สูง 56 px ถ้ามี (design-system ข้อ 5.4 #4) */
 export function AppToaster({ belowHeader = false }: { belowHeader?: boolean }) {
-  const top = `calc(env(safe-area-inset-top) + ${belowHeader ? 64 : 8}px)`;
+  const top = `calc(env(safe-area-inset-top) + ${belowHeader ? 78 : 8}px)`;
   const side = (edge: 'left' | 'right') => `calc(env(safe-area-inset-${edge}) + 16px)`;
   const offset = { top, left: side('left'), right: side('right') };
   return <Toaster position="top-center" offset={offset} mobileOffset={offset} />;

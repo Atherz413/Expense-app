@@ -25,6 +25,7 @@ export function DeleteTransactionDialog({
       title="ลบรายการนี้?"
       description={describeTransaction(transaction)}
       confirmLabel="ลบรายการ"
+      evenButtons
       onConfirm={async () => {
         await deleteTransaction.mutateAsync(transaction.id);
         showSuccessToast('ลบรายการแล้ว');

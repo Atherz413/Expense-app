@@ -1,7 +1,15 @@
 'use client';
 
 import type { Transaction, TransactionSource } from '@expense/shared';
-import { FileQuestion } from 'lucide-react';
+import {
+  CalendarSync,
+  FileInput,
+  FileQuestion,
+  type LucideIcon,
+  MessageCircle,
+  ReceiptText,
+  SquarePen,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { EmptyState } from '@/components/common/empty-state';
@@ -15,12 +23,13 @@ import { HISTORY_PATH } from '@/lib/history-path';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { TransactionForm } from './transaction-form';
 
-const SOURCE_LABEL: Record<TransactionSource, string> = {
-  MANUAL: 'บันทึกเอง',
-  RECEIPT: 'สลิป',
-  RECURRING: 'รายการประจำ',
-  LINE: 'แชท LINE',
-  IMPORT: 'นำเข้าข้อมูล',
+const SOURCE: Record<TransactionSource, { label: string; icon: LucideIcon }> = {
+  // Stitch มีแต่สลิป (receipt-text) แหล่งอื่นใช้ไอคอนเดียวกับเมนู Home ของฟีเจอร์นั้น (ผู้ใช้รับ 22 Dec 2026)
+  MANUAL: { label: 'บันทึกเอง', icon: SquarePen },
+  RECEIPT: { label: 'สลิป', icon: ReceiptText },
+  RECURRING: { label: 'รายการประจำ', icon: CalendarSync },
+  LINE: { label: 'แชท LINE', icon: MessageCircle },
+  IMPORT: { label: 'นำเข้าข้อมูล', icon: FileInput },
 };
 
 export function TransactionDetail({ id }: { id: string }) {
@@ -55,11 +64,13 @@ function EditTransaction({ transaction }: { transaction: Transaction }) {
   const router = useRouter();
   const update = useUpdateTransaction(transaction.id);
   const [isDeleting, setIsDeleting] = useState(false);
+  const source = SOURCE[transaction.source];
   return (
     <>
-      {/* ลิงก์ไปสลิปและรายการประจำเพิ่มตอนมีหน้านั้น (Phase 4, 5) */}
-      <p className="rounded-md border-2 border-ink bg-card px-3 py-2 text-sm">
-        แหล่งที่มา: {SOURCE_LABEL[transaction.source]}
+      {/* ลิงก์ไปสลิปและรายการประจำเพิ่มตอนมีหน้านั้น (Phase 4, 5) / Stitch: ขอบ 2 เงา 2 px `px 12 / py 8` */}
+      <p className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 text-sm shadow-hard-xs">
+        <source.icon aria-hidden className="size-4 shrink-0" />
+        แหล่งที่มา: {source.label}
       </p>
       <TransactionForm
         transaction={transaction}

@@ -1,8 +1,9 @@
 'use client';
 
 import type { PaymentChannel } from '@expense/shared';
-import { Plus, Wallet } from 'lucide-react';
+import { Wallet } from 'lucide-react';
 import { useState } from 'react';
+import { ROW_NAME_CLASS } from '@/components/categories/category-list';
 import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -22,9 +23,12 @@ export function ChannelList() {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const closeDialog = () => setDialog(null);
 
+  // Stitch: "+" เป็นตัวอักษร / กว้างเต็มทั้งในหน้าและใน empty state
   const addButton = (
-    <Button onClick={() => setDialog({ kind: 'add' })}>
-      <Plus aria-hidden className="size-5" />
+    <Button className="w-full" onClick={() => setDialog({ kind: 'add' })}>
+      <span aria-hidden className="-mr-1">
+        +
+      </span>
       เพิ่มช่องทาง
     </Button>
   );
@@ -59,17 +63,19 @@ export function ChannelList() {
                     />
                   }
                 >
-                  <span className="min-w-0 font-semibold break-words">{channel.name}</span>
+                  <span className={ROW_NAME_CLASS}>{channel.name}</span>
                 </ListRow>
               );
             })}
           </ListCard>
         )
       ) : channels.isError ? (
-        <ErrorState
-          description="ไม่สามารถดึงช่องทางจ่ายได้ กรุณาลองใหม่อีกครั้ง"
-          onRetry={() => void channels.refetch()}
-        />
+        <div className="flex flex-1 flex-col justify-center py-6">
+          <ErrorState
+            description="ไม่สามารถดึงช่องทางจ่ายได้ กรุณาลองใหม่อีกครั้ง"
+            onRetry={() => void channels.refetch()}
+          />
+        </div>
       ) : (
         <Loading>
           <ListCardSkeleton rows={4} />

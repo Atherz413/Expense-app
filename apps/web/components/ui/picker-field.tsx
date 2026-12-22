@@ -6,6 +6,8 @@ type PickerFieldProps = Pick<FieldTexts, 'label' | 'optional' | 'error'> & {
   icon: LucideIcon;
   endIcon: LucideIcon;
   value: string;
+  /** วันที่ใช้ Kanit 600 (Stitch) ช่องอื่นใช้ Plex */
+  valueClassName?: string;
   onOpen: () => void;
 };
 
@@ -14,6 +16,7 @@ export function PickerField({
   icon: Icon,
   endIcon: EndIcon,
   value,
+  valueClassName,
   onOpen,
   ...texts
 }: PickerFieldProps) {
@@ -30,13 +33,14 @@ export function PickerField({
           onClick={onOpen}
           className={cn(
             controlClass,
-            'flex h-11 cursor-pointer items-center gap-2 text-left',
+            // Stitch: px 16 / py 12 → สูง 48 ไอคอน 16
+            'flex h-12 cursor-pointer items-center gap-2 px-4 text-left',
             texts.error && 'border-destructive',
           )}
         >
-          <Icon aria-hidden className="size-5 shrink-0" />
-          <span className="min-w-0 flex-1 truncate">{value}</span>
-          <EndIcon aria-hidden className="size-5 shrink-0" />
+          <Icon aria-hidden className="size-4 shrink-0" />
+          <span className={cn('min-w-0 flex-1 truncate', valueClassName)}>{value}</span>
+          <EndIcon aria-hidden className="size-4 shrink-0" />
         </button>
       )}
     </Field>

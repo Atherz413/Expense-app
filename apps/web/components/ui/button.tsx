@@ -21,7 +21,7 @@ const buttonBase =
 const variantClass: Record<ButtonVariant, string> = {
   primary: 'h-12 text-primary-foreground',
   danger: 'h-12 text-destructive',
-  secondary: 'h-11 text-secondary-foreground',
+  secondary: 'h-10 text-secondary-foreground',
   link: 'min-h-11 text-primary underline underline-offset-4',
   icon: 'size-11',
 };
@@ -88,8 +88,9 @@ function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: 
       );
     case 'secondary':
       return (
-        <span className="flex size-full -skew-x-8 items-center justify-center rounded-md border-2 border-ink bg-secondary px-4 shadow-hard-sm group-not-disabled:group-active:translate-[3px] group-not-disabled:group-active:shadow-none group-disabled:shadow-none">
-          <span className="inline-flex skew-x-8 items-center gap-2">{children}</span>
+        // design-system 8.1 #1 #5: เอียง −12° px 24 เงา 2 px Kanit 600 16 / 20
+        <span className="flex size-full -skew-x-12 items-center justify-center rounded-md border-2 border-ink bg-secondary px-6 leading-5 shadow-hard-xs group-not-disabled:group-active:translate-[2px] group-not-disabled:group-active:shadow-none group-disabled:shadow-none">
+          <span className="inline-flex skew-x-12 items-center gap-2">{children}</span>
         </span>
       );
     default:

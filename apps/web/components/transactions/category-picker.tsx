@@ -1,9 +1,9 @@
 'use client';
 
 import type { TransactionType } from '@expense/shared';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
-import { FieldMessage } from '@/components/ui/field';
+import { FieldMessage, fieldLabelClass } from '@/components/ui/field';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
 import { useCategories, useFrequentCategories } from '@/lib/api/categories';
 import { cn } from '@/lib/utils';
@@ -34,14 +34,14 @@ export function CategoryPicker({ type, value, onChange, error, current }: Catego
 
   return (
     <div role="group" aria-labelledby={labelId} aria-describedby={`${labelId}-message`}>
-      <span id={labelId} className="mb-1.5 block text-sm">
-        หมวด
+      <span id={labelId} className={cn('mb-2 block', fieldLabelClass)}>
+        หมวดหมู่
       </span>
-      <div className="flex flex-wrap gap-2 px-1">
+      <div className="flex flex-wrap gap-2">
         {frequent.isPending ? (
           <Loading className="flex flex-wrap gap-2">
             {['w-20', 'w-24', 'w-16', 'w-24', 'w-20'].map((width, index) => (
-              <Skeleton key={index} className={cn('h-10', width)} />
+              <Skeleton key={index} className={cn('h-8', width)} />
             ))}
           </Loading>
         ) : (
@@ -57,7 +57,7 @@ export function CategoryPicker({ type, value, onChange, error, current }: Catego
         )}
         <Chip dashed selected={Boolean(otherName)} onPress={() => setIsOpen(true)}>
           {otherName ?? 'ทั้งหมด'}
-          <ChevronDown aria-hidden className="size-4" />
+          <span aria-hidden>▾</span>
         </Chip>
       </div>
       <FieldMessage id={`${labelId}-message`} error={error} />
@@ -79,21 +79,25 @@ type ChipProps = {
   children: ReactNode;
 };
 
-/** design-system ข้อ 5.2 #3 */
+/**
+ * design-system 8.5 #3: ขอบ 2 มุม 4 `px 12 / py 4` Plex 14 / 20 / ปกติพื้นขาว + เงา 2 px
+ * ตัวที่เลือกพื้น `navy-950` + ✓ ไม่มีเงา / "ทั้งหมด ▾" ขอบเส้นประพื้น `paper` ไม่มีเงา
+ * เอียง −8° ทุกหน้า ข้อความหมุนกลับให้ตั้งตรง (ยึด Stitch หน้ารายละเอียดรายการ — ผู้ใช้เลือก 22 Dec 2026)
+ */
 const Chip = ({ selected, dashed, onPress, children }: ChipProps) => (
   <button
     type="button"
     aria-pressed={selected}
     onClick={onPress}
     className={cn(
-      'h-10 max-w-full -skew-x-8 cursor-pointer rounded-sm border-2 border-ink px-3 text-sm font-semibold',
+      'max-w-full -skew-x-8 cursor-pointer rounded-md border-2 border-ink px-3 py-1 text-sm leading-5',
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink',
-      selected ? 'bg-ink text-paper' : 'bg-card active:bg-accent',
-      dashed && !selected && 'border-dashed',
+      'active:translate-1 active:shadow-none',
+      selected ? 'bg-ink text-paper' : dashed ? 'border-dashed bg-paper' : 'bg-card shadow-hard-xs',
     )}
   >
     <span className="flex skew-x-8 items-center gap-1">
-      {selected && <Check aria-hidden className="size-4 shrink-0" />}
+      {selected && <Check aria-hidden className="size-4 shrink-0" strokeWidth={2.5} />}
       {children}
     </span>
   </button>

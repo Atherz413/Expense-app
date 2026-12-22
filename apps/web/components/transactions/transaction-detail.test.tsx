@@ -93,7 +93,7 @@ test('a transaction in uncategorized can be saved without choosing a new categor
 
 test('adding a channel does not save the edits by itself', async () => {
   show(saved);
-  await userEvent.click(await screen.findByLabelText('ช่องทางจ่าย'));
+  await userEvent.click(await screen.findByLabelText('ช่องทางชำระเงิน'));
   await press('เพิ่มช่องทาง');
   api.post.mockResolvedValue({ data: { id: testId(50), name: 'KBank' } });
   const dialog = within(screen.getByRole('dialog', { name: 'เพิ่มช่องทาง' }));

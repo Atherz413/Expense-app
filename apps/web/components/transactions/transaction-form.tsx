@@ -62,6 +62,7 @@ export function TransactionForm({
     <form noValidate onSubmit={onSubmit} className="flex flex-1 flex-col gap-4">
       <ToggleField
         label="ประเภท"
+        hideLabel
         options={TYPE_OPTIONS}
         value={values.type}
         // รายการประจำเป็นรายจ่ายเสมอ (spec ข้อ 10 F1)
@@ -98,8 +99,9 @@ export function TransactionForm({
         current={transaction?.paymentChannel ?? undefined}
       />
       <TextareaField
-        label="หมายเหตุ"
-        optional
+        // Stitch ใช้คำว่า "บันทึกช่วยจำ" ไม่มี "(ไม่บังคับ)" (ช่องค้นหาหน้าประวัติใช้คำเดียวกัน spec v2.39)
+        label="บันทึกช่วยจำ"
+        rows={2}
         counter={`${values.note?.length ?? 0} / 200`}
         {...fieldProps('note')}
       />

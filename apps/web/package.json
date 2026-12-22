@@ -7,7 +7,8 @@
     "dev": "next dev --port 3000",
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:layout": "vitest run -c vitest.layout.config.ts"
   },
   "dependencies": {
     "@expense/shared": "workspace:*",
@@ -36,7 +37,9 @@
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
+    "@vitest/browser-playwright": "5.1.2",
     "jsdom": "31.3.0",
+    "playwright": "1.66.1",
     "tailwindcss": "4.3.5",
     "typescript": "catalog:",
     "vite": "8.4.3",

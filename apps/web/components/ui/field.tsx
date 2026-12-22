@@ -1,6 +1,5 @@
 import { TriangleAlert } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
-import { cn } from '@/lib/utils';
 
 export type FieldTexts = {
   label: string;
@@ -16,50 +15,46 @@ export type FieldTexts = {
 type ControlProps = { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string };
 
 type FieldProps = FieldTexts & {
-  /** กล่องฟ้าด้านหลังตอนกำลังพิมพ์ ปิดได้เมื่อข้างในไม่ใช่ช่องกรอกช่องเดียว */
-  highlight?: boolean;
+  /** label อ่านได้ด้วย screen reader อย่างเดียว */
+  hideLabel?: boolean;
   children: (control: ControlProps) => ReactNode;
 };
 
-/** หน้าตาของช่องกรอกทุกแบบ ความสูงกำหนดเองในแต่ละช่อง (design-system ข้อ 3.2, 5.2) */
+/**
+ * หน้าตาของช่องกรอกทุกแบบ ความสูงกำหนดเองในแต่ละช่อง (design-system 8.5 #1–#2)
+ * Stitch: ขอบ 2 `navy-950` มุม 4 เงา 2 px Plex 14 / 20 / focus = เส้น teal 2 px + เงา teal 3 px
+ * (ช่องพิมพ์ขึ้นทุกครั้งที่ focus ส่วนปุ่มเปิด dialog ขึ้นเฉพาะคีย์บอร์ด เพราะใช้ focus-visible)
+ */
 export const controlClass =
-  'w-full rounded-md border-2 border-input bg-card px-3 text-base outline-none ' +
-  'placeholder:text-ink-muted focus:border-ink aria-invalid:border-destructive';
+  'w-full rounded-md border-2 border-ink bg-card px-3 text-sm leading-5 text-ink shadow-hard-xs outline-none ' +
+  'placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-teal focus-visible:shadow-hard-teal ' +
+  'aria-invalid:border-destructive';
+
+/** label ของช่องกรอก: Kanit 600 16 / 22 (Stitch title-md) */
+export const fieldLabelClass = 'font-heading text-title font-semibold text-ink';
 
 /** label + ช่องกรอก + error ใต้ช่อง (design-system ข้อ 3.2, 4.1 #5, 5.2) */
-export function Field({
-  label,
-  optional,
-  counter,
-  hint,
-  error,
-  highlight = true,
-  children,
-}: FieldProps) {
+export function Field({ label, optional, counter, hint, error, hideLabel, children }: FieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
   return (
     <div>
-      <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
-        <span>
-          <label id={`${id}-label`} htmlFor={id}>
+      <div className={hideLabel ? 'sr-only' : 'mb-1 flex items-baseline justify-between gap-2'}>
+        <span className="flex items-baseline gap-1">
+          <label id={`${id}-label`} htmlFor={id} className={fieldLabelClass}>
             {label}
           </label>
-          {optional && <span className="text-ink-muted"> (ไม่บังคับ)</span>}
+          {optional && <span className="text-xs font-medium text-ink">(ไม่บังคับ)</span>}
         </span>
-        {counter && <span className="text-[13px] text-ink-muted tabular-nums">{counter}</span>}
+        {counter && (
+          <span className="text-xs font-medium text-ink-secondary tabular-nums">{counter}</span>
+        )}
       </div>
-      <div className={cn('relative isolate', highlight && 'group/field')}>
-        {children({
-          id,
-          'aria-invalid': Boolean(error),
-          'aria-describedby': error || hint ? messageId : undefined,
-        })}
-        <span
-          aria-hidden
-          className="absolute -inset-[5px] -z-10 hidden -skew-x-8 bg-teal group-focus-within/field:block"
-        />
-      </div>
+      {children({
+        id,
+        'aria-invalid': Boolean(error),
+        'aria-describedby': error || hint ? messageId : undefined,
+      })}
       <FieldMessage id={messageId} error={error} hint={hint} />
     </div>
   );
@@ -67,7 +62,7 @@ export function Field({
 
 type FieldMessageProps = { id: string; error?: string; hint?: string };
 
-/** ห่างช่อง 6 px ไม่งั้นกล่องเน้นที่ยื่นออกมา 5 px ทับวรรณยุกต์ (design-system ข้อ 4.1 #5) */
+/** ห่างช่อง 6 px ไม่ให้เงาของช่องทับวรรณยุกต์ (design-system ข้อ 4.1 #5) */
 export function FieldMessage({ id, error, hint }: FieldMessageProps) {
   if (error) {
     return (

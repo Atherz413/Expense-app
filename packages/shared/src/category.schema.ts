@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { idSchema } from './id.js';
+import { idSchema, responseIdSchema } from './id.js';
 import { shortNameSchema } from './text.js';
 
 export const transactionTypeSchema = z.enum(['INCOME', 'EXPENSE'], 'กรุณาเลือกประเภท');
@@ -49,8 +49,8 @@ export const frequentCategoriesQuerySchema = z.object({ type: transactionTypeSch
 export type FrequentCategoriesQuery = z.infer<typeof frequentCategoriesQuerySchema>;
 
 export const categorySchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
+  id: responseIdSchema,
+  name: z.string().meta({ example: 'มื้อหลัก' }),
   type: transactionTypeSchema,
   costType: costTypeSchema.nullable(),
   /** true เฉพาะ "ไม่ระบุหมวด" */

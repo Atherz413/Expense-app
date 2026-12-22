@@ -43,7 +43,7 @@ export function ChannelFormDialog({ onClose, channel, onSaved }: ChannelFormDial
 
   return (
     <Dialog open onClose={onClose} title={channel ? 'แก้ไขช่องทาง' : 'เพิ่มช่องทาง'} locked={isPending}>
-      <form noValidate onSubmit={onSubmit} className="mt-4">
+      <form noValidate onSubmit={onSubmit} className="mt-4 flex flex-col gap-4">
         <TextField
           label="ชื่อช่องทาง"
           placeholder="เช่น KBank, บัตรเครดิต, เงินสด"
@@ -51,7 +51,7 @@ export function ChannelFormDialog({ onClose, channel, onSaved }: ChannelFormDial
           counter={`${name.length} / 30`}
           {...fieldProps('name')}
         />
-        <DialogActions>
+        <DialogActions className="mt-1" even={!channel}>
           <Button variant="secondary" disabled={isPending} onClick={onClose}>
             ยกเลิก
           </Button>

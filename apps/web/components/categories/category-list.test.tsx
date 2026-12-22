@@ -138,8 +138,8 @@ describe('delete', () => {
     select.focus();
     await userEvent.keyboard('{Enter}');
     const options = screen.getAllByRole('option').map((option) => option.textContent);
-    expect(options).toEqual(['ไม่ระบุหมวด', 'ที่พัก', 'มื้อหลัก']);
-    await userEvent.click(screen.getByRole('option', { name: 'มื้อหลัก' }));
+    expect(options).toEqual(['ย้ายไปที่: ไม่ระบุหมวด', 'ย้ายไปที่: ที่พัก', 'ย้ายไปที่: มื้อหลัก']);
+    await userEvent.click(screen.getByRole('option', { name: 'ย้ายไปที่: มื้อหลัก' }));
 
     await userEvent.click(dialog.getByRole('button', { name: 'ลบและย้ายรายการ' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

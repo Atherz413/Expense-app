@@ -24,9 +24,12 @@ import {
   type ListTransactionsQuery,
   listTransactionsQuerySchema,
   paginatedSchema,
+  type TransactionFilter,
+  transactionFilterSchema,
   type TransactionInput,
   transactionInputSchema,
   transactionSchema,
+  transactionSummarySchema,
 } from '@expense/shared';
 import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
@@ -35,6 +38,8 @@ import { TransactionService } from './transaction.service';
 
 const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
 const NOT_FOUND = { 404: 'ไม่พบรายการนี้' };
+const RANGE_RULES =
+  'ช่วงวันที่ (รวมวันหัวท้าย กว้างสุด 366 วัน): ไม่ส่งทั้งคู่ = เดือนปัจจุบัน / ส่งแค่ from = ถึงวันนี้ / ส่งแค่ to = ย้อน 365 วัน (เวลาไทย)';
 
 @ApiTags('Transaction')
 @ApiBearerAuth()
@@ -44,7 +49,10 @@ export class TransactionController {
   constructor(private readonly transactions: TransactionService) {}
 
   @Get()
-  @ApiOperation({ summary: 'รายการของผู้ใช้ ใหม่ไปเก่า แบ่งหน้า ไม่ส่ง from / to = ทุกวัน' })
+  @ApiOperation({
+    summary: 'รายการของผู้ใช้ ใหม่ไปเก่า แบ่งหน้า กรองได้หลายเงื่อนไขพร้อมกัน',
+    description: RANGE_RULES,
+  })
   @ApiOkResponse({ standardSchema: paginatedSchema(transactionSchema) })
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS })
   list(
@@ -52,6 +60,20 @@ export class TransactionController {
     @Query({ schema: listTransactionsQuerySchema }) query: ListTransactionsQuery,
   ) {
     return this.transactions.list(userId, query);
+  }
+
+  @Get('summary')
+  @ApiOperation({
+    summary: 'ยอดรวมรายรับ รายจ่าย สุทธิ ของทุกรายการที่ตรงตัวกรอง (ไม่ใช่แค่หน้าเดียว)',
+    description: RANGE_RULES,
+  })
+  @ApiOkResponse({ standardSchema: transactionSummarySchema })
+  @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS })
+  summary(
+    @CurrentUserId() userId: string,
+    @Query({ schema: transactionFilterSchema }) filter: TransactionFilter,
+  ) {
+    return this.transactions.summary(userId, filter);
   }
 
   @Post()

@@ -16,7 +16,7 @@ export function TextField({
   return (
     <Field {...{ label, optional, counter, hint, error }}>
       {(control) => (
-        <input {...control} className={cn(controlClass, 'h-11', className)} {...props} />
+        <input {...control} className={cn(controlClass, 'h-10', className)} {...props} />
       )}
     </Field>
   );

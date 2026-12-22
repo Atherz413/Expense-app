@@ -28,9 +28,10 @@ export function RowMenu({ label, onEdit, onDelete }: RowMenuProps) {
           ref={trigger}
           variant="icon"
           aria-label={`ตัวเลือกเพิ่มเติม ${label}`}
-          className="shrink-0 rounded-md data-[state=open]:bg-accent"
+          // design-system 8.1 #9: เห็นเป็นกล่อง 24 (ไอคอน 16) แต่พื้นที่กดกว้าง 44
+          className="relative size-6 shrink-0 rounded-md after:absolute after:-inset-2.5 data-[state=open]:bg-accent"
         >
-          <Ellipsis aria-hidden className="size-5" />
+          <Ellipsis aria-hidden className="size-4" />
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>

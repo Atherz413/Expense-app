@@ -24,6 +24,7 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
         icon={CalendarIcon}
         endIcon={ChevronRight}
         value={formatDate(value)}
+        valueClassName="font-heading font-semibold tabular-nums"
         onOpen={() => setIsOpen(true)}
         error={error}
       />

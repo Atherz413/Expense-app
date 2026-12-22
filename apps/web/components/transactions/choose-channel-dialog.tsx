@@ -1,14 +1,13 @@
 'use client';
 
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ChannelFormDialog } from '@/components/channels/channel-form-dialog';
 import { ErrorState } from '@/components/common/error-state';
-import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { Option, OptionList } from '@/components/ui/option-list';
 import { ListCardSkeleton, Loading } from '@/components/ui/skeleton';
 import { useChannels } from '@/lib/api/payment-channels';
+import { cn } from '@/lib/utils';
 
 type ChooseChannelDialogProps = {
   open: boolean;
@@ -59,16 +58,22 @@ export function ChooseChannelDialog({ open, onClose, value, onSelect }: ChooseCh
         </div>
       )}
       {channels.data?.length === 0 && (
-        <p className="border-t border-border py-3 text-center text-sm text-ink-secondary">
+        <p className="px-4 py-1 text-center text-[13px] leading-snug text-ink-secondary">
           ยังไม่มีช่องทางจ่าย
         </p>
       )}
-      <div className="border-t border-border px-4">
-        <Button variant="link" onClick={() => setIsAdding(true)}>
-          <Plus aria-hidden className="size-4" />
-          เพิ่มช่องทาง
-        </Button>
-      </div>
+      {/* Stitch: แถวสุดท้ายของรายการ Plex 14 สี blue-600 "+" เป็นตัวอักษร */}
+      <button
+        type="button"
+        onClick={() => setIsAdding(true)}
+        className={cn(
+          'flex min-h-11 w-full cursor-pointer items-center px-4 py-2 text-left text-sm text-primary',
+          'hover:bg-paper focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink',
+          channels.data?.length !== 0 && 'border-t border-border',
+        )}
+      >
+        <span aria-hidden>+&nbsp;</span>เพิ่มช่องทาง
+      </button>
       {isAdding && (
         <ChannelFormDialog
           onClose={() => setIsAdding(false)}

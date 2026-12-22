@@ -24,7 +24,7 @@ export function ChannelField({ value, onChange, error, current }: ChannelFieldPr
   return (
     <>
       <PickerField
-        label="ช่องทางจ่าย"
+        label="ช่องทางชำระเงิน"
         optional
         icon={Wallet}
         endIcon={ChevronDown}

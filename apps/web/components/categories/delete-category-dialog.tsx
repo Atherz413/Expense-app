@@ -42,11 +42,16 @@ export function DeleteCategoryDialog({ category, categories, onClose }: DeleteCa
             <p>{describeUsage(usage.data)}</p>
             {isUsed && (
               <div className="mt-4 text-foreground">
+                {/* Stitch: คำว่า "ย้ายไปที่:" อยู่ในช่องเลือก ไม่มี label แยก */}
                 <SelectField
                   label="ย้ายไปที่"
+                  hideLabel
                   value={moveToId}
                   onChange={setMoveToId}
-                  options={destinations.map(({ id, name }) => ({ value: id, label: name }))}
+                  options={destinations.map(({ id, name }) => ({
+                    value: id,
+                    label: `ย้ายไปที่: ${name}`,
+                  }))}
                 />
               </div>
             )}

@@ -18,7 +18,7 @@ export function TextareaField({
       {(control) => (
         <textarea
           {...control}
-          className={cn(controlClass, 'block h-18 resize-none py-2 leading-normal', className)}
+          className={cn(controlClass, 'block h-17 resize-none p-3', className)}
           {...props}
         />
       )}

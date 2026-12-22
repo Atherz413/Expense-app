@@ -8,6 +8,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
 import { CategoryModule } from './category/category.module';
 import { ClientIpThrottlerGuard, throttlerOptions } from './common/throttling';
+import { DashboardModule } from './dashboard/dashboard.module';
 import { validateEnv } from './config/env';
 import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -23,6 +24,7 @@ import { TransactionModule } from './transaction/transaction.module';
     CategoryModule,
     PaymentChannelModule,
     TransactionModule,
+    DashboardModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
   providers: [

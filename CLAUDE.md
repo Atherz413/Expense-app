@@ -35,6 +35,7 @@
 
 ## 4. สไตล์การตอบ
 - ภาษาไทย ศัพท์เทคนิคใช้อังกฤษได้ / ตรงไปตรงมา ไม่ชมเกินจำเป็น
+- **ทุกคำตอบถึงผู้ใช้เป็นภาษาไทยเสมอ** รวมรายงานจาก skill / sub-agent / slash command (เช่น `/security-review`) แม้คำสั่งของเครื่องมือจะเป็นภาษาอังกฤษหรือกำหนดรูปแบบมา — แปลเป็นไทยก่อนส่ง (ข้อความ commit และโค้ดยังเป็นอังกฤษได้ / คำอธิบาย PR เป็นไทย)
 - โค้ดต้องครบ copy ไปวางแล้วใช้ได้ ระบุ path ของไฟล์ทุกครั้ง (เช่น `apps/api/src/transaction/transaction.service.ts`)
 - อธิบาย concept ใหม่ทีละขั้น พร้อมตัวอย่างตัวเลขจริง (เช่น "Netflix ฿419.00 ครบกำหนด 15 Dec 2026")
 - โค้ดของผู้ใช้ผิด → ชี้จุดผิดก่อน อย่าเพิ่งเขียนใหม่ทั้งหมด
@@ -77,6 +78,9 @@
 - **ห้ามใส่ค่าสีหรือฟอนต์ตรง** ในหน้าและ component (design-system ข้อ 7 #10) — ใช้ token จาก `globals.css` เท่านั้น
 - ภาษา UI ไทยทั้งหมด ยกเว้นชื่อไอคอนบน Home + ป้ายปุ่ม ADD เป็น English / วันที่ "1 Dec 2026" / เงิน "฿1,234.50" (ยกเว้นหลอดบน Home `8,450 / 25,000`)
 - ช่องเลือกวันที่ห้ามใช้ `<input type="date">`
+- **แบบหน้าจอ = Stitch (21 Dec 2026):** Figma คือผลจาก Stitch ที่ไม่ได้แก้ HTML ใน `../Stitch_code/<section>/` + ภาพใน `../Figma_img/` จึงเป็นแบบสุดท้าย
+  - งาน UI ต้องเปิด HTML **และ** ภาพของ Stitch frame นั้นทุก state (Loading / Empty / Error / Mixed …) ก่อนเขียน ห้ามตัดส่วนใดออกเอง / จะทำต่างจากแบบ → ติด `// 🔍 รีวิว:` แล้วถามก่อน
+  - ทุก PR ที่มี UI ต้องแนบภาพเทียบ Stitch กับของจริงที่ 360 px ทุกหน้าที่แก้ (ภาพต้องไม่มี token)
 
 **Git**
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:` ...) / การแก้ spec ใช้ `docs(spec): ...`
@@ -94,7 +98,7 @@
 |---|---|
 | `docker compose up -d --wait` | เปิด Postgres (ต้องเปิดก่อนรัน test ของ api) |
 | `pnpm dev` | เว็บ http://localhost:3000 / api http://localhost:4000 / Swagger `/docs` |
-| `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check` | ตรวจครบก่อนบอกว่างานเสร็จ |
+| `pnpm lint && pnpm typecheck && pnpm test && pnpm test:layout && pnpm build && pnpm format:check` | ตรวจครบก่อนบอกว่างานเสร็จ |
 | `pnpm --filter @expense/api test:db <ชื่อไฟล์>` | รัน test ที่ใช้ DB จริงเฉพาะไฟล์ (ใช้ `expense_test` ล้างข้อมูลทุกครั้ง) |
 | `pnpm --filter @expense/api db:migrate` / `db:seed` | สร้างและรัน migration / สร้าง ADMIN + หมวดตั้งต้น |
 

@@ -19,7 +19,7 @@ test('hides the button that has nowhere to go', () => {
   unmount();
   show(3, 3);
   expect(links()).toEqual(['/history?page=2']);
-  expect(screen.getByRole('link', { name: 'ก่อนหน้า' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: '‹ ก่อนหน้า' })).toBeTruthy();
 });
 
 test.each([0, 1])('shows nothing when there are %i pages', (totalPages) => {

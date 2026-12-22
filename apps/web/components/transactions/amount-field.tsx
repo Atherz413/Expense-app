@@ -24,7 +24,7 @@ export function AmountField({ value, onChange, error, autoFocus }: AmountFieldPr
         <div className="relative">
           <span
             aria-hidden
-            className="absolute inset-y-0 left-4 flex items-center font-heading text-[32px] font-semibold text-ink-muted"
+            className="absolute inset-y-0 left-4 flex items-center font-heading text-display font-bold text-ink"
           >
             ฿
           </span>
@@ -44,7 +44,8 @@ export function AmountField({ value, onChange, error, autoFocus }: AmountFieldPr
             }}
             className={cn(
               controlClass,
-              'h-16 pr-4 pl-12 font-heading text-[32px] font-semibold tabular-nums',
+              // Stitch: px 16 / py 12 ฿ และตัวเลข Kanit 700 28 / 34 ห่าง 8 → สูง 62
+              'h-[62px] pr-4 pl-11 font-heading text-display font-bold tabular-nums',
             )}
           />
         </div>
