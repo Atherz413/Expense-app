@@ -86,7 +86,8 @@
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:` ...) / การแก้ spec ใช้ `docs(spec): ...`
 - ห้าม commit secret / `.env` — ใช้ `.env.example`
 - ถามผู้ใช้ก่อน push
-- repo ไม่มี review อัตโนมัติบน PR (ไม่มี GitHub Actions / App) → รัน `/security-review` เองทุก PR ก่อน merge แล้วรายงานผลให้ผู้ใช้
+- repo ไม่มี review อัตโนมัติบน PR (ไม่มี GitHub Actions / App)
+- Security review ทุก PR ก่อน merge: sub-agent ใหม่ที่ไม่ได้เขียนโค้ดเป็นคนหา → session ที่เขียนโค้ดเปิดโค้ดยืนยันทุกข้อ → ส่งรายงานให้ผู้ใช้ตรวจอีกรอบ / ข้อที่ตัดสินว่าไม่จริงต้องอยู่ในรายงานพร้อมเหตุผล
 
 ## 6. การทำงานใน Orca (git worktree)
 - **Phase 0 ทำใน worktree เดียว** (วางฐาน monorepo + schema — หลาย agent แก้พร้อมกันจะ merge ยาก)

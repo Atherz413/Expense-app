@@ -78,7 +78,7 @@
 - **หน้ายืนยันสลิป (spec v2.21 ข้อ 10 F1):** ใช้ `aiCategoryId` เป็นค่าเริ่มต้นเฉพาะเมื่อหมวดยังไม่ถูกลบ + ไม่ใช่ `isProtected` + type ตรงกับที่เลือกในฟอร์ม ไม่งั้นช่องว่าง
 - **"ไม่ระบุหมวด":** มี 2 หมวด (INCOME + EXPENSE), ไม่อยู่ใน DefaultCategory, `isProtected`, ซ่อนจาก dropdown ในฟอร์ม (รวมหน้ายืนยันสลิป) แต่แสดงในตัวกรองและ Dashboard / "ลำดับเดิม" ของหมวด = `sortOrder`
 - **รายการประจำ:** เฉพาะรายจ่ายเท่านั้น / cron ตามเก็บรอบที่ตกหล่น (`dueDate ≤ วันนี้`) และ Transaction ใช้วันที่ = วันครบกำหนด / แก้แม่แบบไม่แก้ Transaction เดิม / คำนวณรอบใหม่ต้องข้ามวันที่มีรอบอยู่แล้ว
-- **LineNotification (spec v2.20):** แถว = **"ส่งสำเร็จแล้ว หรือไม่ต้องส่ง"** / รอบ AUTO ที่ลงบัญชีในวันที่สร้างรายการประจำ → insert AUTO_PAID ใน DB transaction เดียวกัน (กันงานส่งย้อนหลังส่งซ้ำ) / ส่งไม่สำเร็จไม่บันทึก
+- **LineNotification (spec v2.20):** แถว = **"ส่งสำเร็จแล้ว หรือไม่ต้องส่ง"** / สร้างหรือแก้รายการประจำแล้วรอบ AUTO ลงบัญชีวันนี้ทันที (spec v2.40) → insert AUTO_PAID ใน DB transaction เดียวกัน (กันงานส่งย้อนหลังส่งซ้ำ) / ส่งไม่สำเร็จไม่บันทึก
 - **File Storage = Cloudflare R2** (ไม่ใช่ Cloudinary ซึ่งอยู่ในหลักสูตรแล้ว) / private bucket + presigned GET URL 10 นาที / Receipt เก็บ `imageKey` ไม่ใช่ `imageUrl` / ลิมิตสลิปรายวันนับสลิปที่ลบแล้วด้วย / รูปมาสคอตเป็น static asset ใน `apps/web/public/` ไม่ใช่ R2
 - **Token (spec v2.18 ข้อ 11):** access = JWT / refresh = **ค่าสุ่ม opaque ไม่ใช่ JWT** / refresh token hash ด้วย **SHA-256** (ห้ามใช้ bcrypt / argon2 — ค้นไม่ได้และ bcrypt ตัดที่ 72 byte) / **รหัสผ่านใช้ bcrypt cost 10** — ห้ามสลับกัน
 - **อีเมล:** trim + lowercase ใน Zod ร่วม ทั้งสมัครและ login
