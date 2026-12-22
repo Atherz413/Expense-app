@@ -34,6 +34,17 @@
 
 ไม่ขัดแต่ DS ยังไม่ได้เขียน ใช้ตาม Stitch: ไอคอน empty และบรรทัดรอบ = `repeat` (tile บน Home ยังเป็น `calendar-sync`), ยอดแม่แบบไม่มีเครื่องหมาย − (`฿419.00`)
 
+### เทียบ HTML กับภาพ (22 Dec 2026) — 🔍 รอผู้ใช้ตอบก่อนเริ่ม Task 6
+
+ข้อความและส่วนประกอบตรงกับภาพทุก frame ที่มี HTML / ที่ต้องตัดสินเพิ่ม:
+
+| # | จุด | HTML | ขัดกับ | แนะนำ |
+|---|---|---|---|---|
+| H1 | "Recurring Detail — AUTO" | ไม่มีไฟล์ | — | ใช้ค่าจาก Recurring Detail + ปุ่ม "ไม่ได้ตัด" จาก Dashboard + ภาพ |
+| H2 | ช่องวันที่และช่องทางใน dialog จ่าย | สูง 40 px | พื้นที่กด ≥ 44 (DS 3.1 #10) | สูง 44 / ช่องจำนวนเงิน 54 ตาม Stitch |
+| H3 | ช่องชื่อในฟอร์มเพิ่ม | สูง 48 px `px 16` | DS 8.5 #2 ช่องพิมพ์สูง 40 | ตาม Stitch เฉพาะฟอร์มนี้ |
+| H4 | "ช่องทางชำระเงิน" ใน dialog จ่าย | ไม่มี "(ไม่บังคับ)" | ฟอร์มเพิ่มมี และ API ไม่บังคับ | ตาม Stitch เพราะช่องแสดง "ไม่ระบุ" อยู่แล้ว |
+
 ## 3. คำถามที่ spec ไม่ได้กำหนด
 
 ### Q1. HTML ของ Recurring
@@ -127,12 +138,12 @@ FR-57 ให้แก้ได้ทุกช่อง แต่ flow ของ 
 
 ทุก task เขียน test ก่อน และ commit แยก
 
-- [ ] **Task 0 — เอกสารและ branch:** branch `feat/phase-4-recurring` จาก `origin/main` (PR #8 merge แล้ว) / spec v2.40 + changelog ตามคำตอบ / ติ๊ก Phase 3 ใน spec ข้อ 13 และแก้สถานะใน CLAUDE.md
-- [ ] **Task 1 — shared:** `packages/shared/src/recurrence.ts` (`dueDateOnOrAfter(rule, date)`, `describeCycle(rule)`) / `recurring.schema.ts` (input ของแม่แบบและการจ่าย, response) / ย้าย `recurringModeSchema`, `occurrenceStatusSchema` จาก `dashboard.schema.ts`
-- [ ] **Task 2 — กฎของรอบ:** `apps/api/src/recurring/settle-rounds.ts` + `recurring.db-spec.ts`
-- [ ] **Task 3 — CRUD:** `recurring-item.{controller,service}.ts`, `recurring.module.ts`
-- [ ] **Task 4 — จ่าย / ข้าม / ไม่ได้ตัด:** `recurring-occurrence.{controller,service}.ts` / แยกการลบ Transaction เป็น helper ใช้ร่วมกับ `transaction.service.ts` / เพิ่ม `recurringItemId` ใน response ของ Transaction (D11)
-- [ ] **Task 5 — cron:** `recurring-cron.ts` / `main.ts` เรียก 1 ครั้งหลัง `app.listen()` โดยไม่รอ (Q5) error ถูกจับในตัวงานเอง
+- [x] **Task 0 — เอกสารและ branch:** branch `feat/phase-4-recurring` จาก `origin/main` (PR #8 merge แล้ว) / spec v2.40 + changelog ตามคำตอบ / ติ๊ก Phase 3 ใน spec ข้อ 13 และแก้สถานะใน CLAUDE.md
+- [x] **Task 1 — shared:** `packages/shared/src/recurrence.ts` (`dueDateOnOrAfter(rule, date)`, `describeCycle(rule)`) / `recurring.schema.ts` (input ของแม่แบบและการจ่าย, response) / ย้าย `recurringModeSchema`, `occurrenceStatusSchema` จาก `dashboard.schema.ts`
+- [x] **Task 2 — กฎของรอบ:** `apps/api/src/recurring/settle-rounds.ts` + `recurring.db-spec.ts`
+- [x] **Task 3 — CRUD:** `recurring-item.{controller,service}.ts`, `recurring.module.ts`
+- [x] **Task 4 — จ่าย / ข้าม / ไม่ได้ตัด:** `recurring-occurrence.{controller,service}.ts` / แยกการลบ Transaction เป็น helper ใช้ร่วมกับ `transaction.service.ts` / เพิ่ม `recurringItemId` ใน response ของ Transaction (D11)
+- [x] **Task 5 — cron:** `recurring-cron.ts` / `main.ts` เรียก 1 ครั้งหลัง `app.listen()` โดยไม่รอ (Q5) error ถูกจับในตัวงานเอง
 - [ ] **Task 6 — component กลางของเว็บ:** ปุ่มรองขนาดเล็ก (S6), ป้ายโหมด, การ์ดเลือกโหมด, dialog เลือกวัน (Q7 ช่อง ≥ 44 px ที่ 360 px + ตรวจใน test:layout), dialog ยืนยันที่ไม่ใช่การลบ / `lib/api/recurring.ts` และ invalidate ข้ามหน้า (ลบหมวด ช่องทาง หรือรายการแล้วหน้านี้ต้องโหลดใหม่)
 - [ ] **Task 7 — หน้ารายการ `/recurring`:** แทนหน้าชั่วคราว ครบ loading / empty / error / แบ่งหน้า
 - [ ] **Task 8 — ฟอร์ม `/recurring/new`, `/recurring/[id]/edit`**
