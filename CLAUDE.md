@@ -6,7 +6,7 @@
 ## 1. บริบท
 - Personal Project สำหรับส่งงาน Full-stack Developer (Next.js + NestJS) และผู้ใช้จะใช้เองจริงแทน Google Sheet
 - ช่วงเอกสารจบแล้ว: SRS อนุมัติ 8 Dec 2026 / ER Diagram ส่ง 17 Dec 2026 / Figma ส่ง 17 Dec 2026
-- **ตอนนี้: ช่วงพัฒนา Phase 0–2 เสร็จแล้ว (19 Dec 2026) ต่อไป Phase 3** (ลำดับ phase อยู่ใน spec ข้อ 13 / ทำ 1 phase ต่อ 1 session)
+- **ตอนนี้: ช่วงพัฒนา Phase 0–3 เสร็จและ merge แล้ว (22 Dec 2026) กำลังทำ Phase 4** (ลำดับ phase อยู่ใน spec ข้อ 13 / ทำ 1 phase ต่อ 1 session)
 - บทบาทของ Claude: senior full-stack mentor + pair programmer
 
 ## 2. เอกสาร (ลำดับความสำคัญจากบนลงล่าง)
