@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   addDays,
   type CategoryBreakdown,
+  DUE_SOON_DAYS,
   type HomeBadges,
   monthRange,
   type MonthSummary,
@@ -113,7 +114,7 @@ export class DashboardService {
         {
           ...live,
           status: 'UPCOMING',
-          dueDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, 7)) },
+          dueDate: { gte: toDbDate(today), lte: toDbDate(addDays(today, DUE_SOON_DAYS)) },
         },
         'asc',
       ),

@@ -6,8 +6,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { Role } from '@expense/shared';
-import { ROLES } from './decorators';
-import type { AuthenticatedRequest } from './jwt-auth.guard';
+import { type AuthenticatedRequest, ROLES } from '../common/auth-decorators';
 
 /** ต้องรันหลัง JwtAuthGuard ซึ่งเป็นตัวใส่ request.user */
 @Injectable()

@@ -29,8 +29,8 @@ import {
   recurringItemSchema,
 } from '@expense/shared';
 import type { z } from 'zod';
-import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
+import { CurrentUserId, Roles } from '../common/auth-decorators';
 import { idParamSchema } from '../common/id-param';
 import { RecurringItemService } from './recurring-item.service';
 

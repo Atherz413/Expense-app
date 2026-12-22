@@ -5,13 +5,10 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import type { Role } from '@expense/shared';
 import type { Request } from 'express';
+import { type AuthenticatedRequest, IS_PUBLIC } from '../common/auth-decorators';
 import { PrismaService } from '../prisma/prisma.service';
 import { AccessTokenService } from './access-token.service';
-import { IS_PUBLIC } from './decorators';
-
-export type AuthenticatedRequest = Request & { user: { id: string; role: Role } };
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

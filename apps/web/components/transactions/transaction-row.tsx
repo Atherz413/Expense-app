@@ -1,5 +1,5 @@
 import { type Transaction } from '@expense/shared';
-import { AmountText } from '@/components/history/money-text';
+import { AmountText } from '@/components/common/money-text';
 import { ListRow, RowText } from '@/components/ui/list-row';
 import { RowMenu } from '@/components/ui/row-menu';
 import { transactionHref } from '@/lib/history-path';

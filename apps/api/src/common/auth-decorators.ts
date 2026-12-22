@@ -1,6 +1,9 @@
 import { createParamDecorator, type ExecutionContext, SetMetadata } from '@nestjs/common';
 import type { Role } from '@expense/shared';
-import type { AuthenticatedRequest } from './jwt-auth.guard';
+import type { Request } from 'express';
+
+/** request ที่ผ่าน JwtAuthGuard แล้ว */
+export type AuthenticatedRequest = Request & { user: { id: string; role: Role } };
 
 export const IS_PUBLIC = 'auth:isPublic';
 export const ROLES = 'auth:roles';

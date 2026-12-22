@@ -9,8 +9,8 @@ import {
   pendingReceiptsSchema,
   recurringOverviewSchema,
 } from '@expense/shared';
-import { CurrentUserId, Roles } from '../auth/decorators';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
+import { CurrentUserId, Roles } from '../common/auth-decorators';
 import { DashboardService } from './dashboard.service';
 
 const INVALID_MONTH = { 400: 'เดือนไม่ถูกต้อง (รูปแบบ YYYY-MM)' };
