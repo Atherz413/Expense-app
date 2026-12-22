@@ -6,14 +6,15 @@ import './globals.css';
 
 // design-system ข้อ 2.1: เปลี่ยนฟอนต์ที่นี่ที่เดียว
 const bangers = Bangers({ weight: '400', subsets: ['latin'], variable: '--font-bangers' });
+// โหลดเฉพาะน้ำหนักที่หน้าจอใช้จริง (วัดจาก computed style ทุกหน้า 22 Dec 2026) + subset ไทย / ละติน
 const kanit = Kanit({
-  // Stitch ใช้ 500 (ป้าย 12 px), 600 (หัวข้อ / ยอด), 700 (ยอดใหญ่ / วันที่บน Home) / 800 ยังใช้ในหน้า Auth
-  weight: ['500', '600', '700', '800'],
+  // 500 ป้าย 12 px / 600 หัวข้อ ยอด label / 700 ยอดใหญ่ วันที่บน Home หัวข้อ dialog
+  weight: ['500', '600', '700'],
   subsets: ['thai', 'latin'],
   variable: '--font-kanit',
 });
 const plexThai = IBM_Plex_Sans_Thai({
-  // 500 = chip ตัวกรอง (Stitch label-sm)
+  // 400 เนื้อความ / 500 chip ตัวกรอง "(ไม่บังคับ)" ตัวนับ (Stitch label-sm) / 600 หัวกลุ่มใน dialog กรองหมวด วันนี้ในปฏิทิน
   weight: ['400', '500', '600'],
   subsets: ['thai', 'latin'],
   variable: '--font-plex-thai',

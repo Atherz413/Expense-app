@@ -18,7 +18,7 @@ export function TemporaryAccountPage({ title, children }: { title: string; child
 
   return (
     <main className="mx-auto flex min-h-dvh max-w-120 flex-col justify-center gap-4 p-4">
-      <h1 className="font-heading text-2xl font-extrabold">{title}</h1>
+      <h1 className="font-heading text-headline-lg font-bold">{title}</h1>
       <Card>
         {me.isPending && <div aria-label="กำลังโหลด" className="h-12 animate-pulse bg-muted" />}
         {me.isError && (

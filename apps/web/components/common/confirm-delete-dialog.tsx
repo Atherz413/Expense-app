@@ -19,6 +19,8 @@ type ConfirmDeleteDialogProps = {
   disabled?: boolean;
   /** สำเร็จแล้ว dialog ปิดเอง ไม่สำเร็จแสดง toast และยังเปิดอยู่ */
   onConfirm: () => Promise<void>;
+  /** ปุ่มกว้างเท่ากัน (Stitch ยืนยันลบรายการ) */
+  evenButtons?: boolean;
 };
 
 /** ใช้กับการลบทุกอย่าง (design-system ข้อ 5.4 #5) */
@@ -30,6 +32,7 @@ export function ConfirmDeleteDialog({
   confirmLabel,
   disabled,
   onConfirm,
+  evenButtons,
 }: ConfirmDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -48,7 +51,7 @@ export function ConfirmDeleteDialog({
   return (
     <Dialog open={open} onClose={onClose} title={title} locked={isDeleting}>
       <div className="mt-1 text-sm break-words text-ink-secondary">{description}</div>
-      <DialogActions>
+      <DialogActions even={evenButtons}>
         <Button variant="secondary" disabled={isDeleting} onClick={onClose}>
           ยกเลิก
         </Button>

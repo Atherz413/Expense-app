@@ -104,6 +104,8 @@
   --shadow-hard-xs: 2px 2px 0 var(--navy-950);
   --shadow-hard-sm: 3px 3px 0 var(--navy-950);
   --shadow-hard-lg: 4px 4px 0 var(--navy-950);
+  /* focus ของช่องกรอก = Stitch focus-hard-ring (design-system 8.5 #2) */
+  --shadow-hard-teal: 3px 3px 0 var(--teal-500);
 
   /* ขนาดตัวอักษรของ Stitch ที่ Tailwind ไม่มี (design-system 8) / text-xs = 12/16, text-sm = 14/20 ตรงอยู่แล้ว */
   --text-title: 1rem;

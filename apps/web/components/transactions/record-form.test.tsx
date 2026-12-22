@@ -152,7 +152,7 @@ describe('category', () => {
 });
 
 describe('channel', () => {
-  const channelField = () => screen.getByLabelText('ช่องทางจ่าย');
+  const channelField = () => screen.getByLabelText('ช่องทางชำระเงิน');
 
   test('can be chosen and cleared again', async () => {
     show();
@@ -234,7 +234,7 @@ test('focusing the amount does not change it, so a new amount replaces the old o
 
 test('counts the note and stops at 200 characters', async () => {
   show();
-  await userEvent.click(screen.getByLabelText('หมายเหตุ'));
+  await userEvent.click(screen.getByLabelText('บันทึกช่วยจำ'));
   await userEvent.paste('ก'.repeat(201));
   expect(screen.getByText('201 / 200')).toBeTruthy();
   await save();

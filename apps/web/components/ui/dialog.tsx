@@ -3,6 +3,7 @@
 import { X } from 'lucide-react';
 import { Dialog as RadixDialog } from 'radix-ui';
 import { type ReactNode, useState } from 'react';
+import { cn } from '@/lib/utils';
 import { Button } from './button';
 
 type DialogProps = {
@@ -16,7 +17,7 @@ type DialogProps = {
   children: ReactNode;
 };
 
-/** กรอบของทุก dialog (design-system ข้อ 5.4 #5) */
+/** กรอบของทุก dialog (design-system ข้อ 5.4 #5, 8.5 #6–#8) */
 export function Dialog({ open, onClose, locked = false, ...content }: DialogProps) {
   return (
     <RadixDialog.Root open={open} onOpenChange={(isOpen) => !isOpen && !locked && onClose()}>
@@ -49,21 +50,24 @@ function DialogContent({
         // ปิด toast ไม่ใช่การแตะนอก dialog
         if ((event.target as Element).closest('[data-sonner-toaster]')) event.preventDefault();
       }}
-      className="w-full max-w-100 rounded-md border-2 border-ink bg-card text-card-foreground shadow-hard-lg outline-none"
+      // Stitch: กว้างไม่เกิน 384 ขอบ 2 มุม 4 เงา 3 px
+      className="w-full max-w-sm rounded-md border-2 border-ink bg-card text-card-foreground shadow-hard-sm outline-none"
     >
       {variant === 'list' ? (
         <>
-          <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-sm border-b-2 border-ink bg-card py-1 pr-1 pl-4">
-            <DialogTitle>{title}</DialogTitle>
+          {/* Stitch: หัวพื้น paper `px 16 / py 12` เส้นล่าง 2 / หัวข้อ Kanit 600 18 / 24 / ✕ 16 ในพื้นที่กด 44 */}
+          <div className="sticky top-0 z-10 flex items-center justify-between rounded-t-sm border-b-2 border-ink bg-paper py-3 pr-2 pl-4">
+            <DialogTitle className="text-headline font-semibold">{title}</DialogTitle>
             <Button variant="icon" aria-label="ปิด" onClick={onClose}>
-              <X aria-hidden className="size-5" />
+              <X aria-hidden className="size-4" strokeWidth={2.5} />
             </Button>
           </div>
           {children}
         </>
       ) : (
-        <div className="p-5">
-          <DialogTitle>{title}</DialogTitle>
+        // Stitch: `p 24` หัวข้อ Kanit 700 20 / 26
+        <div className="p-6">
+          <DialogTitle className="text-headline-lg font-bold">{title}</DialogTitle>
           {children}
         </div>
       )}
@@ -79,13 +83,31 @@ function focusTextFieldOrDialog(event: Event) {
   dialog.focus();
 }
 
-const DialogTitle = ({ children }: { children: ReactNode }) => (
-  <RadixDialog.Title className="font-heading text-xl leading-snug font-semibold break-words">
+const DialogTitle = ({ children, className }: { children: ReactNode; className: string }) => (
+  <RadixDialog.Title className={cn('font-heading break-words', className)}>
     {children}
   </RadixDialog.Title>
 );
 
-/** ปุ่มยกเลิกซ้าย ปุ่มยืนยันขวา */
-export function DialogActions({ children }: { children: ReactNode }) {
-  return <div className="mt-5 flex items-center gap-3 [&>*:last-child]:flex-1">{children}</div>;
+type DialogActionsProps = {
+  /** กว้างเท่ากัน (Stitch ยืนยันลบรายการ) / ไม่ใส่ = ปุ่มขวากว้างกว่า 1.45 เท่า (Stitch เพิ่มหมวด / ลบหมวด) */
+  even?: boolean;
+  /** ใน form ที่มีระยะ 16 อยู่แล้วใช้ "mt-1" */
+  className?: string;
+  children: ReactNode;
+};
+
+/** ปุ่มยกเลิกซ้าย ปุ่มยืนยันขวา / Stitch: ห่างเนื้อหา 20 ระหว่างปุ่ม 12 ปุ่มสูง 44 */
+export function DialogActions({ even, className, children }: DialogActionsProps) {
+  return (
+    <div
+      className={cn(
+        'mt-5 grid items-center gap-3 [&>button]:h-11',
+        even ? 'grid-cols-2' : 'grid-cols-[1fr_1.45fr]',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import type { Category, TransactionType } from '@expense/shared';
-import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { ErrorState } from '@/components/common/error-state';
 import { Button } from '@/components/ui/button';
@@ -24,18 +23,19 @@ export function CategoryList() {
 
   return (
     <>
+      {/* Stitch เขียน "+" เป็นตัวอักษร ไม่ใช่ไอคอน */}
       <Button onClick={() => setDialog({ kind: 'add' })}>
-        <Plus aria-hidden className="size-5" />
+        <span aria-hidden className="-mr-1">
+          +
+        </span>
         เพิ่มหมวด
       </Button>
       <SegmentedToggle label="ประเภท" options={TYPE_OPTIONS} value={type} onChange={setType} />
 
       {categories.data ? (
         groupsOf(categories.data, type).map((group) => (
-          <section key={group.title} aria-label={group.title}>
-            <h2 className="mb-2 font-heading text-[17px] leading-normal font-semibold">
-              {group.title}
-            </h2>
+          <section key={group.title} aria-label={group.title} className="flex flex-col gap-2">
+            <GroupHeading>{group.title}</GroupHeading>
             <ListCard>
               {group.categories.map((category) => (
                 <CategoryRow
@@ -49,14 +49,24 @@ export function CategoryList() {
           </section>
         ))
       ) : categories.isError ? (
-        <ErrorState
-          description="ไม่สามารถดึงรายการหมวดได้ กรุณาลองใหม่อีกครั้ง"
-          onRetry={() => void categories.refetch()}
-        />
+        // การ์ดเดียวกลางพื้นที่ที่เหลือ (Stitch Categories — Error)
+        <div className="flex flex-1 flex-col justify-center py-6">
+          <ErrorState
+            description="ไม่สามารถดึงรายการหมวดได้ กรุณาลองใหม่อีกครั้ง"
+            onRetry={() => void categories.refetch()}
+          />
+        </div>
       ) : (
-        <Loading className="flex flex-col gap-6">
-          <ListCardSkeleton rows={4} />
-          <ListCardSkeleton rows={5} />
+        // Stitch Categories — Loading: หัวกลุ่มแสดงจริง เฉพาะแถวเป็น skeleton
+        <Loading className="flex flex-col gap-4">
+          {(type === 'EXPENSE' ? COST_TYPE_OPTIONS : [{ label: 'รายรับ', value: 'INCOME' }]).map(
+            ({ label }, index) => (
+              <section key={label} className="flex flex-col gap-2">
+                <GroupHeading>{label}</GroupHeading>
+                <ListCardSkeleton rows={index === 0 ? 4 : 5} />
+              </section>
+            ),
+          )}
         </Loading>
       )}
 
@@ -78,6 +88,14 @@ export function CategoryList() {
   );
 }
 
+/** Stitch: หัวกลุ่ม Kanit 600 16 / 22 `px 4` ห่างการ์ด 8 */
+const GroupHeading = ({ children }: { children: string }) => (
+  <h2 className="px-1 font-heading text-title font-semibold">{children}</h2>
+);
+
+/** Stitch: ชื่อในแถว Kanit 600 16 / 22 (ใช้กับหน้าช่องทางจ่ายด้วย) */
+export const ROW_NAME_CLASS = 'min-w-0 font-heading text-title font-semibold break-words';
+
 type CategoryRowProps = { category: Category; onEdit: () => void; onDelete: () => void };
 
 /** "ไม่ระบุหมวด" แก้และลบไม่ได้ จึงแตะไม่ได้และไม่มีเมนู (spec ข้อ 8) */
@@ -88,7 +106,7 @@ function CategoryRow({ category, onEdit, onDelete }: CategoryRowProps) {
       onPress={isProtected ? undefined : onEdit}
       menu={!isProtected && <RowMenu label={name} onEdit={onEdit} onDelete={onDelete} />}
     >
-      <span className="min-w-0 font-semibold break-words">{name}</span>
+      <span className={ROW_NAME_CLASS}>{name}</span>
     </ListRow>
   );
 }

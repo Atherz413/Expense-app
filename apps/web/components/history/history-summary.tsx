@@ -23,7 +23,7 @@ export function HistorySummary({
   onRetry?: () => void;
 }) {
   if (onRetry) {
-    // 🔍 รีวิว: Stitch ไม่มี frame ยอดรวมโหลดไม่สำเร็จแต่รายการโหลดได้ — ทำเป็นการ์ดเล็กในที่เดิม (spec 11.1 ทุกส่วนมี error state)
+    // Stitch ไม่มี frame ยอดรวมโหลดไม่สำเร็จแต่รายการโหลดได้ — การ์ดเล็กในที่เดิม (spec 11.1 ทุกส่วนมี error state / ผู้ใช้รับ 22 Dec 2026)
     return (
       <Card role="alert" className="flex items-center justify-between gap-3 p-3">
         <p className="text-sm">โหลดยอดรวมไม่สำเร็จ</p>

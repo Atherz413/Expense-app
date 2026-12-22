@@ -1,7 +1,7 @@
 /**
  * พื้นหลัง Home ตาม Stitch (design-system 8.4 #1): ครึ่งบนพื้น navy-950 + จุด halftone เล็ก / แถบเฉียงอยู่ครึ่งล่าง
  * พิกัดในกรอบ 360 × 800 ยืดตามจอมือถือ / desktop ยังใช้ภาพจาก Figma เดิม
- * 🔍 รีวิว: Stitch ไม่มี frame desktop ของ Home — ยืดลายนี้เต็มจอกว้างจุดจะกลายเป็นวงรี จึงใช้ bg-desktop.svg ต่อ
+ * Stitch ไม่มี frame desktop ของ Home — ยืดลายนี้เต็มจอกว้างจุดจะกลายเป็นวงรี จึงใช้ bg-desktop.svg ต่อ (ผู้ใช้รับ 22 Dec 2026)
  */
 export function HomeBackground() {
   return (
