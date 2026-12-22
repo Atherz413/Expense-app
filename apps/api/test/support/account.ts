@@ -48,6 +48,10 @@ async function authenticate(
 export const signUpUser = (app: NestExpressApplication, email = 'min@mail.com') =>
   authenticate(app, '/auth/sign-up', { name: 'มิน', email, password });
 
+/** ใช้หลังเลื่อนวัน: access token อายุ 15 นาทีหมดไปแล้ว */
+export const loginUser = (app: NestExpressApplication, email = 'min@mail.com') =>
+  authenticate(app, '/auth/login', { email, password });
+
 export async function loginAdmin(app: NestExpressApplication): Promise<Account> {
   const email = 'admin@mail.com';
   await seedAdmin(app.get(PrismaService), { name: 'Admin', email, password });

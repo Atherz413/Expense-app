@@ -30,7 +30,20 @@ export const calendarDateSchema = z.iso
   .refine((date) => date >= EARLIEST_DATE, { error: 'วันที่ไม่ถูกต้อง', abort: true })
   .meta({ example: '2026-12-21' });
 
-export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTHS = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
 
 /** "2026-12-09" → "9 Dec 2026" (spec ข้อ 11.1) */
 export function formatDate(date: string): string {

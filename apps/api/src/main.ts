@@ -5,6 +5,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 import type { Env } from './config/env';
+import { RecurringCron } from './recurring/recurring-cron';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -12,6 +13,8 @@ async function bootstrap() {
   app.enableShutdownHooks();
   const config = app.get<ConfigService<Env, true>>(ConfigService);
   await app.listen(config.get('PORT', { infer: true }));
+  // ตามเก็บรอบที่ตกหล่นตอน server หลับ เปิดรับ request แล้วจึงไม่ขวางการเริ่ม และ run() จับ error เอง (spec ข้อ 10 F2)
+  void app.get(RecurringCron).run();
 }
 
 void bootstrap();

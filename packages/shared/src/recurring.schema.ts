@@ -102,7 +102,9 @@ export type RecurringItem = z.infer<typeof recurringItemSchema>;
 
 const dueDateSchema = z.string().meta({ example: '2026-12-15' });
 
-export const recurringItemDetailSchema = recurringItemSchema.extend({
+const templateSchema = recurringItemSchema.omit({ nextDueDate: true, status: true });
+
+export const recurringItemDetailSchema = templateSchema.extend({
   category: transactionCategorySchema,
   paymentChannel: paymentChannelSchema.nullable(),
   /** รอบที่ยังไม่จบ เก่าสุดก่อน */

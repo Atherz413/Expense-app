@@ -32,6 +32,4 @@ const twoDigits = (value: number) => String(value).padStart(2, '0');
 
 /** "ทุกเดือน วันที่ 15" / "ทุกปี 15 Dec" */
 export const describeCycle = ({ cycle, dueDay, dueMonth }: RecurrenceRule): string =>
-  cycle === 'YEARLY'
-    ? `ทุกปี ${dueDay} ${MONTHS[(dueMonth ?? 1) - 1]}`
-    : `ทุกเดือน วันที่ ${dueDay}`;
+  cycle === 'YEARLY' ? `ทุกปี ${dueDay} ${MONTHS[(dueMonth ?? 1) - 1]}` : `ทุกเดือน วันที่ ${dueDay}`;

@@ -33,9 +33,9 @@ test('a yearly item needs a month, a monthly item never keeps one', () => {
     message: 'กรุณาเลือกเดือน',
   });
   expect(recurringItemInputSchema.parse({ ...input, dueMonth: 3 }).dueMonth).toBeNull();
-  expect(
-    recurringItemInputSchema.parse({ ...input, cycle: 'YEARLY', dueMonth: 3 }).dueMonth,
-  ).toBe(3);
+  expect(recurringItemInputSchema.parse({ ...input, cycle: 'YEARLY', dueMonth: 3 }).dueMonth).toBe(
+    3,
+  );
 });
 
 test.each([
