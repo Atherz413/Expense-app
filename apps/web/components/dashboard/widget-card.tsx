@@ -1,10 +1,10 @@
 import { TriangleAlert } from 'lucide-react';
-import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { IconBox } from '@/components/common/icon-box';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
+import { SmallLink } from '@/components/ui/small-link';
 import { cn } from '@/lib/utils';
 
 type WidgetCardProps = {
@@ -44,23 +44,12 @@ export function WidgetCard({
         <>
           <div className={cn('flex items-center justify-between gap-3', gap === 'sm' && 'pb-1')}>
             <h2 className="font-heading text-headline font-semibold">{title}</h2>
-            {viewAllHref && <ViewAllLink href={viewAllHref} />}
+            {viewAllHref && <SmallLink href={viewAllHref}>ดูทั้งหมด</SmallLink>}
           </div>
           {children}
         </>
       )}
     </Card>
-  );
-}
-
-function ViewAllLink({ href }: { href: string }) {
-  return (
-    <Link
-      href={href}
-      className="relative shrink-0 font-heading text-xs font-medium text-primary underline underline-offset-2 after:absolute after:-inset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-    >
-      ดูทั้งหมด
-    </Link>
   );
 }
 

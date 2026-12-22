@@ -1,11 +1,15 @@
 'use client';
 
 import { formatDate, formatMoney, type OccurrenceRow, WIDGET_ROW_LIMIT } from '@expense/shared';
+import { useState } from 'react';
+import { NotChargedDialog } from '@/components/recurring/not-charged-dialog';
+import { RoundBadge } from '@/components/recurring/recurring-badges';
+import { Button } from '@/components/ui/button';
 import { ListRow, RowText } from '@/components/ui/list-row';
 import { Skeleton } from '@/components/ui/skeleton';
-import { StatusBadge } from '@/components/ui/status-badge';
 import { useRecurringOverview } from '@/lib/api/dashboard';
 import { RECURRING_PATH } from '@/lib/nav-items';
+import { recurringItemHref } from '@/lib/recurring-path';
 import { cn } from '@/lib/utils';
 import { WidgetCard, WidgetEmpty, WidgetError } from './widget-card';
 
@@ -17,24 +21,21 @@ const GROUPS: {
   title: string;
   titleClass: string;
   detail: (row: OccurrenceRow) => string;
-  badge?: { tone: 'danger' | 'info'; label: string };
 }[] = [
   {
     key: 'overdue',
     title: 'เลยกำหนด',
     titleClass: 'text-danger-strong',
     detail: (row) => `${formatMoney(row.amount)} · ${formatDate(row.dueDate)}`,
-    badge: { tone: 'danger', label: 'เลยกำหนด' },
   },
   {
     key: 'dueSoon',
     title: 'ครบกำหนดใน 7 วัน',
     titleClass: 'text-ink-secondary',
     detail: (row) => formatDate(row.dueDate),
-    badge: { tone: 'info', label: 'รอครบกำหนด' },
   },
   {
-    // ปุ่ม "ไม่ได้ตัด" มาใน Phase 4 ตอนนี้เว้นที่ว่างไว้ ไม่ใส่ป้ายแทน (spec v2.39)
+    // ท้ายแถวเป็นปุ่ม "ไม่ได้ตัด" ไม่มีป้ายสถานะ (Stitch, spec v2.39)
     key: 'recentAuto',
     title: 'ระบบลงให้ล่าสุด',
     titleClass: 'text-ink-secondary',
@@ -48,6 +49,7 @@ const GROUPS: {
  */
 export function RecurringWidget({ className }: { className?: string }) {
   const overview = useRecurringOverview();
+  const [notCharged, setNotCharged] = useState<OccurrenceRow | null>(null);
   const data = overview.data;
   if (overview.isPending) {
     return (
@@ -91,17 +93,36 @@ export function RecurringWidget({ className }: { className?: string }) {
               {group.title}
             </h3>
             <ul className="divide-y divide-border">
-              {data[group.key].items.map((row) => (
-                <ListRow key={row.id} variant="widget" href={RECURRING_PATH}>
-                  <RowText title={row.name} detail={group.detail(row)} />
-                  {group.badge && (
-                    <StatusBadge tone={group.badge.tone}>{group.badge.label}</StatusBadge>
-                  )}
-                </ListRow>
-              ))}
+              {data[group.key].items.map((row) => {
+                const isUndoable = group.key === 'recentAuto';
+                return (
+                  <ListRow
+                    key={row.id}
+                    variant="widget"
+                    href={recurringItemHref(row.recurringItemId)}
+                    menu={
+                      isUndoable && (
+                        <Button variant="small" onClick={() => setNotCharged(row)}>
+                          ไม่ได้ตัด
+                        </Button>
+                      )
+                    }
+                  >
+                    <RowText title={row.name} detail={group.detail(row)} />
+                    {!isUndoable && <RoundBadge status={row.status} />}
+                  </ListRow>
+                );
+              })}
             </ul>
           </section>
         ))
+      )}
+      {notCharged && (
+        <NotChargedDialog
+          name={notCharged.name}
+          round={notCharged}
+          onClose={() => setNotCharged(null)}
+        />
       )}
     </WidgetCard>
   );

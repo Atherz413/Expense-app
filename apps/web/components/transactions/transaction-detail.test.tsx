@@ -1,5 +1,5 @@
 import type { Transaction } from '@expense/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { api, apiError, renderPage, replyToGet, testId } from '@/test/api';
@@ -19,6 +19,7 @@ const saved: Transaction = {
   date: '2026-12-09',
   note: 'ชานม',
   source: 'MANUAL',
+  recurringItemId: null,
   category: meal,
   paymentChannel: null,
 };
@@ -60,6 +61,18 @@ test.each([
   expect((await screen.findByText(/แหล่งที่มา/)).textContent).toBe(`แหล่งที่มา: ${label}`);
   const isLocked = source === 'RECURRING';
   expect(screen.getByRole<HTMLInputElement>('radio', { name: 'รายรับ' }).disabled).toBe(isLocked);
+});
+
+test('a recurring payment links to its recurring item, unless that item is deleted', async () => {
+  const linkName = 'ดูรายการประจำ';
+  show({ ...saved, source: 'RECURRING', recurringItemId: testId(90) });
+  expect((await screen.findByRole('link', { name: linkName })).getAttribute('href')).toBe(
+    `/recurring/${testId(90)}`,
+  );
+  cleanup();
+  show({ ...saved, source: 'RECURRING', recurringItemId: null });
+  await screen.findByText(/แหล่งที่มา/);
+  expect(screen.queryByRole('link', { name: linkName })).toBeNull();
 });
 
 test('a transaction in uncategorized can be saved without choosing a new category', async () => {

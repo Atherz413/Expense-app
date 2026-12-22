@@ -92,6 +92,7 @@ describe('create', () => {
       source: 'MANUAL',
       category: { id: snackId, name: 'ขนม', isProtected: false },
       paymentChannel: { id: channelId, name: 'KBank' },
+      recurringItemId: null,
     });
     expect(parse(await user.api.get(`/transactions/${created.id}`))).toEqual(created);
   });

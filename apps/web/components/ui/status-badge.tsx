@@ -7,6 +7,8 @@ const TONE = {
   danger: 'border-ink bg-danger-vivid text-ink',
   success: 'border-ink bg-success-vivid text-ink',
   neutral: 'border-ink bg-neutral text-neutral-foreground',
+  /** ไม่ใช่สถานะ เช่น โหมดของรายการประจำ */
+  outline: 'border-primary bg-card text-primary',
 } as const;
 
 export type StatusTone = keyof typeof TONE;

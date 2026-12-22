@@ -12,10 +12,11 @@ type DateFieldProps = {
   value: string;
   onChange: (date: string) => void;
   error?: string;
+  compact?: boolean;
 };
 
 /** เลือกได้ไม่เกินวันนี้ตามเวลาไทย */
-export function DateField({ label, value, onChange, error }: DateFieldProps) {
+export function DateField({ label, value, onChange, error, compact }: DateFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -27,6 +28,7 @@ export function DateField({ label, value, onChange, error }: DateFieldProps) {
         valueClassName="font-heading font-semibold tabular-nums"
         onOpen={() => setIsOpen(true)}
         error={error}
+        compact={compact}
       />
       <Dialog open={isOpen} onClose={() => setIsOpen(false)} title="เลือกวันที่" variant="list">
         <Calendar

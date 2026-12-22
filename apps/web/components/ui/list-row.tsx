@@ -17,15 +17,25 @@ type ListRowProps = {
   menu?: ReactNode;
   /** card = แถวในการ์ดรายการ px 12 py 12 / widget = แถวใน widget ของสรุปภาพรวม py 8 ชิดขอบใน padding การ์ด */
   variant?: 'card' | 'widget';
+  /** ให้เนื้อหาชิดบนเมื่อ menu สูงกว่าเนื้อหา */
+  alignTop?: boolean;
 };
 
 const PADDING = { card: 'py-3 pl-3', widget: 'py-2' };
 const MENU_GAP = { card: 'pr-3', widget: '' };
 
 /** แถวรายการ (design-system 5.3 #2, 8.1 #8) */
-export function ListRow({ children, href, onPress, menu, variant = 'card' }: ListRowProps) {
+export function ListRow({
+  children,
+  href,
+  onPress,
+  menu,
+  variant = 'card',
+  alignTop,
+}: ListRowProps) {
   const rowClass = cn(
-    'flex min-h-12 min-w-0 flex-1 items-center gap-2 text-left',
+    'flex min-h-12 min-w-0 flex-1 gap-2 text-left',
+    alignTop ? 'items-start' : 'items-center',
     PADDING[variant],
     !menu && variant === 'card' && 'pr-3',
   );
@@ -35,7 +45,9 @@ export function ListRow({ children, href, onPress, menu, variant = 'card' }: Lis
     'focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-ink',
   );
   return (
-    <li className={cn('flex min-w-0 items-center gap-2', menu && MENU_GAP[variant])}>
+    <li
+      className={cn('flex min-w-0 gap-2', !alignTop && 'items-center', menu && MENU_GAP[variant])}
+    >
       {href ? (
         <Link href={href} className={pressableClass}>
           {children}

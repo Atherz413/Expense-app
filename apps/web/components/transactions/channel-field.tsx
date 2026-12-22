@@ -13,9 +13,11 @@ type ChannelFieldProps = {
   error?: string;
   /** ช่องทางเดิมของรายการที่กำลังแก้ ใช้แสดงชื่อระหว่างที่ยังโหลดไม่เสร็จ */
   current?: PaymentChannel;
+  /** ใน dialog บันทึกการจ่าย: ไม่มี "(ไม่บังคับ)" ตาม Stitch (design-system 8.6 #10) */
+  compact?: boolean;
 };
 
-export function ChannelField({ value, onChange, error, current }: ChannelFieldProps) {
+export function ChannelField({ value, onChange, error, current, compact }: ChannelFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const channels = useChannels();
   const chosen = [...(channels.data ?? []), ...(current ? [current] : [])].find(
@@ -25,7 +27,8 @@ export function ChannelField({ value, onChange, error, current }: ChannelFieldPr
     <>
       <PickerField
         label="ช่องทางชำระเงิน"
-        optional
+        optional={!compact}
+        compact={compact}
         icon={Wallet}
         endIcon={ChevronDown}
         value={chosen?.name ?? 'ไม่ระบุ'}

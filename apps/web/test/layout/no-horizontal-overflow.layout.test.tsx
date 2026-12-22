@@ -3,10 +3,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 import { DashboardView } from '@/components/dashboard/dashboard-view';
 import { HistoryView } from '@/components/history/history-view';
 import { HomeScreen } from '@/components/home/home-screen';
 import { PageShell } from '@/components/layout/page-shell';
+import { NewRecurring } from '@/components/recurring/new-recurring';
+import { RecurringDetail } from '@/components/recurring/recurring-detail';
+import { RecurringList } from '@/components/recurring/recurring-list';
 import { defaultFilters } from '@/lib/history-path';
 
 const { get } = vi.hoisted(() => ({ get: vi.fn() }));
@@ -25,6 +29,7 @@ const transaction = (number: number) => ({
   date: '2026-12-11',
   note: LONG,
   source: 'MANUAL',
+  recurringItemId: null,
   category: { id: id(100), name: 'ของขวัญ & ทำบุญ', isProtected: false },
   paymentChannel: { id: id(50), name: 'บัตรเครดิตกรุงไทยสะสมแต้ม' },
 });
@@ -37,6 +42,39 @@ const occurrence = (number: number, status: string) => ({
   mode: status === 'PAID' ? 'AUTO' : 'REMIND',
   status,
 });
+
+/** ยาวสุดที่ตั้งได้ (50 ตัวอักษร) แบบไม่มีช่องให้ตัดบรรทัด */
+const LONGEST_NAME = 'W'.repeat(50);
+const recurringItem = (number: number, status: string) => ({
+  id: id(number),
+  name: number % 2 ? LONGEST_NAME : 'ค่าส่วนกลางคอนโดและค่าที่จอดรถเพิ่มเติมรายปีของบ้าน',
+  amount: '9999999.99',
+  cycle: 'YEARLY',
+  dueDay: 31,
+  dueMonth: 12,
+  mode: 'AUTO',
+  nextDueDate: '2027-12-31',
+  status,
+});
+const recurringDetail = {
+  ...recurringItem(1, 'OVERDUE'),
+  category: { id: id(100), name: 'ของขวัญ & ทำบุญ', isProtected: false },
+  paymentChannel: null,
+  openRounds: [
+    { id: id(11), dueDate: '2025-12-31', status: 'OVERDUE' },
+    { id: id(12), dueDate: '2026-12-31', status: 'UPCOMING' },
+  ],
+  history: [
+    {
+      id: id(13),
+      dueDate: '2024-12-31',
+      status: 'PAID',
+      amount: '9999999.99',
+      transactionId: id(1),
+    },
+    { id: id(14), dueDate: '2023-12-31', status: 'SKIPPED', amount: null, transactionId: null },
+  ],
+};
 
 /** ข้อมูลที่ยาวและยอดใหญ่สุดที่เป็นไปได้ เพื่อหาจุดที่ดันหน้าให้กว้างเกินจอ */
 const REPLIES: Record<string, unknown> = {
@@ -74,6 +112,15 @@ const REPLIES: Record<string, unknown> = {
   '/dashboard/badges': { overdueRecurring: 120, pendingReceipts: 120 },
   '/transactions': { data: [1, 2, 3, 4, 5].map(transaction), total: 100, totalPages: 5 },
   '/transactions/summary': { income: '9999999.99', expense: '9999999.99', net: '-9999999.99' },
+  '/recurring-items': {
+    data: ['UPCOMING', 'PAID', 'OVERDUE', 'SKIPPED'].map((status, index) =>
+      recurringItem(index + 1, status),
+    ),
+    total: 100,
+    totalPages: 5,
+  },
+  [`/recurring-items/${id(1)}`]: recurringDetail,
+  '/categories/frequent': [],
   '/categories': [],
   '/payment-channels': [],
 };
@@ -116,6 +163,64 @@ test('History fits 360 px with long notes and biggest totals', async () => {
     </PageShell>,
   );
   await expectNoOverflow('หน้า 1 จาก 5');
+});
+
+test('Recurring list fits 360 px with the longest names', async () => {
+  show(
+    <PageShell title="รายการประจำ" width="list" back={{ href: '/home', icon: 'back' }}>
+      <RecurringList page={1} />
+    </PageShell>,
+  );
+  await expectNoOverflow('หน้า 1 จาก 5');
+});
+
+test('Recurring detail and its dialogs fit 360 px with the longest name', async () => {
+  show(
+    <PageShell
+      title="รายละเอียดรายการประจำ"
+      width="form"
+      back={{ href: '/recurring', icon: 'back' }}
+    >
+      <RecurringDetail id={id(1)} />
+    </PageShell>,
+  );
+  await expectNoOverflow('ประวัติรอบที่ผ่านมา');
+  // ปุ่มเล็กเห็นสูง 28 แต่กดได้ 44 (design-system 8.6 #6)
+  const small = [...document.querySelectorAll('button')].find((b) => b.textContent === 'ไม่ได้ตัด');
+  if (!small) throw new Error('ต้องมีปุ่มไม่ได้ตัด');
+  expect(small.getBoundingClientRect().height).toBe(28);
+  expect(parseFloat(getComputedStyle(small, '::after').height)).toBeGreaterThanOrEqual(44);
+  for (const name of ['จ่ายแล้ว', 'ข้ามรอบนี้', 'ไม่ได้ตัด', 'ลบรายการประจำ']) {
+    await userEvent.click(page.getByRole('button', { name }).first());
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.scrollWidth).toBeLessThanOrEqual(dialog?.clientWidth ?? 0);
+    expect(dialog?.getBoundingClientRect().right).toBeLessThanOrEqual(344.5);
+    await userEvent.click(page.getByRole('button', { name: 'ยกเลิก' }));
+  }
+});
+
+// design-system 8.6 #8: ช่องวันที่กดได้อย่างน้อย 44 × 44 ที่จอ 360
+test('Recurring form fits 360 px and every day cell is at least 44 px', async () => {
+  show(
+    <PageShell title="เพิ่มรายการประจำ" width="form" back={{ href: '/recurring', icon: 'close' }}>
+      <NewRecurring />
+    </PageShell>,
+  );
+  await userEvent.click(page.getByText('ทุกปี'));
+  await expectNoOverflow('เลือกเดือน');
+  for (const text of ['เลือกเดือน', 'เลือกวันที่']) {
+    const value = page.getByText(text).element();
+    expect(value.scrollWidth, text).toBeLessThanOrEqual(value.clientWidth);
+  }
+  await userEvent.click(page.getByText('เลือกวันที่'));
+  const cells = [...document.querySelectorAll('[role="dialog"] button[aria-pressed]')];
+  expect(cells).toHaveLength(31);
+  for (const cell of cells) {
+    const box = cell.getBoundingClientRect();
+    expect(box.width).toBeGreaterThanOrEqual(43.99);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.right).toBeLessThanOrEqual(344);
+  }
 });
 
 test('Home fits 360 px', async () => {

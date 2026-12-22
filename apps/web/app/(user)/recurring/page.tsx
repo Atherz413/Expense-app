@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/components/common/coming-soon';
 import { PageShell } from '@/components/layout/page-shell';
+import { RecurringList } from '@/components/recurring/recurring-list';
+import { readPage } from '@/lib/history-path';
+import { HOME_PATH } from '@/lib/nav-items';
 
 export const metadata: Metadata = { title: 'รายการประจำ' };
 
-// หน้าชั่วคราวจนถึง Phase 4 (spec v2.38)
-export default function RecurringPage() {
+export default async function RecurringPage({ searchParams }: PageProps<'/recurring'>) {
+  const { page } = await searchParams;
   return (
-    <PageShell title="รายการประจำ" width="list" back={{ href: '/home', icon: 'back' }}>
-      <ComingSoon description="ตั้งรายการที่จ่ายทุกเดือนหรือทุกปีได้ที่หน้านี้" />
+    <PageShell title="รายการประจำ" width="list" back={{ href: HOME_PATH, icon: 'back' }}>
+      <RecurringList page={readPage(page)} />
     </PageShell>
   );
 }

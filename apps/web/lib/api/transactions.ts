@@ -72,6 +72,8 @@ export function useDeleteTransaction() {
 function refreshLists(queryClient: QueryClient) {
   void queryClient.invalidateQueries({ queryKey: ['transactions', 'list'] });
   void queryClient.invalidateQueries({ queryKey: ['transactions', 'summary'] });
+  // ลบหรือแก้รายการที่มาจากรายการประจำ ประวัติรอบเปลี่ยน
+  void queryClient.invalidateQueries({ queryKey: ['recurring'] });
   // ยอดใน Dashboard และหลอดบน Home
   void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
   // หมวดที่ใช้บ่อยนับจากรายการ ช่องทางและหมวดที่ error อาจถูกลบไปแล้วจากอีกเครื่อง

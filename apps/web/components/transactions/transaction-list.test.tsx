@@ -18,6 +18,7 @@ const transaction = (number: number, override: Partial<Transaction> = {}): Trans
   date: '2026-12-09',
   note: null,
   source: 'MANUAL',
+  recurringItemId: null,
   category: { id: testId(100), name: 'มื้อหลัก', isProtected: false },
   paymentChannel: null,
   ...override,
