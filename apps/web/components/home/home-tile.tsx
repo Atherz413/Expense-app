@@ -47,7 +47,11 @@ export function HomeTile({ item, badgeCount = 0 }: { item: NavItem; badgeCount?:
             className="col-start-1 row-start-1 size-8 translate-[2.5px] text-teal md:size-11"
             strokeWidth={2.4}
           />
-          <Icon className="col-start-1 row-start-1 size-8 text-ink md:size-11" strokeWidth={2.4} />
+          {/* relative: ไอคอนเงามี transform จึงถูกวาดทับไอคอนที่ไม่ได้ position — ต้อง position ตัวหลักด้วยให้อยู่บน (ตาม Stitch) */}
+          <Icon
+            className="relative col-start-1 row-start-1 size-8 text-ink md:size-11"
+            strokeWidth={2.4}
+          />
         </span>
         {badgeCount > 0 && (
           <span

@@ -122,3 +122,24 @@ test('Home fits 360 px', async () => {
   show(<HomeScreen />);
   await expectNoOverflow('10,000,000 / 10,000,000');
 });
+
+// Stitch: ไอคอนสีเข้มอยู่บน เงา teal อยู่หลัง — ไอคอนเงามี transform จึงเคยถูกวาดทับไอคอนหลัก
+test('Home tile icons draw navy on top of the teal shadow', async () => {
+  show(<HomeScreen />);
+  await expectNoOverflow('10,000,000 / 10,000,000');
+  const tiles = [...document.querySelectorAll<HTMLAnchorElement>('main a')].filter((link) =>
+    link.querySelector('svg.lucide'),
+  );
+  expect(tiles).toHaveLength(8);
+  for (const tile of tiles) {
+    const [shadow, icon] = [...tile.querySelectorAll<SVGElement>('svg.lucide')];
+    if (!shadow || !icon) throw new Error('tile ต้องมีไอคอน 2 ชั้น');
+    expect(shadow.classList.contains('text-teal')).toBe(true);
+    const box = icon.getBoundingClientRect();
+    const top = document
+      .elementsFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+      .find((element) => element.closest('svg.lucide'))
+      ?.closest('svg.lucide');
+    expect(top, tile.getAttribute('aria-label') ?? '').toBe(icon);
+  }
+});
