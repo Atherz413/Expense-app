@@ -1,7 +1,7 @@
 # Phase 4 — รายการประจำ (Recurring) — แผน
 
 > **สถานะ: ผู้ใช้ตัดสินแล้ว 22 Dec 2026** — S1–S6, Q1–Q7 = ก, D1–D15 รับตามที่แนะนำ / S7 เปลี่ยน + เงื่อนไขเพิ่ม 5 ข้อ (แก้ไว้ในแผนแล้ว)
-> Task 6 ขึ้นไปรอผู้ใช้ตอบเรื่อง HTML ใน `../Stitch_code/Recurring/` ก่อน
+> HTML ครบ 10 frame แล้ว (เพิ่ม "Recurring Detail — AUTO" 22 Dec 2026)
 > อิง: spec v2.40 ข้อ 6.2, 7, 8, 10 F2, 11 / SRS 0.3 FR-50 – FR-58 / design-system ข้อ 5, 8 / session-guide ข้อ 4, 6.3, 6.4 / erd ข้อ 3
 
 **เป้าหมาย:** ตั้งรายการประจำได้ ระบบลงบัญชี AUTO ให้เองและครบทุกรอบ, จ่าย / ข้ามรอบ REMIND ได้, แก้กลับด้วย "ไม่ได้ตัด" ได้ทั้งหน้ารายละเอียดและ widget C
@@ -34,7 +34,7 @@
 
 ไม่ขัดแต่ DS ยังไม่ได้เขียน ใช้ตาม Stitch: ไอคอน empty และบรรทัดรอบ = `repeat` (tile บน Home ยังเป็น `calendar-sync`), ยอดแม่แบบไม่มีเครื่องหมาย − (`฿419.00`)
 
-### เทียบ HTML กับภาพ (22 Dec 2026) — 🔍 รอผู้ใช้ตอบก่อนเริ่ม Task 6
+### เทียบ HTML กับภาพ (22 Dec 2026) — ผู้ใช้ตอบแล้ว 22 Dec 2026: H1 ใช้ HTML จริงที่เพิ่มมา / H2 44 / H3 48 เฉพาะฟอร์มนี้ / H4 ตาม Stitch
 
 ข้อความและส่วนประกอบตรงกับภาพทุก frame ที่มี HTML / ที่ต้องตัดสินเพิ่ม:
 
@@ -144,11 +144,11 @@ FR-57 ให้แก้ได้ทุกช่อง แต่ flow ของ 
 - [x] **Task 3 — CRUD:** `recurring-item.{controller,service}.ts`, `recurring.module.ts`
 - [x] **Task 4 — จ่าย / ข้าม / ไม่ได้ตัด:** `recurring-occurrence.{controller,service}.ts` / แยกการลบ Transaction เป็น helper ใช้ร่วมกับ `transaction.service.ts` / เพิ่ม `recurringItemId` ใน response ของ Transaction (D11)
 - [x] **Task 5 — cron:** `recurring-cron.ts` / `main.ts` เรียก 1 ครั้งหลัง `app.listen()` โดยไม่รอ (Q5) error ถูกจับในตัวงานเอง
-- [ ] **Task 6 — component กลางของเว็บ:** ปุ่มรองขนาดเล็ก (S6), ป้ายโหมด, การ์ดเลือกโหมด, dialog เลือกวัน (Q7 ช่อง ≥ 44 px ที่ 360 px + ตรวจใน test:layout), dialog ยืนยันที่ไม่ใช่การลบ / `lib/api/recurring.ts` และ invalidate ข้ามหน้า (ลบหมวด ช่องทาง หรือรายการแล้วหน้านี้ต้องโหลดใหม่)
-- [ ] **Task 7 — หน้ารายการ `/recurring`:** แทนหน้าชั่วคราว ครบ loading / empty / error / แบ่งหน้า
-- [ ] **Task 8 — ฟอร์ม `/recurring/new`, `/recurring/[id]/edit`**
-- [ ] **Task 9 — รายละเอียด `/recurring/[id]`** + dialog จ่าย / ข้าม / ไม่ได้ตัด / ลบ
-- [ ] **Task 10 — งานที่ค้างจาก Phase 3:** ปุ่ม "ไม่ได้ตัด" ใน widget C + ลิงก์แถว (D10) / ตรวจ badge บน Home ลดลงหลังจ่ายหรือข้าม / ลิงก์ "ดูรายการประจำ" (D11)
+- [x] **Task 6 — component กลางของเว็บ:** ปุ่มรองขนาดเล็ก (S6), ป้ายโหมด, การ์ดเลือกโหมด, dialog เลือกวัน (Q7 ช่อง ≥ 44 px ที่ 360 px + ตรวจใน test:layout), dialog ยืนยันที่ไม่ใช่การลบ / `lib/api/recurring.ts` และ invalidate ข้ามหน้า (ลบหมวด ช่องทาง หรือรายการแล้วหน้านี้ต้องโหลดใหม่)
+- [x] **Task 7 — หน้ารายการ `/recurring`:** แทนหน้าชั่วคราว ครบ loading / empty / error / แบ่งหน้า
+- [x] **Task 8 — ฟอร์ม `/recurring/new`, `/recurring/[id]/edit`**
+- [x] **Task 9 — รายละเอียด `/recurring/[id]`** + dialog จ่าย / ข้าม / ไม่ได้ตัด / ลบ
+- [x] **Task 10 — งานที่ค้างจาก Phase 3:** ปุ่ม "ไม่ได้ตัด" ใน widget C + ลิงก์แถว (D10) / ตรวจ badge บน Home ลดลงหลังจ่ายหรือข้าม / ลิงก์ "ดูรายการประจำ" (D11)
 - [ ] **Task 11 — ตรวจก่อน merge:** lint, typecheck, test, test:layout, build, format:check / checklist session-guide ข้อ 4 / ภาพเทียบ Stitch 360 px ทั้ง 10 frame + widget C ใน `docs/screenshots/phase-4/` (ไม่มี token ในภาพ) / `/security-review` รายงานเป็นไทย / ถามก่อน push
 
 ## 7. Test ที่ต้องมี
