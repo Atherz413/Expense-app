@@ -1,10 +1,12 @@
 import type { RecurringItemDetail } from '@expense/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, apiError, renderPage, replyToGet, testId } from '@/test/api';
 import { EditRecurring } from './edit-recurring';
 import { NewRecurring } from './new-recurring';
+import { RecurringDetail } from './recurring-detail';
 
 const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
@@ -172,6 +174,25 @@ describe('edit', () => {
       mode: 'REMIND',
     });
     expect(screen.getByText('บันทึกการแก้ไขแล้ว')).toBeTruthy();
+  });
+
+  test('waits for the latest values instead of starting from remembered ones', async () => {
+    setReplies({ ...saved, amount: '419.00' });
+    let isEditing = false;
+    // หน้ารายละเอียดเปิดก่อน ข้อมูลจึงถูกจำไว้ แล้วราคาถูกแก้จากอีกเครื่อง
+    const Pages = () => (isEditing ? <EditRecurring id={id} /> : <RecurringDetail id={id} />);
+    const client = new QueryClient();
+    const page = () => (
+      <QueryClientProvider client={client}>
+        <Pages key={String(isEditing)} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(page());
+    await screen.findByText('฿419.00');
+    setReplies({ ...saved, amount: '499.00' });
+    isEditing = true;
+    rerender(page());
+    expect((await field('จำนวนเงิน')).value).toBe('499.00');
   });
 
   test('loading', () => {

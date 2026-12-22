@@ -57,7 +57,7 @@ export function ConfirmDialog({
       {/* Stitch: dialog ลบห่างหัวข้อ 4 (Confirm Delete) / ข้ามรอบและไม่ได้ตัดห่าง 8 */}
       <div
         className={cn(
-          'text-sm break-words text-pretty text-ink-secondary',
+          'text-sm text-pretty break-words text-ink-secondary',
           confirmVariant === 'danger' ? 'mt-1' : 'mt-2',
         )}
       >

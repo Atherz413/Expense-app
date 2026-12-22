@@ -120,6 +120,12 @@ describe('page', () => {
       expect(within(card).getByRole('button', { name: 'จ่ายแล้ว' })).toBeTruthy();
       expect(within(card).getByRole('button', { name: 'ข้ามรอบนี้' })).toBeTruthy();
     }
+    // ปุ่มหลักมีใบเดียวคือบิลเก่าสุด (design-system 8.6 #1)
+    const primary = screen
+      .getAllByRole('button', { name: 'จ่ายแล้ว' })
+      .map((button) => button.className.includes('text-primary-foreground'));
+    expect(primary).toEqual([true, false, false]);
+
     api.post.mockResolvedValue({ data: {} });
     await press('จ่ายแล้ว', await round('รอบที่ค้างจ่าย 15 Dec 2026'));
     expect((await dialog()).textContent).toContain('ค่าไฟ · รอบ 15 Dec 2026');
@@ -159,6 +165,16 @@ describe('page', () => {
       '/recurring',
     );
   });
+});
+
+test('an item deleted on another device stops showing the remembered copy', async () => {
+  api.post.mockRejectedValue(apiError(404, 'ไม่พบรอบนี้'));
+  show(bill);
+  await press('ข้ามรอบนี้');
+  reply(apiError(404, 'ไม่พบรายการประจำ'));
+  await press('ข้ามรอบนี้', await dialog());
+  expect(await screen.findByText('ไม่พบรายการประจำนี้')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: 'ค่าไฟ' })).toBeNull();
 });
 
 describe('pay', () => {
