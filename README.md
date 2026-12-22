@@ -41,14 +41,22 @@ pnpm dev
 
 ## คำสั่งที่ใช้บ่อย
 
-| คำสั่ง                                    | ทำอะไร                                    |
-| --------------------------------------- | ----------------------------------------- |
-| `pnpm test`                             | รัน test ทั้งหมด (ต้องเปิด Docker)             |
-| `pnpm lint` / `pnpm typecheck`          | ตรวจโค้ด / ตรวจ type                       |
-| `pnpm format`                           | จัดรูปแบบโค้ด                                |
-| `pnpm build`                            | build ทุก package                          |
-| `pnpm --filter @expense/api db:migrate` | สร้างและรัน migration หลังแก้ `schema.prisma` |
+| คำสั่ง                                    | ทำอะไร                                       |
+| --------------------------------------- | -------------------------------------------- |
+| `pnpm test`                             | รัน test ทั้งหมด (ต้องเปิด Docker)                |
+| `pnpm test:layout`                      | test หน้าเว็บใน Chromium จริงที่ 360 px (ดูด้านล่าง) |
+| `pnpm lint` / `pnpm typecheck`          | ตรวจโค้ด / ตรวจ type                          |
+| `pnpm format`                           | จัดรูปแบบโค้ด                                   |
+| `pnpm build`                            | build ทุก package                             |
+| `pnpm --filter @expense/api db:migrate` | สร้างและรัน migration หลังแก้ `schema.prisma`    |
 
 test ของ database ใช้ `expense_test` ซึ่งสร้างให้เองและ**ล้างข้อมูลทุกครั้ง** ไม่แตะ database ที่ใช้พัฒนา
+
+`pnpm test:layout` ตรวจว่า Home / สรุปภาพรวม / ประวัติ ไม่ล้นจอกว้าง 360 px และไอคอน Home วาดสีเข้มทับเงา teal โดยรันใน browser จริง (Vitest browser mode + Playwright) แยกจาก `pnpm test` จึงไม่ต้องลง browser ถ้าไม่ได้รันคำสั่งนี้ ก่อนรันครั้งแรกให้ลง Chromium (~100 MB ครั้งเดียวต่อเครื่อง):
+
+```bash
+pnpm --filter @expense/web exec playwright install chromium
+pnpm test:layout
+```
 
 ห้ามใช้ `prisma db push` เพราะจะไม่สร้าง index และ CHECK constraint ที่เขียนเป็น SQL ใน migration

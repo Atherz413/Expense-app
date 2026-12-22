@@ -7,7 +7,7 @@
     "dev": "next dev --port 3000",
     "start": "next start --port 3000",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run && pnpm test:layout",
+    "test": "vitest run",
     "test:layout": "vitest run -c vitest.layout.config.ts"
   },
   "dependencies": {

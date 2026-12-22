@@ -12,6 +12,7 @@
     "lint": "pnpm build:shared && eslint .",
     "typecheck": "pnpm build:shared && pnpm -r typecheck",
     "test": "pnpm build:shared && pnpm -r test",
+    "test:layout": "pnpm build:shared && pnpm --filter @expense/web test:layout",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

@@ -97,7 +97,7 @@
 |---|---|
 | `docker compose up -d --wait` | เปิด Postgres (ต้องเปิดก่อนรัน test ของ api) |
 | `pnpm dev` | เว็บ http://localhost:3000 / api http://localhost:4000 / Swagger `/docs` |
-| `pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm format:check` | ตรวจครบก่อนบอกว่างานเสร็จ |
+| `pnpm lint && pnpm typecheck && pnpm test && pnpm test:layout && pnpm build && pnpm format:check` | ตรวจครบก่อนบอกว่างานเสร็จ |
 | `pnpm --filter @expense/api test:db <ชื่อไฟล์>` | รัน test ที่ใช้ DB จริงเฉพาะไฟล์ (ใช้ `expense_test` ล้างข้อมูลทุกครั้ง) |
 | `pnpm --filter @expense/api db:migrate` / `db:seed` | สร้างและรัน migration / สร้าง ADMIN + หมวดตั้งต้น |
 
