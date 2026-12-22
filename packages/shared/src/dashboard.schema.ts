@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { currentMonthInBangkok, monthSchema } from './date.js';
 import { responseIdSchema } from './id.js';
 import { moneySchema } from './money.js';
+import { occurrenceStatusSchema, recurringModeSchema } from './recurring.schema.js';
 import { transactionCategorySchema } from './transaction.schema.js';
 
 /** ไม่ส่งเดือน = เดือนปัจจุบันตามเวลาไทย */
@@ -38,9 +39,6 @@ export const categoryBreakdownSchema = z.object({
     .nullable(),
 });
 export type CategoryBreakdown = z.infer<typeof categoryBreakdownSchema>;
-
-export const recurringModeSchema = z.enum(['AUTO', 'REMIND']);
-export const occurrenceStatusSchema = z.enum(['UPCOMING', 'PAID', 'OVERDUE', 'SKIPPED']);
 
 const occurrenceRowSchema = z.object({
   id: responseIdSchema,
