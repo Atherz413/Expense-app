@@ -48,8 +48,10 @@ export function CategoryFormDialog(props: CategoryFormDialogProps) {
 export type CategoryFormCopy = {
   addTitle: string;
   editTitle: string;
-  /** ปุ่มและ toast ตอนเพิ่ม เช่น "เพิ่มหมวด" → toast "เพิ่มหมวดแล้ว" */
+  /** ปุ่มตอนเพิ่ม เช่น "เพิ่มหมวด" */
   addLabel: string;
+  /** toast หลังเพิ่มสำเร็จ */
+  addedToast: string;
   placeholder: string;
 };
 
@@ -57,6 +59,7 @@ const USER_COPY: CategoryFormCopy = {
   addTitle: 'เพิ่มหมวด',
   editTitle: 'แก้ไขหมวด',
   addLabel: 'เพิ่มหมวด',
+  addedToast: 'เพิ่มหมวดแล้ว',
   placeholder: 'เช่น ของสะสม',
 };
 
@@ -95,7 +98,7 @@ export function CategoryFormDialogBase({
       } catch (error) {
         return toSubmitFailure(error);
       }
-      showSuccessToast(category ? 'บันทึกการแก้ไขแล้ว' : `${copy.addLabel}แล้ว`);
+      showSuccessToast(category ? 'บันทึกการแก้ไขแล้ว' : copy.addedToast);
       onClose();
       return { ok: true };
     },

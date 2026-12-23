@@ -86,6 +86,7 @@ function groupsOf<Item extends GroupedCategory>(
 ) {
   const ofType = items.filter((item) => item.type === type);
   if (type === 'INCOME') {
+    // หน้าหมวดของผู้ใช้ไม่ว่างเพราะทุกคนมี "ไม่ระบุหมวด" รายรับที่ลบไม่ได้ / หน้าหมวดตั้งต้นว่างได้ (แสดง empty)
     if (ofType.length === 0) return [];
     return [
       { key: 'INCOME', label: 'รายรับ', title: incomeHeading ? 'รายรับ' : null, items: ofType },
