@@ -453,3 +453,10 @@ test.each(ADMIN_ENDPOINTS)('%s %s: guest 401, USER 403', async (method, path, bo
 ## 9. จดไว้ให้ Phase อื่น
 - **Phase 6:** งานอ่านสลิปเช็ค `User.status = ACTIVE` ก่อนเรียก Claude API (ทั้งตอนอัปโหลดและตอนกด "ลองใหม่") / หลังมี AI ตัวเลข "% AI อ่านสำเร็จ" ในหน้า Admin จะมีค่าเอง ไม่ต้องแก้ Admin / ตรวจว่าป้าย "กำลังอ่าน..." ใน Overview ยังนับ UPLOADED + PROCESSING
 - **Phase 7:** หยุดแจ้งเตือน LINE ของผู้ใช้ที่ถูกระงับ — งาน 09:00 กรอง `user.status = ACTIVE` ทั้งตอนหาและก่อนส่งแต่ละข้อความ / แจ้งเตือนที่ค้างช่วงถูกระงับ: "ลงบัญชีให้แล้ว" และ "เลยกำหนด" ส่งย้อนหลังหลังเปิดคืนตามกฎเดิม / test: ระงับแล้วไม่ส่ง, เปิดคืนแล้วส่งรอบถัดไป
+
+## 10. บันทึกระหว่างทำ (Task 0–5, 23 Dec 2026)
+- **เพิ่มจากแผน — ห้ามใช้ชื่อ "ไม่ระบุหมวด" เป็นหมวดตั้งต้น** (`af415d3`): ระบบตรวจความปลอดภัยอัตโนมัติเจอว่าถ้า ADMIN สร้างหรือเปลี่ยนชื่อหมวดตั้งต้นเป็น "ไม่ระบุหมวด" คนที่สมัครหลังจากนั้นทุกคนจะชน unique index ของ Category แล้วสมัครไม่ได้ (500) → ตอบ 409 ใต้ช่องชื่อ / ข้อความติด `// 🔍 รีวิว:` รอผู้ใช้ตัดสิน แล้วจึงแก้ spec ข้อ 8
+- **Task 4 Step 6 (ลบ `lockUser` ชั่วคราว):** test ยังผ่านทั้งหมด เพราะ `UPDATE "User"` ต้องได้ row lock ของแถวเดียวกันซึ่งชนกับ `FOR UPDATE` ของ login / refresh อยู่แล้ว / ลองเปลี่ยนโค้ดเพิ่ม: ไม่มี lock + ลบ token ก่อนเปลี่ยนสถานะ → fail 2 test (`login then suspend`, `refresh then suspend`) / ไม่ลบ token → fail 6 test / คืนโค้ดแล้วผ่าน
+- **Task 4 Step 7–8 สลับลำดับ:** commit ก่อน (`7f94da4`) แล้วให้ sub-agent ตรวจ commit นั้น / ผลตรวจข้อ 1, 3 แก้ใน `450d0ad` / ข้อ 2 (`untilSomeoneWaits` นับทุก session ที่รอ lock) ไม่แก้ เพราะ `test:db` รันแบบ `--runInBand` บน DB `expense_test` แยก
+- `2f8f01f` แก้ lint error ใน test ของ Task 3 ที่ commit ไปก่อนตรวจ lint
+- shared export `userStatusSchema` เพิ่ม (ใช้ใน `adminUserSchema` และ service)
