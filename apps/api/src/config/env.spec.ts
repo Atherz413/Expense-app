@@ -49,3 +49,16 @@ test('the refresh token secret must differ from the JWT secret', () => {
   const same = { ...validEnv, REFRESH_TOKEN_SECRET: validEnv.JWT_ACCESS_SECRET };
   expect(() => validateEnv(same)).toThrow('REFRESH_TOKEN_SECRET');
 });
+
+test('starts without R2 and allows 50 slips a day', () => {
+  expect(validateEnv(validEnv).RECEIPT_DAILY_LIMIT).toBe(50);
+  expect(validateEnv({ ...validEnv, R2_BUCKET: '', RECEIPT_DAILY_LIMIT: '' })).toMatchObject({
+    RECEIPT_DAILY_LIMIT: 50,
+  });
+  expect(validateEnv({ ...validEnv, RECEIPT_DAILY_LIMIT: '5' }).RECEIPT_DAILY_LIMIT).toBe(5);
+  for (const limit of ['0', '-1', '1.5', 'many']) {
+    expect(() => validateEnv({ ...validEnv, RECEIPT_DAILY_LIMIT: limit })).toThrow(
+      'RECEIPT_DAILY_LIMIT',
+    );
+  }
+});

@@ -121,7 +121,7 @@
 - `apps/api/src/storage/` — `ReceiptStorage` (`put`, `createViewUrl`) ที่เดียวที่ import `@aws-sdk/*` / ESLint `no-restricted-imports` ห้ามไฟล์อื่น import
 - `apps/api/src/receipt/` — controller, service, module, `receipt-image.ts` (magic bytes + sharp)
 - `packages/shared/src/receipt.schema.ts` — schema, ขนาดสูงสุด, ชนิดไฟล์ / `date.ts` เพิ่มช่วงเวลาของวันไทย
-- package ใหม่: `@aws-sdk/client-s3` และ `@aws-sdk/s3-request-presigner` 3.1196.0, `sharp` 0.35.6, `@types/multer` 2.3.0 (เช็ค npm 23 Dec 2026) / multer 2.5.0 มากับ NestJS อยู่แล้ว
+- package ใหม่: `@aws-sdk/client-s3` และ `@aws-sdk/s3-request-presigner` 3.1195.0 (3.1196.0 เพิ่งออกไม่ถึง 1 วัน pnpm กันไว้), `sharp` 0.35.6, `@types/multer` 2.3.0 (เช็ค npm 23 Dec 2026) / multer 2.5.0 มากับ NestJS อยู่แล้ว
 
 ### env
 
