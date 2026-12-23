@@ -20,6 +20,8 @@ const ADMIN_ENDPOINTS: [Method, (ids: Ids) => string, object?][] = [
   ['patch', (ids) => `/admin/default-categories/${ids.defaultCategoryId}`, { name: 'ขนมหวาน' }],
   ['delete', (ids) => `/admin/default-categories/${ids.defaultCategoryId}`],
   ['get', () => '/admin/users?q=min&status=ACTIVE'],
+  ['post', (ids) => `/admin/users/${ids.userId}/suspend`],
+  ['post', (ids) => `/admin/users/${ids.userId}/activate`],
 ];
 
 let app: NestExpressApplication;
@@ -72,4 +74,6 @@ test('USER data is untouched by the refused calls', async () => {
   });
   expect(snack).toMatchObject({ name: 'ขนม', deletedAt: null });
   expect(await prisma.defaultCategory.count()).toBe(20);
+  const min = await prisma.user.findUniqueOrThrow({ where: { id: ids.userId } });
+  expect(min.status).toBe('ACTIVE');
 });
