@@ -17,22 +17,19 @@ const BACK = {
 type PageShellProps = {
   title: string;
   width: keyof typeof WIDTH_CLASS;
-  /** หน้าแม่ที่กำหนดตายตัว ไม่ใช่ประวัติของเบราว์เซอร์ (session-guide ข้อ 6.4) */
-  back: { href: string; icon: keyof typeof BACK };
+  /** หน้าแม่ที่กำหนดตายตัว ไม่ใช่ประวัติของเบราว์เซอร์ (session-guide ข้อ 6.4) / ไม่ใส่ = ไม่มีปุ่ม (หน้าแรกของ ADMIN) */
+  back?: { href: string; icon: keyof typeof BACK };
   children: ReactNode;
 };
 
 /** โครงของทุกหน้าข้อมูล: header ติดบน + เนื้อหากลางจอ (design-system ข้อ 5.3 #1) */
 export function PageShell({ title, width, back, children }: PageShellProps) {
-  const { label, Icon } = BACK[back.icon];
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b-2 border-ink bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]">
         {/* design-system 8.1 #2 #3: px 16 / py 12 + ปุ่ม 44 / ชื่อหน้า Kanit 600 18 ในกล่องเอียง −12° */}
         <div className="mx-auto grid max-w-5xl grid-cols-[44px_1fr_44px] items-center px-4 py-3">
-          <ButtonLink variant="icon" href={back.href} aria-label={label}>
-            <Icon aria-hidden className="size-5" />
-          </ButtonLink>
+          {back ? <BackLink {...back} /> : <span aria-hidden />}
           <div className="-skew-x-12 justify-self-center rounded-md border-2 border-ink bg-ink px-4 py-1 text-paper">
             <h1 className="skew-x-12 font-heading text-headline font-semibold">{title}</h1>
           </div>
@@ -50,6 +47,15 @@ export function PageShell({ title, width, back, children }: PageShellProps) {
         {children}
       </main>
     </div>
+  );
+}
+
+function BackLink({ href, icon }: { href: string; icon: keyof typeof BACK }) {
+  const { label, Icon } = BACK[icon];
+  return (
+    <ButtonLink variant="icon" href={href} aria-label={label}>
+      <Icon aria-hidden className="size-5" />
+    </ButtonLink>
   );
 }
 

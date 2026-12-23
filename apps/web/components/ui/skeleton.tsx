@@ -7,8 +7,16 @@ export const Skeleton = ({ className }: { className?: string }) => (
 );
 
 /** ครอบ skeleton ของทั้งส่วน ให้ screen reader รู้ว่ากำลังโหลด */
-export const Loading = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div role="status" aria-label="กำลังโหลด" className={className}>
+export const Loading = ({
+  children,
+  className,
+  label = 'กำลังโหลด',
+}: {
+  children: ReactNode;
+  className?: string;
+  label?: string;
+}) => (
+  <div role="status" aria-label={label} className={className}>
     {children}
   </div>
 );
