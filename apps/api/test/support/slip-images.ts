@@ -1,4 +1,4 @@
-import { crc32, deflateSync } from 'node:zlib';
+import { crc32, createDeflate, deflateSync } from 'node:zlib';
 import sharp, { type Sharp } from 'sharp';
 
 type Format = 'jpeg' | 'png' | 'webp';
@@ -123,4 +123,59 @@ export function pngBomb(type: 'zTXt' | 'iTXt' | 'iCCP', count: number): Buffer[]
     const header = type === 'iTXt' ? `k${index}\0\x01\0\0\0` : `k${index}\0\0`;
     return pngChunk(type, Buffer.concat([Buffer.from(header, 'latin1'), compressed]));
   });
+}
+
+/**
+ * PNG 1,000,000 × 50 แบบ RGBA 16-bit: ผ่านกฎ 50 ล้าน pixel แต่แตกแล้วใช้ memory เกือบ 2 GB
+ * บีบอัดทีละแถว ตัว test เองจึงไม่ต้องจอง memory ทั้งรูป
+ */
+export async function narrowPng(): Promise<Buffer> {
+  const width = 1_000_000;
+  const height = 50;
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([16, 6], 8);
+  const row = Buffer.alloc(1 + width * 8);
+  const deflate = createDeflate({ level: 9 });
+  const compressed: Buffer[] = [];
+  deflate.on('data', (chunk: Buffer) => compressed.push(chunk));
+  const done = new Promise((resolve) => deflate.on('end', resolve));
+  for (let line = 0; line < height; line++) deflate.write(row);
+  deflate.end();
+  await done;
+  return Buffer.concat([
+    Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'),
+    pngChunk('IHDR', header),
+    pngChunk('IDAT', Buffer.concat(compressed)),
+    pngChunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/** WEBP เคลื่อนไหวที่มี frame 1 × 1 จำนวนมาก: แต่ละ frame แค่ ~50 byte แต่เวลาแตกโตแบบกำลังสอง */
+export async function animatedWebp(frames: number): Promise<Buffer> {
+  const pixel = await sharp({ create: { width: 1, height: 1, channels: 3, background: '#123456' } })
+    .webp({ lossless: true })
+    .toBuffer();
+  const riffChunk = (type: string, data: Buffer) => {
+    const header = Buffer.alloc(8);
+    header.write(type, 'latin1');
+    header.writeUInt32LE(data.length, 4);
+    return Buffer.concat([header, data, Buffer.alloc(data.length % 2)]);
+  };
+  // ตำแหน่ง ขนาด (ลบ 1) และเวลาของ frame / ขนาด canvas (ลบ 1)
+  const frameHeader = Buffer.alloc(16);
+  frameHeader.writeUIntLE(100, 12, 3);
+  const frame = riffChunk('ANMF', Buffer.concat([frameHeader, pixel.subarray(12)]));
+  const canvas = Buffer.alloc(10);
+  canvas[0] = 0x02;
+  canvas.writeUIntLE(99, 4, 3);
+  canvas.writeUIntLE(99, 7, 3);
+  const body = Buffer.concat([
+    Buffer.from('WEBP', 'latin1'),
+    riffChunk('VP8X', canvas),
+    riffChunk('ANIM', Buffer.alloc(6)),
+    ...Array<Buffer>(frames).fill(frame),
+  ]);
+  return Buffer.concat([riffChunk('RIFF', body).subarray(0, 8), body]);
 }

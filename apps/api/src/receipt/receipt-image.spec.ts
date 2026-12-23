@@ -1,8 +1,10 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import childProcess, { type ChildProcess, type SpawnOptions } from 'node:child_process';
+import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import sharp from 'sharp';
 import {
   addScans,
+  narrowPng,
   onlyFirstScan,
   pngBomb,
   progressiveHdrSlip,
@@ -131,10 +133,10 @@ describe('a JPEG with many scans', () => {
 
   test('50 scans are accepted, 51 are refused before sharp sees the image', async () => {
     expect((await checkReceiptImage(withScans(50))).resized.length).toBeGreaterThan(0);
-    const reads = jest.spyOn(sharp.prototype, 'metadata');
+    const spawn = jest.spyOn(childProcess, 'spawn');
     await expectRejected(withScans(51), UNREADABLE);
-    expect(reads).not.toHaveBeenCalled();
-    reads.mockRestore();
+    expect(spawn).not.toHaveBeenCalled();
+    spawn.mockRestore();
   });
 
   test('only a JPEG read strip by strip gets the higher pixel limit', async () => {
@@ -184,7 +186,7 @@ describe('a JPEG with many scans', () => {
 });
 
 describe('a PNG with extra chunks', () => {
-  /** memory ที่เพิ่มสูงสุดระหว่างทำงาน (MB) sharp ทำงานนอก event loop จึงอ่านค่าระหว่างนั้นได้ */
+  /** memory ของ api ที่เพิ่มสูงสุดระหว่างทำงาน (MB) */
   async function memoryAdded(work: () => Promise<unknown>): Promise<number> {
     const before = process.memoryUsage.rss();
     let most = before;
@@ -210,19 +212,28 @@ describe('a PNG with extra chunks', () => {
 
   test('sharp never sees those chunks, not even to read the size', async () => {
     const image = withPngChunks(await slipImage('png'), pngBomb('iCCP', 1));
-    const seen: Buffer[] = [];
-    const prototype = sharp.prototype as { metadata: () => Promise<unknown> };
-    const real = prototype.metadata;
-    const spy = jest.spyOn(prototype, 'metadata').mockImplementation(function (this: {
-      options: { input: { buffer: Buffer } };
-    }) {
-      seen.push(this.options.input.buffer);
-      return real.call(this);
-    });
+    const sent: Buffer[] = [];
+    const realSpawn = childProcess.spawn;
+    const spawn = jest.spyOn(childProcess, 'spawn').mockImplementation(((
+      command: string,
+      args: string[],
+      options: SpawnOptions,
+    ) => {
+      const child = realSpawn(command, args, options);
+      const end = child.stdin!.end.bind(child.stdin!) as (data: Buffer) => void;
+      Object.assign(child.stdin!, {
+        end: (data: Buffer) => {
+          sent.push(data);
+          end(data);
+        },
+      });
+      return child;
+    }) as typeof childProcess.spawn);
     await checkReceiptImage(image);
-    spy.mockRestore();
-    expect(seen).toHaveLength(1);
-    expect(seen[0]!.includes('iCCP')).toBe(false);
+    spawn.mockRestore();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.includes('iCCP')).toBe(false);
+    expect(image.includes('iCCP')).toBe(true);
   });
 
   test('is refused when a chunk length is wrong', async () => {
@@ -275,51 +286,56 @@ describe('a PNG with extra chunks', () => {
 });
 
 describe('the queue', () => {
-  const prototype = sharp.prototype as Record<
-    'metadata' | 'toBuffer' | 'timeout',
-    () => Promise<unknown>
-  >;
+  const realSpawn = childProcess.spawn;
   afterEach(() => jest.restoreAllMocks());
 
-  // metadata ของ WEBP จอง memory เท่ารูปที่แตกแล้ว จึงต้องอยู่ในคิวด้วย ไม่ใช่แค่ตอนย่อ
-  test('reads and resizes three images sent together one at a time', async () => {
+  /** ตอนเปิดแต่ละ process ลูก process ก่อนหน้าต้องจบแล้วจริง ไม่ใช่แค่ถูกสั่ง kill */
+  function expectOneChildAtATime(replaceFirst?: string) {
+    const children: ChildProcess[] = [];
+    jest.spyOn(childProcess, 'spawn').mockImplementation(((
+      command: string,
+      args: string[],
+      options: SpawnOptions,
+    ) => {
+      for (const earlier of children) {
+        expect(earlier.exitCode !== null || earlier.signalCode !== null).toBe(true);
+      }
+      const replaced = children.length === 0 && replaceFirst;
+      const child = replaced
+        ? realSpawn(process.execPath, ['-e', replaceFirst], options)
+        : realSpawn(command, args, options);
+      children.push(child);
+      return child;
+    }) as typeof childProcess.spawn);
+    return children;
+  }
+
+  test('resizes three images sent together one at a time', async () => {
+    const children = expectOneChildAtATime();
     const image = await slipImage('webp');
-    let running = 0;
-    let most = 0;
-    const track = (method: 'metadata' | 'toBuffer') => {
-      const real = prototype[method];
-      return jest.spyOn(prototype, method).mockImplementation(async function (this: unknown) {
-        most = Math.max(most, ++running);
-        try {
-          return await real.call(this);
-        } finally {
-          running -= 1;
-        }
-      });
-    };
-    const reads = track('metadata');
-    const resizes = track('toBuffer');
     const results = await Promise.all([1, 2, 3].map(() => checkReceiptImage(image)));
     expect(results.map(({ resized }) => resized.length > 0)).toEqual([true, true, true]);
-    expect(reads).toHaveBeenCalledTimes(3);
-    expect(resizes).toHaveBeenCalledTimes(3);
-    expect(most).toBe(1);
+    expect(children).toHaveLength(3);
   });
 
   test('holds one image being resized and ten waiting, more is 503 until there is room', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    // ตัวแรกค้าง 1 วินาทีแล้วจบโดยไม่มีผล (= 503) ระหว่างนั้นคิวเต็ม
+    expectOneChildAtATime('setTimeout(() => {}, 1000)');
     const image = await slipImage();
-    let release: () => void = () => undefined;
-    const real = prototype.metadata;
-    jest.spyOn(prototype, 'metadata').mockImplementationOnce(async function (this: unknown) {
-      await new Promise<void>((resolve) => (release = resolve));
-      return real.call(this);
-    });
-    const accepted = Array.from({ length: 11 }, () => checkReceiptImage(image));
+    const accepted = Array.from({ length: 11 }, () =>
+      checkReceiptImage(image).then(
+        () => 'ok',
+        (error: unknown) => (error as Error).constructor.name,
+      ),
+    );
     const refused: unknown = await checkReceiptImage(image).catch((reason: unknown) => reason);
     expect(refused).toBeInstanceOf(ServiceUnavailableException);
     expect((refused as Error).message).toBe('มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง');
-    release();
-    expect(await Promise.all(accepted)).toHaveLength(11);
+    expect(await Promise.all(accepted)).toEqual([
+      'ServiceUnavailableException',
+      ...Array<string>(10).fill('ok'),
+    ]);
     await checkReceiptImage(image);
   });
 
@@ -330,12 +346,12 @@ describe('the queue', () => {
     await checkReceiptImage(good);
   });
 
-  test('gives each image 10 seconds and goes on after one runs out of time', async () => {
-    const good = await slipImage();
-    const timeout = jest.spyOn(prototype, 'timeout');
-    jest.spyOn(prototype, 'toBuffer').mockRejectedValueOnce(new Error('timeout: 42% complete'));
-    await Promise.all([expectRejected(good, UNREADABLE), checkReceiptImage(good)]);
-    expect(timeout.mock.calls).toEqual([[{ seconds: 10 }], [{ seconds: 10 }]]);
+  test('goes on only after a child that ran out of memory has really ended', async () => {
+    const children = expectOneChildAtATime();
+    const [heavy, good] = await Promise.all([narrowPng(), slipImage()]);
+    const results = await Promise.allSettled([checkReceiptImage(heavy), checkReceiptImage(good)]);
+    expect(results.map(({ status }) => status)).toEqual(['rejected', 'fulfilled']);
+    expect(children).toHaveLength(2);
   });
 });
 

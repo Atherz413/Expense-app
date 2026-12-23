@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnApplicationShutdown,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -24,11 +25,13 @@ import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReceiptStorage } from '../storage/receipt-storage';
 import { checkReceiptImage } from './receipt-image';
+import { HarmfulImageException, stopResizing } from './resize-in-child';
 import { RECEIPT_SELECT, toReceipt } from './receipt-response';
+import { UploadCooldown } from './upload-cooldown';
 import { uploadInProgress } from './upload-in-progress';
 
 @Injectable()
-export class ReceiptService {
+export class ReceiptService implements OnApplicationShutdown {
   private readonly logger = new Logger(ReceiptService.name);
   private readonly dailyLimit: number;
   /** ผู้ใช้ที่กำลังอัปโหลดอยู่ใน api เครื่องนี้ (spec ข้อ 9) */
@@ -37,9 +40,14 @@ export class ReceiptService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly storage: ReceiptStorage,
+    private readonly cooldown: UploadCooldown,
     config: ConfigService<Env, true>,
   ) {
     this.dailyLimit = config.get('RECEIPT_DAILY_LIMIT', { infer: true });
+  }
+
+  onApplicationShutdown(): void {
+    stopResizing();
   }
 
   async list(userId: string, query: PaginationQuery): Promise<Paginated<Receipt>> {
@@ -109,7 +117,10 @@ export class ReceiptService {
     if (saved) return saved;
     await this.assertUnderDailyLimit(this.prisma, userId, new Date());
 
-    const { contentType, extension } = await checkReceiptImage(image);
+    const { contentType, extension } = await checkReceiptImage(image).catch((error: unknown) => {
+      if (error instanceof HarmfulImageException) this.cooldown.start(userId);
+      throw error;
+    });
     const id = requestedId ?? randomUUIDv7();
     const imageKey = `receipts/${userId}/${id}.${extension}`;
     // ห้ามย้ายเข้าไปใน transaction ข้างล่าง: จะถือ lock ของผู้ใช้ระหว่างรอ R2

@@ -1,10 +1,10 @@
+import childProcess from 'node:child_process';
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { type ApiError, RECEIPT_MAX_BYTES, receiptSchema } from '@expense/shared';
-import sharp from 'sharp';
 import request, { type Response } from 'supertest';
 import { seedDefaultCategories } from '../prisma/seed/seed';
 import { lockUser } from '../src/prisma/lock-user';
@@ -17,13 +17,18 @@ import { FakeReceiptStorage } from './support/fake-receipt-storage';
 import { untilSomeoneWaits } from './support/locks';
 import { truncateAll } from './support/prisma';
 import { createRecords } from './support/records';
-import { padTo, pngBomb, rotatedSlip, slipImage, withPngChunks } from './support/slip-images';
+import {
+  animatedWebp,
+  narrowPng,
+  padTo,
+  pngBomb,
+  rotatedSlip,
+  slipImage,
+  withPngChunks,
+} from './support/slip-images';
 
-// sharp ตัวจริง แค่นับได้ว่าถูกเรียกไหม
-jest.mock('sharp', () => {
-  const actual = jest.requireActual<typeof sharp>('sharp');
-  return Object.assign(jest.fn(actual), actual);
-});
+/** นับได้ว่าเปิด process ย่อรูปไหม (ยังเรียกตัวจริง) */
+const resizeProcesses = () => jest.spyOn(childProcess, 'spawn');
 
 const storage = new FakeReceiptStorage();
 let app: NestExpressApplication;
@@ -49,7 +54,6 @@ beforeEach(async () => {
   await seedDefaultCategories(prisma);
   user = await signUpUser(app);
   records = createRecords(prisma, user.userId);
-  jest.mocked(sharp).mockClear();
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -177,12 +181,12 @@ describe('sending the same id again', () => {
   test('returns the first slip, counts once and does not touch the image', async () => {
     const id = randomUUIDv7();
     const first = saved(await upload({ id }));
-    jest.mocked(sharp).mockClear();
+    const spawn = resizeProcesses();
     const second = saved(await upload({ id, image: Buffer.from('not even an image') }));
     expect(second).toEqual(first);
     expect(await count()).toBe(1);
     expect(storage.putCalls).toBe(1);
-    expect(sharp).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   test('works even after the daily limit is reached', async () => {
@@ -225,10 +229,10 @@ describe('daily limit', () => {
   test('the 51st slip is 429 without reading the image or calling R2', async () => {
     await fillDay(49);
     saved(await upload());
-    jest.mocked(sharp).mockClear();
+    const spawn = resizeProcesses();
     storage.putCalls = 0;
     expectError(await upload(), 429, LIMIT_REACHED);
-    expect(sharp).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
     expect(storage.putCalls).toBe(0);
   });
 
@@ -327,9 +331,10 @@ describe('requests that are still sending their file', () => {
     return uploads;
   }
   async function until(done: () => boolean | Promise<boolean>) {
-    for (let tries = 0; tries < 200; tries++) {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
       if (await done()) return;
-      await new Promise((resolve) => setImmediate(resolve));
+      await new Promise((resolve) => setTimeout(resolve, 10));
     }
     throw new Error('Waited too long');
   }
@@ -443,6 +448,67 @@ describe('one upload at a time per user', () => {
   });
 });
 
+describe('an image that stops the resize process', () => {
+  const WAIT = 'รูปก่อนหน้าเปิดไม่ได้ กรุณารอ 1 นาทีแล้วลองใหม่';
+  const UNREADABLE = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่';
+  const realSpawn = childProcess.spawn;
+  /** ให้ process ย่อรูปตัวถัดไปรันคำสั่งนี้แทน (options เดิมของ api) */
+  function nextResizeRuns(command: string, args: string[]) {
+    jest
+      .spyOn(childProcess, 'spawn')
+      .mockImplementationOnce(((_command: string, _args: string[], options: object) =>
+        realSpawn(command, args, options)) as typeof childProcess.spawn);
+  }
+
+  test.each([
+    ['a narrow PNG that needs too much memory', narrowPng],
+    ['a WEBP with 100,000 frames that takes too long', () => animatedWebp(100_000)],
+  ])(
+    '%s: 400, the api goes on and other users can upload',
+    async (_name, makeImage) => {
+      const other = await signUpUser(app, 'other@mail.com');
+      expectError(await upload({ image: await makeImage() }), 400, UNREADABLE);
+      saved(await upload({ as: other }));
+      expect((await user.api.get('/transactions')).status).toBe(200);
+      expect(await count()).toBe(1);
+    },
+    20_000,
+  );
+
+  test('the user waits a minute without the file being read, then may upload again', async () => {
+    expectError(await upload({ image: await narrowPng() }), 400, UNREADABLE);
+    const reading = jest.spyOn(ReceiptFileInterceptor.prototype, 'intercept');
+    expectError(await upload(), 429, WAIT);
+    jest.setSystemTime(new Date(Date.now() + 59_000));
+    user = await loginUser(app);
+    expectError(await upload(), 429, WAIT);
+    expect(reading).not.toHaveBeenCalled();
+    jest.setSystemTime(new Date(Date.now() + 2_000));
+    saved(await upload());
+  });
+
+  test('a process that crashes by itself also means waiting', async () => {
+    nextResizeRuns(process.execPath, ['-e', 'process.kill(process.pid, "SIGSEGV")']);
+    expectError(await upload(), 400, UNREADABLE);
+    expectError(await upload(), 429, WAIT);
+  });
+
+  test('a plain broken image does not mean waiting', async () => {
+    const cut = (await slipImage('png')).subarray(0, 300);
+    expectError(await upload({ image: cut }), 400, UNREADABLE);
+    saved(await upload());
+  });
+
+  test('when the process cannot be started it is 503, logged, and nobody waits', async () => {
+    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    nextResizeRuns('/no/such/node', []);
+    expectError(await upload(), 503, 'ย่อรูปไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง');
+    expect(logged.mock.calls.join()).toContain('Resize process failed to start');
+    expect(await count()).toBe(0);
+    saved(await upload());
+  });
+});
+
 describe('when R2 fails', () => {
   test.each(['unconfigured', 'down'] as const)(
     '(%s) it is 503, nothing is counted',
@@ -456,8 +522,9 @@ describe('when R2 fails', () => {
 
   test('missing settings are noticed before the image is read', async () => {
     storage.state = 'unconfigured';
+    const spawn = resizeProcesses();
     await upload();
-    expect(sharp).not.toHaveBeenCalled();
+    expect(spawn).not.toHaveBeenCalled();
   });
 
   test('the rest of the api works without R2 settings', async () => {

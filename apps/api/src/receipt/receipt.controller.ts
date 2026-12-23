@@ -11,6 +11,7 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import {
@@ -36,6 +37,7 @@ import { CurrentUserId, Roles } from '../common/auth-decorators';
 import { idParamSchema } from '../common/id-param';
 import { ReceiptFileInterceptor } from './receipt-file.interceptor';
 import { ReceiptService } from './receipt.service';
+import { UploadCooldownGuard } from './upload-cooldown';
 
 const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
 const NOT_FOUND = { 404: 'ไม่พบสลิปนี้' };
@@ -60,6 +62,7 @@ export class ReceiptController {
   }
 
   @Post()
+  @UseGuards(UploadCooldownGuard)
   @UseInterceptors(ReceiptFileInterceptor)
   @ApiOperation({
     summary: 'อัปโหลดรูปสลิป JPG / PNG / WEBP ไม่เกิน 5 MB',
@@ -84,8 +87,8 @@ export class ReceiptController {
     404: 'id นี้เป็นของสลิปที่ลบแล้วหรือของผู้ใช้อื่น',
     409: 'ผู้ใช้คนนี้กำลังอัปโหลดอีกใบอยู่ หรือกำลังส่งไฟล์อยู่ 3 คำขอ ส่ง id เดิมใหม่ได้หลังใบแรกจบ',
     413: 'ไฟล์ใหญ่เกิน 5 MB',
-    429: 'อัปโหลดครบลิมิตของวันนี้แล้ว หรือส่งคำขอถี่เกินไป',
-    503: `${STORAGE_DOWN[503]} หรือมีรูปรอย่อเต็มคิว`,
+    429: 'อัปโหลดครบลิมิตของวันนี้แล้ว ส่งคำขอถี่เกินไป หรือรูปก่อนหน้าทำให้การย่อรูปถูกหยุด (รอ 1 นาที)',
+    503: `${STORAGE_DOWN[503]} มีรูปรอย่อเต็มคิว หรือเปิด process ย่อรูปไม่ได้`,
   })
   upload(
     @CurrentUserId() userId: string,
