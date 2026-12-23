@@ -3,17 +3,20 @@ import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import sharp from 'sharp';
 import {
   addScans,
+  onlyFirstScan,
   progressiveHdrSlip,
   rotatedSlip,
   slipImage,
   withThumbnail,
 } from '../../test/support/slip-images';
-import { countJpegScans } from './jpeg-scans';
+import { readJpegScans } from './jpeg-scans';
 import { checkReceiptImage } from './receipt-image';
 
 const WRONG_TYPE = 'ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP';
 const UNREADABLE = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่';
 const TOO_MANY_PIXELS = 'รูปมีขนาดกว้างยาวเกินไป';
+
+const countJpegScans = (image: Buffer) => readJpegScans(image).count;
 
 const expectRejected = async (image: Buffer, message: string) => {
   const error: unknown = await checkReceiptImage(image).catch((reason: unknown) => reason);
@@ -93,6 +96,15 @@ describe('a progressive JPEG with an HDR gain map', () => {
     expect(gainMap).toBeDefined();
   });
 
+  test('has the same limit when it has a single scan', async () => {
+    const image = await progressiveHdrSlip(4008, 4000, onlyFirstScan);
+    expect((await sharp(image).metadata()).isProgressive).toBe(false);
+    expect(countJpegScans(image)).toBe(1);
+    await expectRejected(image, TOO_MANY_PIXELS);
+    const small = await progressiveHdrSlip(400, 700, onlyFirstScan);
+    expect((await checkReceiptImage(small)).resized.length).toBeGreaterThan(0);
+  });
+
   test('has the same 16 million pixel limit', async () => {
     await expectRejected(await progressiveHdrSlip(4008, 4000), TOO_MANY_PIXELS);
     const image = await progressiveHdrSlip(4000, 4000);
@@ -121,6 +133,17 @@ describe('a JPEG with many scans', () => {
     await expectRejected(withScans(51), UNREADABLE);
     expect(reads).not.toHaveBeenCalled();
     reads.mockRestore();
+  });
+
+  test('only a JPEG read strip by strip gets the higher pixel limit', async () => {
+    const baseline = await slipImage('jpeg');
+    expect(readJpegScans(baseline).needsWholeImage).toBe(false);
+    expect(readJpegScans(photo).needsWholeImage).toBe(true);
+    expect(readJpegScans(onlyFirstScan(photo)).needsWholeImage).toBe(true);
+    // baseline ที่ scan แรกมีข้อมูลสีแค่ช่องเดียวจาก 3 ช่อง
+    const split = Buffer.from(baseline);
+    split[split.indexOf(Buffer.from([0xff, 0xda])) + 4] = 1;
+    expect(readJpegScans(split)).toEqual({ count: 1, needsWholeImage: true });
   });
 
   test('the scans of an EXIF thumbnail are not counted', async () => {

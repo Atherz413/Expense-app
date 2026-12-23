@@ -1,7 +1,7 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { ReceiptImageType } from '@expense/shared';
 import sharp from 'sharp';
-import { countJpegScans } from './jpeg-scans';
+import { readJpegScans } from './jpeg-scans';
 
 /** รูป 48 MP ของมือถือ (48.8 ล้าน) ยังผ่าน / กันไฟล์เล็กที่แตกแล้วกิน memory มหาศาล (spec ข้อ 10 F1) */
 const MAX_PIXELS = 50_000_000;
@@ -44,20 +44,23 @@ function detectType(image: Buffer): ImageType | null {
 export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
   const type = detectType(image);
   if (!type) throw new BadRequestException('ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP');
-  const scans = type.extension === 'jpg' ? countJpegScans(image) : 1;
-  if (scans > MAX_JPEG_SCANS) throw unreadable();
+  const scans = type.extension === 'jpg' ? readJpegScans(image) : null;
+  if (scans && scans.count > MAX_JPEG_SCANS) throw unreadable();
 
-  return { ...type, resized: await oneAtATime(() => resizeWithinLimits(image, scans)) };
+  return {
+    ...type,
+    resized: await oneAtATime(() => resizeWithinLimits(image, scans?.needsWholeImage)),
+  };
 }
 
-async function resizeWithinLimits(image: Buffer, scans: number): Promise<Buffer> {
+async function resizeWithinLimits(image: Buffer, needsWholeImage = false): Promise<Buffer> {
   // ยังไม่แตกรูป จึงปิดเพดานของ sharp แล้วเทียบเองเพื่อบอกเหตุผลได้ตรง
   // แต่ WEBP จอง memory เท่ารูปที่แตกแล้วตั้งแต่ตรงนี้ จึงต้องอยู่ในคิวด้วย
   const { width, height, isProgressive } = await readable(
     sharp(image, { limitInputPixels: false }).metadata(),
   );
-  // sharp ไม่บอกว่า JPEG ที่มี gain map (HDR) เป็น progressive จึงดูจำนวน scan ด้วย
-  const inMemoryAtOnce = isProgressive || scans > 1;
+  // sharp ไม่บอกว่า JPEG ที่มี gain map (HDR) เป็น progressive จึงดูจากไฟล์เองด้วย
+  const inMemoryAtOnce = isProgressive || needsWholeImage;
   if (width * height > (inMemoryAtOnce ? MAX_PIXELS_PROGRESSIVE : MAX_PIXELS)) {
     throw new BadRequestException('รูปมีขนาดกว้างยาวเกินไป');
   }

@@ -49,12 +49,16 @@ export function withThumbnail(image: Buffer, thumbnail: Buffer): Buffer {
  * ภาพ progressive ที่มี gain map แบบมือถือ HDR sharp อ่านด้วยตัวอ่านอีกตัวซึ่งไม่บอกว่าเป็น progressive
  * sharp สร้างเองได้แต่แบบ baseline จึงย้าย metadata ของไฟล์นั้นมาใส่ภาพ progressive
  */
-export async function progressiveHdrSlip(width: number, height: number): Promise<Buffer> {
+export async function progressiveHdrSlip(
+  width: number,
+  height: number,
+  edit: (progressive: Buffer) => Buffer = (image) => image,
+): Promise<Buffer> {
   const plain = () => sharp({ create: { width, height, channels: 3, background: '#2563eb' } });
   // type ของ sharp 0.35.6 ยังไม่มี withGainMap
   const withGainMap = plain() as Sharp & { withGainMap(): Sharp };
   const hdr = await withGainMap.withGainMap().jpeg().toBuffer();
-  const progressive = await plain().jpeg({ progressive: true }).toBuffer();
+  const progressive = edit(await plain().jpeg({ progressive: true }).toBuffer());
 
   const metadata: Buffer[] = [];
   for (let at = 2; hdr[at + 1] !== 0xda;) {
@@ -77,4 +81,11 @@ export async function progressiveHdrSlip(width: number, height: number): Promise
   replace(gainMapAt, image.length, start);
   replace(gainMapAt - (hdr.indexOf('MPF\0') + 4), image.length - start, start);
   return result;
+}
+
+/** เหลือแค่ scan แรก ยังเป็น progressive ที่เปิดได้ แค่ภาพหยาบ */
+export function onlyFirstScan(progressive: Buffer): Buffer {
+  let at = progressive.indexOf(Buffer.from([0xff, 0xda])) + 2;
+  while (progressive[at] !== 0xff || progressive[at + 1] === 0x00) at++;
+  return Buffer.concat([progressive.subarray(0, at), Buffer.from([0xff, 0xd9])]);
 }
