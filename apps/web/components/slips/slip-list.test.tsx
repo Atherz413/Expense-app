@@ -225,6 +225,39 @@ describe('when it is unclear whether the upload worked', () => {
     expect(await within(await dialog()).findByRole('button', { name: 'ลองใหม่' })).toBeTruthy();
   });
 
+  const BUSY = 'กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่';
+
+  test('a retry while the first request still works keeps the image and id until it is done', async () => {
+    api.post
+      .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'))
+      .mockRejectedValueOnce(apiError(409, BUSY))
+      .mockResolvedValueOnce({ data: slip(2) });
+    show();
+    await choose(image());
+    await press('ลองใหม่');
+    expect(await within(await dialog()).findByText(BUSY)).toBeTruthy();
+    expect((await dialog()).textContent).not.toContain('เช็คอินเทอร์เน็ต');
+    await press('ลองใหม่');
+    expect(await screen.findByText('อัปโหลดสลิปแล้ว')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(api.post).toHaveBeenCalledTimes(3);
+    expect([sent(1).id, sent(2).id]).toEqual([sent(0).id, sent(0).id]);
+    expect(sent(2).file).toBe(sent(0).file);
+  });
+
+  test('409 on the first try opens the dialog, and losing the connection next changes the text', async () => {
+    api.post
+      .mockRejectedValueOnce(apiError(409, BUSY))
+      .mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'));
+    show();
+    await choose(image());
+    expect((await dialog()).textContent).toContain(BUSY);
+    await press('ลองใหม่');
+    expect(await within(await dialog()).findByText(/เช็คอินเทอร์เน็ต/)).toBeTruthy();
+    expect(screen.queryByText(BUSY)).toBeNull();
+    expect(sent(1).id).toBe(sent(0).id);
+  });
+
   test('a clear answer on the retry closes the dialog and becomes a toast', async () => {
     api.post
       .mockRejectedValueOnce(apiError(500, 'x'))

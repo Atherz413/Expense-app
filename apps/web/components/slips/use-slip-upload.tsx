@@ -18,6 +18,14 @@ function mayHaveBeenSaved(error: unknown): boolean {
   return status === undefined || (status >= 500 && status !== 503);
 }
 
+/** ข้อความใน dialog "ลองใหม่" / null = คำตอบชัดเจนแล้วว่าไม่ได้บันทึก ให้แสดงเป็น toast */
+function retryMessage(error: unknown): string | null {
+  // คำขอก่อนหน้ายังไม่จบ อาจเป็นใบเดียวกัน จึงต้องเก็บ id เดิมไว้ ไม่งั้นได้สลิปซ้ำ
+  if (statusOf(error) === 409) return toSubmitFailure(error).message;
+  if (mayHaveBeenSaved(error)) return 'เช็คอินเทอร์เน็ตแล้วลองใหม่ รูปเดิมจะไม่ถูกบันทึกซ้ำ';
+  return null;
+}
+
 /**
  * เลือกรูปแล้วอัปโหลดทันที
  * scanButton วางได้ตามแบบของแต่ละ state / uploadParts ต้องอยู่ในหน้าตลอด ไม่งั้นรูปที่รอลองใหม่หาย
@@ -25,17 +33,18 @@ function mayHaveBeenSaved(error: unknown): boolean {
 export function useSlipUpload(onUploaded: () => void) {
   const upload = useUploadReceipt();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [unclear, setUnclear] = useState<ReceiptUpload | null>(null);
+  const [retry, setRetry] = useState<{ slip: ReceiptUpload; message: string } | null>(null);
 
   async function send(slip: ReceiptUpload) {
     try {
       await upload.mutateAsync(slip);
     } catch (error) {
-      if (mayHaveBeenSaved(error)) return setUnclear(slip);
-      setUnclear(null);
+      const message = retryMessage(error);
+      if (message) return setRetry({ slip, message });
+      setRetry(null);
       return showErrorToast(toSubmitFailure(error).message);
     }
-    setUnclear(null);
+    setRetry(null);
     showSuccessToast('อัปโหลดสลิปแล้ว');
     onUploaded();
   }
@@ -73,28 +82,17 @@ export function useSlipUpload(onUploaded: () => void) {
         className="hidden"
         onChange={chooseFile}
       />
-      {unclear && (
-        <Dialog
-          open
-          onClose={() => setUnclear(null)}
-          title="อัปโหลดไม่สำเร็จ"
-          locked={upload.isPending}
-        >
-          <p className="mt-2 text-sm text-pretty text-ink-secondary">
-            เช็คอินเทอร์เน็ตแล้วลองใหม่ รูปเดิมจะไม่ถูกบันทึกซ้ำ
-          </p>
+      {retry && (
+        <Dialog open onClose={() => setRetry(null)} title="อัปโหลดไม่สำเร็จ" locked={upload.isPending}>
+          <p className="mt-2 text-sm text-pretty text-ink-secondary">{retry.message}</p>
           <DialogActions>
-            <Button
-              variant="secondary"
-              disabled={upload.isPending}
-              onClick={() => setUnclear(null)}
-            >
+            <Button variant="secondary" disabled={upload.isPending} onClick={() => setRetry(null)}>
               ยกเลิก
             </Button>
             <Button
               loading={upload.isPending}
               loadingText={UPLOADING}
-              onClick={() => void send(unclear)}
+              onClick={() => void send(retry.slip)}
             >
               ลองใหม่
             </Button>
