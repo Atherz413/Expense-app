@@ -1,8 +1,9 @@
 'use client';
 
 import { formatDate, NO_CHANNEL, type TransactionType } from '@expense/shared';
-import { Calendar, type LucideIcon, Search } from 'lucide-react';
-import { useEffect, useId, useState } from 'react';
+import { Calendar, type LucideIcon } from 'lucide-react';
+import { useState } from 'react';
+import { SearchBox } from '@/components/ui/search-box';
 import { useCategories } from '@/lib/api/categories';
 import { useChannels } from '@/lib/api/payment-channels';
 import type { HistoryFilters } from '@/lib/history-path';
@@ -54,7 +55,13 @@ export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
 
   return (
     <section aria-label="ตัวกรอง" className="flex flex-col gap-2">
-      <SearchBox value={filters.q} onSearch={(q) => onChange({ ...filters, q })} />
+      <SearchBox
+        value={filters.q}
+        onSearch={(q) => onChange({ ...filters, q })}
+        label="ค้นหาในบันทึกช่วยจำ"
+        placeholder="ค้นหาในบันทึกช่วยจำ"
+        delayMs={SEARCH_DELAY_MS}
+      />
       <div className="flex flex-wrap items-center gap-2">
         <FilterChip
           label="ช่วงวันที่"
@@ -112,43 +119,6 @@ export function HistoryFilterBar({ filters, onChange }: HistoryFilterBarProps) {
         onSelect={(channelId) => onChange({ ...filters, channelId })}
       />
     </section>
-  );
-}
-
-function SearchBox({ value, onSearch }: { value: string; onSearch: (q: string) => void }) {
-  const id = useId();
-  const [text, setText] = useState(value);
-  // URL เปลี่ยนจากที่อื่น (ล้างตัวกรอง / ย้อนกลับ) → ช่องค้นหาตาม
-  const [shown, setShown] = useState(value);
-  if (value !== shown) {
-    setShown(value);
-    setText(value);
-  }
-
-  useEffect(() => {
-    const q = text.trim();
-    if (q === value) return;
-    const timer = setTimeout(() => onSearch(q), SEARCH_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [text, value, onSearch]);
-
-  // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 8 ไอคอน 16 ตัวอักษร 14
-  return (
-    <div className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 shadow-hard-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
-      <label htmlFor={id} className="sr-only">
-        ค้นหาในบันทึกช่วยจำ
-      </label>
-      <Search aria-hidden className="size-4 shrink-0" />
-      <input
-        id={id}
-        type="search"
-        value={text}
-        maxLength={100}
-        placeholder="ค้นหาในบันทึกช่วยจำ"
-        onChange={(event) => setText(event.target.value)}
-        className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-ink-muted"
-      />
-    </div>
   );
 }
 
