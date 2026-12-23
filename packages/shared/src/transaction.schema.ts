@@ -82,6 +82,8 @@ export const transactionSchema = z.object({
   paymentChannel: paymentChannelSchema.nullable(),
   /** รายการประจำต้นทาง ใช้ทำลิงก์ / null = ไม่ได้มาจากรายการประจำ หรือรายการประจำถูกลบแล้ว */
   recurringItemId: responseIdSchema.nullable(),
+  /** สลิปต้นทาง ใช้ทำลิงก์ "ดูสลิป" / null = ไม่ได้มาจากสลิป */
+  receiptId: responseIdSchema.nullable(),
 });
 export type Transaction = z.infer<typeof transactionSchema>;
 

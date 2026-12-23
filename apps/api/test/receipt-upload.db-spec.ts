@@ -11,6 +11,7 @@ import { type Account, loginAdmin, loginUser, signUpUser } from './support/accou
 import { createTestApp, fromIp } from './support/app';
 import { freezeDate, unfreezeDate } from './support/clock';
 import { FakeReceiptStorage } from './support/fake-receipt-storage';
+import { untilSomeoneWaits } from './support/locks';
 import { truncateAll } from './support/prisma';
 import { createRecords } from './support/records';
 import { padTo, rotatedSlip, slipImage } from './support/slip-images';
@@ -75,18 +76,6 @@ const fillDay = (howMany: number, createdAt = new Date()) =>
   });
 
 const LIMIT_REACHED = 'อัปโหลดสลิปครบ 50 ใบของวันนี้แล้ว';
-
-/** รอจนมีคำสั่งค้างรอ lock ใน DB */
-async function untilSomeoneWaits() {
-  for (let attempt = 0; attempt < 200; attempt += 1) {
-    const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
-      SELECT count(*)::int AS waiting FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-    if (row && row.waiting > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error('nobody waited for a lock');
-}
 
 describe('a good slip', () => {
   test('is stored untouched and saved as UPLOADED', async () => {
@@ -255,7 +244,7 @@ describe('daily limit', () => {
         data: { userId: user.userId, imageKey: 'x', createdAt: new Date() },
       });
       response = upload().then((result) => result);
-      await untilSomeoneWaits();
+      await untilSomeoneWaits(prisma);
       jest.setSystemTime(new Date('2026-12-23T17:00:05Z'));
     });
     const receipt = saved((await response)!);

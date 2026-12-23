@@ -2,7 +2,14 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Delete,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -11,15 +18,27 @@ import {
   ApiBody,
   ApiConsumes,
   ApiCreatedResponse,
+  ApiNoContentResponse,
+  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import { receiptSchema, uploadReceiptIdSchema } from '@expense/shared';
+import {
+  paginatedSchema,
+  type PaginationQuery,
+  paginationQuerySchema,
+  receiptImageUrlSchema,
+  receiptSchema,
+  uploadReceiptIdSchema,
+} from '@expense/shared';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
 import { CurrentUserId, Roles } from '../common/auth-decorators';
+import { idParamSchema } from '../common/id-param';
 import { ReceiptFileInterceptor } from './receipt-file.interceptor';
 import { ReceiptService } from './receipt.service';
 
+const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
+const NOT_FOUND = { 404: 'ไม่พบสลิปนี้' };
 const STORAGE_DOWN = { 503: 'ที่เก็บรูปใช้งานไม่ได้ หรือยังไม่ได้ตั้งค่า R2' };
 
 @ApiTags('Receipt')
@@ -28,6 +47,17 @@ const STORAGE_DOWN = { 503: 'ที่เก็บรูปใช้งานไ
 @Controller('receipts')
 export class ReceiptController {
   constructor(private readonly receipts: ReceiptService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'สลิปของผู้ใช้ ใหม่ไปเก่า แบ่งหน้า' })
+  @ApiOkResponse({ standardSchema: paginatedSchema(receiptSchema) })
+  @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS })
+  list(
+    @CurrentUserId() userId: string,
+    @Query({ schema: paginationQuerySchema }) query: PaginationQuery,
+  ) {
+    return this.receipts.list(userId, query);
+  }
 
   @Post()
   @UseInterceptors(ReceiptFileInterceptor)
@@ -64,5 +94,39 @@ export class ReceiptController {
   ) {
     if (!file) throw new BadRequestException('กรุณาเลือกรูปสลิป');
     return this.receipts.upload(userId, file.buffer, id);
+  }
+
+  @Get(':id')
+  @ApiOperation({ summary: 'รายละเอียดสลิป (รูปขอจาก image-url)' })
+  @ApiOkResponse({ standardSchema: receiptSchema })
+  @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
+  get(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
+    return this.receipts.get(userId, id);
+  }
+
+  @Get(':id/image-url')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'ขอลิงก์ดูรูปสลิป อายุ 10 นาที',
+    description: 'ใครมีลิงก์ก็เปิดรูปได้จนหมดอายุ ห้ามเก็บหรือส่งต่อ',
+  })
+  @ApiOkResponse({ standardSchema: receiptImageUrlSchema })
+  @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND, ...STORAGE_DOWN })
+  imageUrl(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
+    return this.receipts.imageUrl(userId, id);
+  }
+
+  @Delete(':id')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'ลบสลิปที่ยังไม่ยืนยัน (ไฟล์รูปยังอยู่ในที่เก็บ)' })
+  @ApiNoContentResponse()
+  @ApiErrors({
+    ...INVALID,
+    ...USER_ENDPOINT_ERRORS,
+    ...NOT_FOUND,
+    409: 'สลิปยืนยันแล้ว ต้องลบจากรายการที่ผูกอยู่',
+  })
+  delete(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
+    return this.receipts.delete(userId, id);
   }
 }

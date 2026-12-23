@@ -20,6 +20,7 @@ const saved: Transaction = {
   note: 'ชานม',
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: meal,
   paymentChannel: null,
 };

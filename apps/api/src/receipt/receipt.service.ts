@@ -1,7 +1,22 @@
 import { randomUUIDv7 } from 'node:crypto';
-import { HttpException, HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { bangkokDayBounds, type Receipt, todayInBangkok } from '@expense/shared';
+import {
+  bangkokDayBounds,
+  type Paginated,
+  type PaginationQuery,
+  type Receipt,
+  type ReceiptImageUrl,
+  todayInBangkok,
+} from '@expense/shared';
+import { toPage, toSkipTake } from '../common/pagination';
 import { isUniqueViolation } from '../common/unique-violation';
 import type { Env } from '../config/env';
 import type { Prisma } from '../generated/prisma/client';
@@ -22,6 +37,50 @@ export class ReceiptService {
     config: ConfigService<Env, true>,
   ) {
     this.dailyLimit = config.get('RECEIPT_DAILY_LIMIT', { infer: true });
+  }
+
+  async list(userId: string, query: PaginationQuery): Promise<Paginated<Receipt>> {
+    const where = { userId, deletedAt: null };
+    const [rows, total] = await Promise.all([
+      this.prisma.receipt.findMany({
+        where,
+        select: RECEIPT_SELECT,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        ...toSkipTake(query),
+      }),
+      this.prisma.receipt.count({ where }),
+    ]);
+    return toPage(rows.map(toReceipt), total, query.limit);
+  }
+
+  async get(userId: string, id: string): Promise<Receipt> {
+    const where = { id, userId, deletedAt: null };
+    const row = await this.prisma.receipt.findFirst({ where, select: RECEIPT_SELECT });
+    if (!row) throw notFound();
+    return toReceipt(row);
+  }
+
+  /** ตรวจเจ้าของก่อนออก URL เสมอ เพราะใครมี URL ก็เปิดรูปได้ (spec ข้อ 9) */
+  async imageUrl(userId: string, id: string): Promise<ReceiptImageUrl> {
+    const where = { id, userId, deletedAt: null };
+    const row = await this.prisma.receipt.findFirst({ where, select: { imageKey: true } });
+    if (!row) throw notFound();
+    const { url, expiresAt } = await this.storage.createViewUrl(row.imageKey);
+    return { url, expiresAt: expiresAt.toISOString() };
+  }
+
+  /** อ่านสถานะหลังได้ lock ไม่งั้นอาจลบสลิปที่เพิ่งยืนยันไป / ไม่ลบไฟล์ใน R2 (spec ข้อ 7) */
+  async delete(userId: string, id: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      const where = { id, userId, deletedAt: null };
+      const row = await tx.receipt.findFirst({ where, select: { status: true } });
+      if (!row) throw notFound();
+      if (row.status === 'CONFIRMED') {
+        throw new ConflictException('สลิปนี้ยืนยันแล้ว ลบได้จากรายการที่ผูกอยู่');
+      }
+      await tx.receipt.update({ where: { id }, data: { deletedAt: new Date() } });
+    });
   }
 
   /**

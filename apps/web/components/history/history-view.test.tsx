@@ -38,6 +38,7 @@ const ONE_ROW = {
       note: 'ข้าวมันไก่',
       source: 'MANUAL',
       recurringItemId: null,
+      receiptId: null,
       category: { id: MEAL_ID, name: 'มื้อหลัก', isProtected: false },
       paymentChannel: { id: testId(50), name: 'KBank' },
     },

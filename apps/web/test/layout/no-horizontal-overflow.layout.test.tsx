@@ -30,6 +30,7 @@ const transaction = (number: number) => ({
   note: LONG,
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: { id: id(100), name: 'ของขวัญ & ทำบุญ', isProtected: false },
   paymentChannel: { id: id(50), name: 'บัตรเครดิตกรุงไทยสะสมแต้ม' },
 });

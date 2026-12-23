@@ -10,6 +10,7 @@ export const paginationQuerySchema = z.object({
   page: pageNumberSchema('เลขหน้าไม่ถูกต้อง', MAX_PAGE).default(1).meta({ example: 1 }),
   limit: pageNumberSchema('จำนวนต่อหน้าต้องเป็น 1–100', 100).default(20).meta({ example: 20 }),
 });
+export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
 export const paginatedSchema = <Item extends z.ZodType>(item: Item) =>
   z.object({

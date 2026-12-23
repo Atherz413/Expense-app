@@ -48,6 +48,7 @@ const TRANSACTION: Transaction = {
   note: 'ข้าวมันไก่',
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: named(2, 'มื้อหลัก'),
   paymentChannel: null,
 };
