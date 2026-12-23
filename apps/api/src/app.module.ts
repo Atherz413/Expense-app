@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AdminModule } from './admin/admin.module';
 import { AuthModule } from './auth/auth.module';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { RolesGuard } from './auth/roles.guard';
@@ -29,6 +30,7 @@ import { TransactionModule } from './transaction/transaction.module';
     RecurringModule,
     DashboardModule,
     ReceiptModule,
+    AdminModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
   providers: [
