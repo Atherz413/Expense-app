@@ -12,7 +12,7 @@
  
 | # | เรื่อง | ผลการตัดสินใจ | เงื่อนไขเพิ่ม / เหตุผล | spec |
 |---|---|---|---|---|
-| **D1** | ชนิดของ id | **UUID v7** ทุกตาราง (`uuid` ใน Postgres) | id ของ Receipt ที่สร้างฝั่ง api ใช้ UUID v7 เหมือนกัน / v7 เรียงตามเวลา index ไม่กระจาย / syntax Prisma 7: `@default(uuid(7))` (ใช้ Prisma 7 ตาม spec v2.28) | ข้อ 5, 11 |
+| **D1** | ชนิดของ id | **UUID v7** ทุกตาราง (`uuid` ใน Postgres) | id ของ Receipt หน้าเว็บสุ่มได้ ถ้าไม่ส่งมา api สร้างเอง (spec v2.41) เป็น UUID v7 เหมือนกัน / v7 เรียงตามเวลา index ไม่กระจาย / syntax Prisma 7: `@default(uuid(7))` (ใช้ Prisma 7 ตาม spec v2.28) | ข้อ 5, 11 |
 | **D2** | `Transaction.date`, `RecurringOccurrence.dueDate`, `Receipt.aiDate` | เก็บเป็น **`date`** (ไม่มีเวลา) และรับ/ส่งใน API เป็น `"YYYY-MM-DD"` | timestamp อื่นทั้งหมดเป็น `timestamptz` UTC / **Phase 0:** หา "วันนี้" จาก Asia/Bangkok เป็น string ก่อนเสมอ ห้ามใช้ `new Date()` ตรงๆ (ช่วง 00:00–06:59 เวลาไทย วันที่จะเลื่อน) / ตัวอย่าง: 1 Dec 2026 00:30 ไทย = 30 Nov 17:30 UTC | ข้อ 11, 11.1, 13 |
 | **D3** | ล็อกบัญชีเมื่อ login ผิด | `failedLoginCount` + `lockedUntil` ใน **User** | **เมื่อ `lockedUntil` หมดเวลา รีเซ็ต `failedLoginCount = 0` ก่อนนับใหม่** / ผิดครบ 5 → `lockedUntil = now + 15 นาที` / login สำเร็จ → รีเซ็ต | ข้อ 11 |
 | **D4** | Refresh token | ตาราง **RefreshToken** / token เป็น**ค่าสุ่ม opaque** ไม่ใช่ JWT / `tokenHash` แบบ **SHA-256** (ไม่ใช้ bcrypt / argon2) | ค้นด้วย hash ได้ / token สุ่ม 256 bit เดาไม่ได้ / bcrypt ตัดที่ 72 byte / reuse: เจอ token ที่ `revokedAt` เกิน 30 วินาที → ลบทุก token ของ user (spec v2.32) / รหัสผ่านยังใช้ bcrypt | ข้อ 3, 5, 11 (v2.18) |
@@ -129,7 +129,7 @@ Index: (`userId`, `date`) ตาม spec 11.1, (`categoryId`), (`paymentChannelI
 ### Receipt
 | Field | Type | Key | หมายเหตุ |
 |---|---|---|---|
-| id | uuid | PK | UUID v7 สร้างฝั่ง api ก่อนเขียน DB (D1) |
+| id | uuid | PK | UUID v7 หน้าเว็บสุ่มได้ ถ้าไม่ส่งมา api สร้างเอง มีค่าก่อนเขียน DB เสมอ (D1, spec v2.41) |
 | userId | uuid | FK → User | |
 | imageKey | varchar(255) | | `receipts/{userId}/{receiptId}.{ext}` |
 | status | ReceiptStatus | | default UPLOADED |

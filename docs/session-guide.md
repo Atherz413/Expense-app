@@ -71,7 +71,7 @@
 - **หลอดรายจ่าย + มาสคอต + "!" บน Home (spec v2.23–v2.25):** ตัวหาร = **รายรับเดือนนี้ที่บันทึกจริง ไม่ใช่ Budget** (Budget ยัง Out of scope, ไม่มี field ใน DB) / ใช้ aggregate เดียวกับ Dashboard A / เกณฑ์ < 80% / 80–100% / > 100% และ "!" ≤ 110% / "!!" ≤ 125% / "!!!" > 125% คิดจากค่าจริงก่อนปัด / มาสคอต 5 หน้า + skeleton ตอน loading / ไม่มีอัปโหลดรูปโปรไฟล์ / **หน้าตา (design-system 1.6):** หลอดสีพื้นไม่มีลาย ยาวเต็มการ์ด / "!" ขาวขอบกรมท่า Bangers 32 px (desktop 40) ทับปลายขวาของหลอด
 - **สี:** ธีมเป็น **กรมท่า / น้ำเงิน** (design-system ข้อ 1) ไม่ใช่แดง / แดง (danger) = มีปัญหาเท่านั้น / ตัวอักษรขาวบน teal `#1282A2` ไม่ผ่าน AA / `ink-muted` บนพื้นเข้มไม่ผ่าน (ใช้ `paper`) / ป้ายสถานะ "กำลังทำงาน / รอ" ใช้ info พื้นฟ้าอ่อน `#D6EEF4` ไม่ใช่น้ำเงินทึบ (design-system 1.5)
 - **เวลา:** "วันนี้" / เดือน / ลิมิตรายวัน คิดตาม Asia/Bangkok ไม่ใช่ UTC
-- **id:** UUID v7 ทุกตาราง รวม Receipt ที่สร้างฝั่ง api (ไม่ใช่ cuid)
+- **id:** UUID v7 ทุกตาราง (ไม่ใช่ cuid) / id ของ Receipt หน้าเว็บสุ่มได้ ถ้าไม่ส่งมา api สร้างเอง (spec v2.41)
 - **Pagination:** ใช้กับ Transaction, Receipt, รายการประจำ, รายชื่อผู้ใช้ (Admin) เท่านั้น / หมวด, ช่องทางจ่าย, DefaultCategory **ไม่แบ่งหน้า** — ห้ามเขียนว่า "ทุกหน้ารายการมี Pagination" / หน้าตาตาม design-system ข้อ 5.4 #6
 - **Soft delete:** ทุกตารางในข้อ 7 **+ DefaultCategory** (SRS FR-80) / ไม่มีการลบ User (ระงับบัญชีแทน, ไม่มี `deletedAt`) / ชื่อห้ามซ้ำใช้ partial unique index `lower(name)` `WHERE "deletedAt" IS NULL` + ตรวจใน service
 - **ลบ/รวมหมวด (spec v2.21 ข้อ 7):** ย้าย Transaction + RecurringItem ไปปลายทาง / **`Receipt.aiCategoryId` ของสลิปที่ยังไม่ CONFIRMED: ปลายทางปกติ → ย้าย, ปลายทาง "ไม่ระบุหมวด" (หรือไม่เลือก) → null** / ทั้งหมดใน DB transaction เดียว
