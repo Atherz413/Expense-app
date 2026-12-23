@@ -19,6 +19,7 @@ const ADMIN_ENDPOINTS: [Method, (ids: Ids) => string, object?][] = [
   ],
   ['patch', (ids) => `/admin/default-categories/${ids.defaultCategoryId}`, { name: 'ขนมหวาน' }],
   ['delete', (ids) => `/admin/default-categories/${ids.defaultCategoryId}`],
+  ['get', () => '/admin/users?q=min&status=ACTIVE'],
 ];
 
 let app: NestExpressApplication;
