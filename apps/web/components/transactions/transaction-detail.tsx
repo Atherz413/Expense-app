@@ -18,10 +18,11 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
 import { SmallLink } from '@/components/ui/small-link';
 import { showSuccessToast } from '@/components/ui/toast';
-import { statusOf, toSubmitFailure } from '@/lib/api/errors';
+import { isNotFound, toSubmitFailure } from '@/lib/api/errors';
 import { useTransaction, useUpdateTransaction } from '@/lib/api/transactions';
 import { HISTORY_PATH } from '@/lib/history-path';
 import { recurringItemHref } from '@/lib/recurring-path';
+import { slipHref } from '@/lib/slip-path';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { TransactionForm } from './transaction-form';
 
@@ -39,8 +40,7 @@ export function TransactionDetail({ id }: { id: string }) {
   if (transaction.data) return <EditTransaction transaction={transaction.data} />;
   if (transaction.isPending) return <DetailSkeleton />;
 
-  // 400 = id ใน URL ผิดรูปแบบ
-  if ([400, 404].includes(statusOf(transaction.error) ?? 0)) {
+  if (isNotFound(transaction.error)) {
     return (
       <EmptyState
         icon={FileQuestion}
@@ -69,7 +69,7 @@ function EditTransaction({ transaction }: { transaction: Transaction }) {
   const source = SOURCE[transaction.source];
   return (
     <>
-      {/* ลิงก์ไปสลิปเพิ่มตอนมีหน้านั้น (Phase 5) / Stitch: ขอบ 2 เงา 2 px `px 12 / py 8` */}
+      {/* Stitch: ขอบ 2 เงา 2 px `px 12 / py 8` */}
       <div className="flex items-center justify-between gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 text-sm shadow-hard-xs">
         <p className="flex items-center gap-2">
           <source.icon aria-hidden className="size-4 shrink-0" />
@@ -77,6 +77,9 @@ function EditTransaction({ transaction }: { transaction: Transaction }) {
         </p>
         {transaction.recurringItemId && (
           <SmallLink href={recurringItemHref(transaction.recurringItemId)}>ดูรายการประจำ</SmallLink>
+        )}
+        {transaction.receiptId && (
+          <SmallLink href={slipHref(transaction.receiptId)}>ดูสลิป</SmallLink>
         )}
       </div>
       <TransactionForm

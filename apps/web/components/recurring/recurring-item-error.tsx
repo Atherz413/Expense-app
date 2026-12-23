@@ -2,11 +2,8 @@ import { FileQuestion } from 'lucide-react';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
 import { ButtonLink } from '@/components/ui/button';
-import { statusOf } from '@/lib/api/errors';
+import { isNotFound } from '@/lib/api/errors';
 import { RECURRING_PATH } from '@/lib/nav-items';
-
-/** 400 = id ใน URL ผิดรูปแบบ */
-export const isNotFound = (error: unknown) => [400, 404].includes(statusOf(error) ?? 0);
 
 /** เปิดรายการประจำไม่ได้: ไม่มีรายการนี้ หรือโหลดไม่สำเร็จ */
 export function RecurringItemError({ error, onRetry }: { error: unknown; onRetry: () => void }) {

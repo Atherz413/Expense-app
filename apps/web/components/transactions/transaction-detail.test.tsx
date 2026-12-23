@@ -45,6 +45,16 @@ function show(reply: unknown) {
 const amount = () => screen.findByLabelText<HTMLInputElement>('จำนวนเงิน');
 const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
 
+test('a transaction from a slip links to it, others do not', async () => {
+  show({ ...saved, source: 'RECEIPT', receiptId: testId(7) });
+  const link = await screen.findByRole('link', { name: 'ดูสลิป' });
+  expect(link.getAttribute('href')).toBe(`/slips/${testId(7)}`);
+  cleanup();
+  show(saved);
+  await amount();
+  expect(screen.queryByRole('link', { name: 'ดูสลิป' })).toBeNull();
+});
+
 test('shows a skeleton while loading', () => {
   show(new Promise(() => undefined));
   api.get.mockReturnValue(new Promise(() => undefined));

@@ -15,3 +15,6 @@ export function toSubmitFailure(error: unknown): SubmitFailure {
 
 export const statusOf = (error: unknown) =>
   isAxiosError(error) ? error.response?.status : undefined;
+
+/** 400 = id ใน URL ผิดรูปแบบ */
+export const isNotFound = (error: unknown) => [400, 404].includes(statusOf(error) ?? 0);

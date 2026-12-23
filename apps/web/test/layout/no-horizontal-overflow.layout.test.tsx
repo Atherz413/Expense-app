@@ -11,10 +11,12 @@ import { PageShell } from '@/components/layout/page-shell';
 import { NewRecurring } from '@/components/recurring/new-recurring';
 import { RecurringDetail } from '@/components/recurring/recurring-detail';
 import { RecurringList } from '@/components/recurring/recurring-list';
+import { SlipDetail } from '@/components/slips/slip-detail';
+import { SlipList } from '@/components/slips/slip-list';
 import { defaultFilters } from '@/lib/history-path';
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }));
-vi.mock('@/lib/api/client', () => ({ apiClient: { get } }));
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+vi.mock('@/lib/api/client', () => ({ apiClient: { get, post } }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/',
@@ -121,6 +123,24 @@ const REPLIES: Record<string, unknown> = {
     totalPages: 5,
   },
   [`/recurring-items/${id(1)}`]: recurringDetail,
+  '/receipts': {
+    data: (['UPLOADED', 'EXTRACTED', 'FAILED', 'CONFIRMED'] as const).map((status, index) => ({
+      id: id(index + 1),
+      status,
+      amount: '9999999.99',
+      createdAt: '2026-12-11T05:00:00.000Z',
+      transactionId: status === 'CONFIRMED' ? id(9) : null,
+    })),
+    total: 100,
+    totalPages: 5,
+  },
+  [`/receipts/${id(1)}`]: {
+    id: id(1),
+    status: 'UPLOADED',
+    amount: null,
+    createdAt: '2026-12-11T05:00:00.000Z',
+    transactionId: null,
+  },
   '/categories/frequent': [],
   '/categories': [],
   '/payment-channels': [],
@@ -222,6 +242,41 @@ test('Recurring form fits 360 px and every day cell is at least 44 px', async ()
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.right).toBeLessThanOrEqual(344);
   }
+});
+
+test('Slips and its retry dialog fit 360 px', async () => {
+  show(
+    <PageShell title="สลิป" width="list" back={{ href: '/home', icon: 'back' }}>
+      <SlipList page={1} />
+    </PageShell>,
+  );
+  await expectNoOverflow('หน้า 1 จาก 5');
+  post.mockRejectedValue(new Error('network'));
+  await userEvent.upload(page.getByLabelText('เลือกรูปสลิป'), new File(['x'], 'slip.jpg'));
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog?.scrollWidth).toBeLessThanOrEqual(dialog?.clientWidth ?? 0);
+  expect(dialog?.getBoundingClientRect().right).toBeLessThanOrEqual(344.5);
+});
+
+test('A slip much wider than the screen is scaled to fit 360 px', async () => {
+  const canvas = document.createElement('canvas');
+  [canvas.width, canvas.height] = [3000, 6000];
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve));
+  if (!blob) throw new Error('ต้องสร้างรูปได้');
+  const imageUrl = { url: URL.createObjectURL(blob), expiresAt: '2026-12-21T05:10:00.000Z' };
+  get.mockImplementation((path: string) =>
+    Promise.resolve({ data: path.endsWith('/image-url') ? imageUrl : REPLIES[path] }),
+  );
+  show(
+    <PageShell title="สลิป" width="form" back={{ href: '/slips', icon: 'back' }}>
+      <SlipDetail id={id(1)} />
+    </PageShell>,
+  );
+  await waitFor(() => expect(document.querySelector('img')?.naturalWidth).toBe(3000));
+  await expectNoOverflow('ลบสลิป');
+  const { width, height } = document.querySelector('img')!.getBoundingClientRect();
+  expect(height / width).toBeCloseTo(2, 1);
 });
 
 test('Home fits 360 px', async () => {

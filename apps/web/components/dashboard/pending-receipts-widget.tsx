@@ -1,10 +1,12 @@
 'use client';
 
-import { formatDate, formatMoney, todayInBangkok } from '@expense/shared';
+import { formatMoney } from '@expense/shared';
+import { SlipBadge } from '@/components/slips/slip-badge';
+import { uploadDate } from '@/components/slips/upload-date';
 import { ListRow, RowText } from '@/components/ui/list-row';
-import { StatusBadge } from '@/components/ui/status-badge';
 import { usePendingReceipts } from '@/lib/api/dashboard';
 import { SLIPS_PATH } from '@/lib/nav-items';
+import { slipHref } from '@/lib/slip-path';
 import { WidgetCard, WidgetError, WidgetRowsSkeleton } from './widget-card';
 
 const TITLE = 'ต้องจัดการ';
@@ -31,22 +33,14 @@ export function PendingReceiptsWidget({ className }: { className?: string }) {
       ) : (
         <ul className="divide-y divide-border">
           {receipts.data.items.map((receipt) => (
-            // หน้ายืนยันสลิปมาใน Phase 6 ตอนนี้ไปหน้าสลิป
-            <ListRow key={receipt.id} variant="widget" href={SLIPS_PATH}>
+            <ListRow key={receipt.id} variant="widget" href={slipHref(receipt.id)}>
               <RowText
                 title={receipt.aiMerchant ? `สลิป · ${receipt.aiMerchant}` : 'สลิป'}
-                detail={[
-                  receipt.aiAmount && formatMoney(receipt.aiAmount),
-                  formatDate(todayInBangkok(new Date(receipt.createdAt))),
-                ]
+                detail={[receipt.aiAmount && formatMoney(receipt.aiAmount), uploadDate(receipt)]
                   .filter(Boolean)
                   .join(' · ')}
               />
-              {receipt.status === 'FAILED' ? (
-                <StatusBadge tone="danger">อ่านไม่สำเร็จ</StatusBadge>
-              ) : (
-                <StatusBadge tone="warning">รอยืนยัน</StatusBadge>
-              )}
+              <SlipBadge status={receipt.status} />
             </ListRow>
           ))}
         </ul>
