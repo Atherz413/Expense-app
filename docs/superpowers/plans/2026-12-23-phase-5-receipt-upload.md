@@ -178,9 +178,9 @@
 - [x] **Task 3 — ตรวจรูป:** `receipt-image.ts` + วัด memory รูปใกล้ 50 ล้าน pixel พร้อมกัน 4 คำขอ (ทำหลัง Task 4 กับ endpoint จริง) เกิน 400 MB → เสนอวิธีจำกัด ยังไม่ทำ
 - [x] **Task 4 — POST /receipts**
 - [x] **Task 5 — รายการ / รายละเอียด / image-url / ลบ** + `receiptId` ใน Transaction (Q5)
-- [ ] **Task 6 — หน้า `/slips`:** แทนหน้าชั่วคราว ครบ 4 frame + อัปโหลด + dialog ลองใหม่ (Q4)
-- [ ] **Task 7 — หน้า `/slips/[id]`:** loading / error / ไม่พบ / รูปโหลดไม่ได้ (ยังลบได้) / URL หมดอายุแล้วขอใหม่
-- [ ] **Task 8 — งานต่อเนื่อง:** widget D แตะแถวไป `/slips/[id]` (ตอนนี้ไป `/slips`) / "ดูทั้งหมด" และ badge ชี้ `/slips` อยู่แล้ว แค่ตรวจ / อัปโหลดและลบแล้ว badge กับ widget D โหลดใหม่ / ลบรายการแล้วรายการสลิปโหลดใหม่ / ลิงก์ "ดูสลิป" (Q5) / ลบ `ComingSoon` ถ้าไม่มีใครใช้แล้ว
+- [x] **Task 6 — หน้า `/slips`:** แทนหน้าชั่วคราว ครบ 4 frame + อัปโหลด + dialog ลองใหม่ (Q4)
+- [x] **Task 7 — หน้า `/slips/[id]`:** loading / error / ไม่พบ / รูปโหลดไม่ได้ (ยังลบได้) / URL หมดอายุแล้วขอใหม่
+- [x] **Task 8 — งานต่อเนื่อง:** widget D แตะแถวไป `/slips/[id]` (ตอนนี้ไป `/slips`) / "ดูทั้งหมด" และ badge ชี้ `/slips` อยู่แล้ว แค่ตรวจ / อัปโหลดและลบแล้ว badge กับ widget D โหลดใหม่ / ลบรายการแล้วรายการสลิปโหลดใหม่ / ลิงก์ "ดูสลิป" (Q5) / ลบ `ComingSoon` ถ้าไม่มีใครใช้แล้ว
 - [ ] **Task 9 — ตรวจก่อนส่ง:** lint, typecheck, test, test:layout, build, format:check / checklist session-guide ข้อ 4 / ภาพเทียบ Stitch 360 px 4 frame + หน้าที่ไม่มี frame ใน `docs/screenshots/phase-5/` / security review โดย sub-agent ใหม่ แล้วยืนยันทุกข้อกับโค้ด
 - [ ] **Task 10 — push + เปิด PR** ระบุ **"รอทดสอบ R2 จริง"** แล้วหยุด ไม่ merge
 
