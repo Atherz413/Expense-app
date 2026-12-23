@@ -163,14 +163,31 @@ describe('suspend', () => {
   test('is idempotent', async () => {
     expect(parseUser(await suspend()).status).toBe('SUSPENDED');
     expect(parseUser(await suspend()).status).toBe('SUSPENDED');
-    const both = await Promise.all([suspend(), suspend()]);
+  });
+
+  test('two suspensions at the same time both succeed', async () => {
+    await session();
+    const both = await race(suspend, suspend);
     for (const response of both) expect(parseUser(response).status).toBe('SUSPENDED');
+    expect(await tokensOfMin()).toBe(0);
+  });
+
+  test('suspend racing activate: the later request wins, no token left', async () => {
+    await session();
+    const [suspended, activated] = await race(suspend, activate);
+    expect(parseUser(suspended).status).toBe('SUSPENDED');
+    expect(parseUser(activated).status).toBe('ACTIVE');
+    expect(await tokensOfMin()).toBe(0);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: min.userId } })).status).toBe(
+      'ACTIVE',
+    );
   });
 
   test('cannot touch an ADMIN', async () => {
     const self = await suspend(admin.userId);
     expect(self.status).toBe(403);
     expect(self.body).toMatchObject({ message: 'ระงับหรือเปิดบัญชีผู้ดูแลระบบไม่ได้' });
+    expect((await activate(admin.userId)).status).toBe(403);
 
     const other = await prisma.user.create({
       data: { name: 'Admin 2', email: 'admin2@mail.com', passwordHash: 'x', role: 'ADMIN' },
