@@ -116,12 +116,29 @@
 - **ลิมิตไม่หลุดเมื่อส่งพร้อมกัน:** ข้อ 7 ทำทีละคำสั่งต่อผู้ใช้ มี 49 ใบแล้วส่งพร้อมกัน 5 → ได้ 1 ใบ อีก 4 ได้ 429 (ไฟล์ของ 4 ใบนั้นค้างแบบ D8)
 - **ขอบวัน:** ตั้ง `createdAt` เองหลังได้ lock และใช้เวลาเดียวกันหาช่วงวันไทย ไม่งั้นคำขอที่รอ lock ข้ามเที่ยงคืนจะถูกนับผิดวัน / นับรวมที่ลบแล้ว
 
+### Memory ของการย่อรูป (วัด 23 Dec 2026, macOS arm64, sharp 0.35.6)
+
+เปิด api จริงแยก process ต่อชนิดรูป รูป 8160 × 6120 (49.9 ล้าน pixel) ไม่เกิน 5 MB ตัวเลข = memory สูงสุดที่เพิ่มจากก่อนส่ง (รวมตัวส่งคำขอที่อยู่ใน process เดียวกัน)
+
+| รูป | พร้อมกัน 4 (โค้ดตอนนี้) | ทีละรูป 8 รูป + ปิด cache |
+|---|---|---|
+| JPEG ปกติ (กล้องมือถือ) | 151 MB | 128 MB |
+| PNG ปกติ | 306 MB | 107 MB |
+| WEBP | 704 MB | 291 MB |
+| JPEG progressive 4:4:4 | 1,267 MB | 365 MB |
+| PNG interlaced 16-bit | 2,042 MB | 548 MB |
+| JPEG progressive 16 ล้าน pixel | 506 MB | 223 MB |
+| PNG interlaced 16-bit 16 ล้าน pixel | 794 MB | 224 MB |
+
+- cache ของ sharp เก็บ JPEG progressive ที่แตกแล้วค้างไว้ ~290 MB ต่อรูป (6 รูปติดกันทีละรูป = 1.8 GB) / `sharp.cache(false)` แล้วคงที่
+- **เกิน 400 MB รอผู้ใช้เลือกวิธีจำกัด ยังไม่แก้โค้ด**
+
 ### โครงสร้าง
 
 - `apps/api/src/storage/` — `ReceiptStorage` (`put`, `createViewUrl`) ที่เดียวที่ import `@aws-sdk/*` / ESLint `no-restricted-imports` ห้ามไฟล์อื่น import
 - `apps/api/src/receipt/` — controller, service, module, `receipt-image.ts` (magic bytes + sharp)
 - `packages/shared/src/receipt.schema.ts` — schema, ขนาดสูงสุด, ชนิดไฟล์ / `date.ts` เพิ่มช่วงเวลาของวันไทย
-- package ใหม่: `@aws-sdk/client-s3` และ `@aws-sdk/s3-request-presigner` 3.1195.0 (3.1196.0 เพิ่งออกไม่ถึง 1 วัน pnpm กันไว้), `sharp` 0.35.6, `@types/multer` 2.3.0 (เช็ค npm 23 Dec 2026) / multer 2.5.0 มากับ NestJS อยู่แล้ว
+- package ใหม่: `@aws-sdk/client-s3` และ `@aws-sdk/s3-request-presigner` 3.1195.0 (3.1196.0 เพิ่งออกไม่ถึง 1 วัน pnpm กันไว้), `sharp` 0.35.6 (เช็ค npm 23 Dec 2026) / multer 2.5.0 มากับ NestJS อยู่แล้ว
 
 ### env
 
@@ -147,12 +164,12 @@
 
 ## 6. งานเรียงตามลำดับ (เขียน test ก่อน, commit แยก)
 
-- [ ] **Task 0 — เอกสาร:** spec v2.41 + changelog / กฎ id ของ Receipt ใน erd D1 + ตาราง Receipt, CLAUDE.md ข้อ 5, session-guide ข้อ 4, comment ใน `schema.prisma` (อนุญาตแล้ว ไม่มี migration)
-- [ ] **Task 1 — shared:** schema ของ Receipt, ช่วงเวลาของวันไทย
-- [ ] **Task 2 — env + storage:** env optional, `ReceiptStorage`, กฎ ESLint, ตัวปลอมใน `apps/api/test/support/`
-- [ ] **Task 3 — ตรวจรูป:** `receipt-image.ts` + วัด memory รูปใกล้ 50 ล้าน pixel พร้อมกัน 4 คำขอ (ทำหลัง Task 4 กับ endpoint จริง) เกิน 400 MB → เสนอวิธีจำกัด ยังไม่ทำ
-- [ ] **Task 4 — POST /receipts**
-- [ ] **Task 5 — รายการ / รายละเอียด / image-url / ลบ** + `receiptId` ใน Transaction (Q5)
+- [x] **Task 0 — เอกสาร:** spec v2.41 + changelog / กฎ id ของ Receipt ใน erd D1 + ตาราง Receipt, CLAUDE.md ข้อ 5, session-guide ข้อ 4, comment ใน `schema.prisma` (อนุญาตแล้ว ไม่มี migration)
+- [x] **Task 1 — shared:** schema ของ Receipt, ช่วงเวลาของวันไทย
+- [x] **Task 2 — env + storage:** env optional, `ReceiptStorage`, กฎ ESLint, ตัวปลอมใน `apps/api/test/support/`
+- [x] **Task 3 — ตรวจรูป:** `receipt-image.ts` + วัด memory รูปใกล้ 50 ล้าน pixel พร้อมกัน 4 คำขอ (ทำหลัง Task 4 กับ endpoint จริง) เกิน 400 MB → เสนอวิธีจำกัด ยังไม่ทำ
+- [x] **Task 4 — POST /receipts**
+- [x] **Task 5 — รายการ / รายละเอียด / image-url / ลบ** + `receiptId` ใน Transaction (Q5)
 - [ ] **Task 6 — หน้า `/slips`:** แทนหน้าชั่วคราว ครบ 4 frame + อัปโหลด + dialog ลองใหม่ (Q4)
 - [ ] **Task 7 — หน้า `/slips/[id]`:** loading / error / ไม่พบ / รูปโหลดไม่ได้ (ยังลบได้) / URL หมดอายุแล้วขอใหม่
 - [ ] **Task 8 — งานต่อเนื่อง:** widget D แตะแถวไป `/slips/[id]` (ตอนนี้ไป `/slips`) / "ดูทั้งหมด" และ badge ชี้ `/slips` อยู่แล้ว แค่ตรวจ / อัปโหลดและลบแล้ว badge กับ widget D โหลดใหม่ / ลบรายการแล้วรายการสลิปโหลดใหม่ / ลิงก์ "ดูสลิป" (Q5) / ลบ `ComingSoon` ถ้าไม่มีใครใช้แล้ว
