@@ -44,6 +44,7 @@ test('returns only the allowed fields', async () => {
     where: { id: min.userId },
     data: { lineUserId: 'U1234567890abcdef1234567890abcdef', lineLinkCode: '123456' },
   });
+  const { createdAt } = await prisma.user.findUniqueOrThrow({ where: { id: min.userId } });
   const { page, raw } = await list(`?q=${encodeURIComponent('มิน')}`);
   expect(page.data).toEqual([
     {
@@ -52,7 +53,7 @@ test('returns only the allowed fields', async () => {
       email: 'min@mail.com',
       role: 'USER',
       status: 'ACTIVE',
-      createdAt: expect.any(String),
+      createdAt: createdAt.toISOString(),
       lineLinked: true,
     },
   ]);
