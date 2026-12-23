@@ -8,6 +8,7 @@ export * from './internal-headers.js';
 export * from './money.js';
 export * from './pagination.schema.js';
 export * from './payment-channel.schema.js';
+export * from './receipt.schema.js';
 export * from './recurrence.js';
 export * from './recurring.schema.js';
 export * from './text.js';

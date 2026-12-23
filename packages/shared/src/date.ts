@@ -22,6 +22,15 @@ export function todayInBangkok(now: Date = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/**
+ * ช่วงเวลาของวันไทย ใช้กรอง timestamp เช่น นับสลิปของวัน (start รวม, end ไม่รวม)
+ * "2026-12-23" → 22 Dec 17:00 UTC ถึง 23 Dec 17:00 UTC / ไทยไม่มี daylight saving จึงเป็น +07:00 เสมอ
+ */
+export const bangkokDayBounds = (date: string): { start: Date; end: Date } => ({
+  start: new Date(`${date}T00:00:00+07:00`),
+  end: new Date(`${addDays(date, 1)}T00:00:00+07:00`),
+});
+
 const EARLIEST_DATE = '1900-01-01';
 
 /** วันตามปฏิทินใน API "YYYY-MM-DD" เทียบก่อนหลังด้วย < > ได้ตรงๆ */
