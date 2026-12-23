@@ -22,6 +22,7 @@ const ADMIN_ENDPOINTS: [Method, (ids: Ids) => string, object?][] = [
   ['get', () => '/admin/users?q=min&status=ACTIVE'],
   ['post', (ids) => `/admin/users/${ids.userId}/suspend`],
   ['post', (ids) => `/admin/users/${ids.userId}/activate`],
+  ['get', () => '/admin/stats'],
 ];
 
 let app: NestExpressApplication;
@@ -54,6 +55,10 @@ const names = ADMIN_ENDPOINTS.map(
       body,
     ] as const,
 );
+
+test('covers all 8 admin endpoints', () => {
+  expect(ADMIN_ENDPOINTS).toHaveLength(8);
+});
 
 test.each(names)('%s: guest 401, USER 403', async (_name, method, path, body) => {
   const url = path(ids);
