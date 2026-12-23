@@ -5,6 +5,7 @@ import type {
   TransactionType,
   UpdateCategoryInput,
 } from '@expense/shared';
+import { UNCATEGORIZED_NAME } from '../category/uncategorized';
 import { fieldError } from '../common/field-error';
 import { isUniqueViolation } from '../common/unique-violation';
 import type { Prisma } from '../generated/prisma/client';
@@ -80,6 +81,11 @@ type NameCheck = { type: TransactionType; name: string; exceptId?: string };
 
 /** เทียบด้วย lower() แบบเดียวกับ index ไม่ใช้ ILIKE ที่ % และ _ แทนตัวอื่นได้ */
 async function assertNameFree(tx: Transaction, { type, name, exceptId }: NameCheck) {
+  // ผู้ใช้ทุกคนได้ "ไม่ระบุหมวด" จากโค้ดตอนสมัคร (spec ข้อ 8) ถ้าอยู่ในชุดนี้ด้วย การสมัครทุกครั้งจะชน unique index
+  // 🔍 รีวิว: ข้อความ error ยังไม่ได้ให้ผู้ใช้ตัดสิน
+  if (name.toLowerCase() === UNCATEGORIZED_NAME.toLowerCase()) {
+    throw fieldError(409, 'name', 'ชื่อนี้เป็นหมวดระบบที่ผู้ใช้ทุกคนมีอยู่แล้ว');
+  }
   const taken = await tx.$queryRaw<{ id: string }[]>`
     SELECT "id" FROM "DefaultCategory"
     WHERE "type" = ${type}::"TransactionType"

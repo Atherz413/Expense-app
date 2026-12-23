@@ -188,3 +188,17 @@ test('only affects new sign-ups', async () => {
   expect(names).not.toContain('ที่พัก');
   expect(names).toContain('ค่าเช่า');
 });
+
+test('rejects the reserved name of the system category', async () => {
+  // ผู้ใช้ทุกคนได้ "ไม่ระบุหมวด" จากโค้ดตอนสมัคร ถ้ามีในหมวดตั้งต้นด้วย การสมัครจะชน unique index
+  for (const type of ['EXPENSE', 'INCOME'] as const) {
+    const created = await create(' ไม่ระบุหมวด ', type);
+    expect(created.status).toBe(409);
+    expect(errorOf(created).details?.[0]?.path).toBe('name');
+  }
+  const snack = await find('ขนม');
+  const renamed = await admin.api.patch(`${PATH}/${snack.id}`, { name: 'ไม่ระบุหมวด' });
+  expect(renamed.status).toBe(409);
+
+  expect((await signUpUser(app, 'fah@mail.com')).userId).toEqual(expect.any(String));
+});
