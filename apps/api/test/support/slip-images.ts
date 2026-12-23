@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 
 type Format = 'jpeg' | 'png' | 'webp';
 
@@ -43,4 +43,38 @@ export function withThumbnail(image: Buffer, thumbnail: Buffer): Buffer {
   const header = Buffer.from([0xff, 0xe1, 0, 0]);
   header.writeUInt16BE(exif.length + 2, 2);
   return Buffer.concat([image.subarray(0, 2), header, exif, image.subarray(2)]);
+}
+
+/**
+ * ภาพ progressive ที่มี gain map แบบมือถือ HDR sharp อ่านด้วยตัวอ่านอีกตัวซึ่งไม่บอกว่าเป็น progressive
+ * sharp สร้างเองได้แต่แบบ baseline จึงย้าย metadata ของไฟล์นั้นมาใส่ภาพ progressive
+ */
+export async function progressiveHdrSlip(width: number, height: number): Promise<Buffer> {
+  const plain = () => sharp({ create: { width, height, channels: 3, background: '#2563eb' } });
+  // type ของ sharp 0.35.6 ยังไม่มี withGainMap
+  const withGainMap = plain() as Sharp & { withGainMap(): Sharp };
+  const hdr = await withGainMap.withGainMap().jpeg().toBuffer();
+  const progressive = await plain().jpeg({ progressive: true }).toBuffer();
+
+  const metadata: Buffer[] = [];
+  for (let at = 2; hdr[at + 1] !== 0xda;) {
+    const end = at + 2 + hdr.readUInt16BE(at + 2);
+    const marker = hdr[at + 1]!;
+    if (marker >= 0xe1 && marker <= 0xef) metadata.push(hdr.subarray(at, end));
+    at = end;
+  }
+  const gainMapAt = hdr.indexOf(Buffer.from([0xff, 0xd9, 0xff, 0xd8])) + 2;
+  const image = Buffer.concat([progressive.subarray(0, 2), ...metadata, progressive.subarray(2)]);
+  const result = Buffer.concat([image, hdr.subarray(gainMapAt)]);
+
+  // MPF เก็บขนาดของภาพแรก และตำแหน่งของ gain map นับจากหลังคำว่า MPF
+  const replace = (from: number, to: number, start: number) => {
+    const old = Buffer.alloc(4);
+    old.writeUInt32BE(from);
+    result.writeUInt32BE(to, result.indexOf(old, start));
+  };
+  const start = result.indexOf('MPF\0') + 4;
+  replace(gainMapAt, image.length, start);
+  replace(gainMapAt - (hdr.indexOf('MPF\0') + 4), image.length - start, start);
+  return result;
 }

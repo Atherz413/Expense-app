@@ -44,18 +44,21 @@ function detectType(image: Buffer): ImageType | null {
 export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
   const type = detectType(image);
   if (!type) throw new BadRequestException('ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP');
-  if (type.extension === 'jpg' && countJpegScans(image) > MAX_JPEG_SCANS) throw unreadable();
+  const scans = type.extension === 'jpg' ? countJpegScans(image) : 1;
+  if (scans > MAX_JPEG_SCANS) throw unreadable();
 
-  return { ...type, resized: await oneAtATime(() => resizeWithinLimits(image)) };
+  return { ...type, resized: await oneAtATime(() => resizeWithinLimits(image, scans)) };
 }
 
-async function resizeWithinLimits(image: Buffer): Promise<Buffer> {
+async function resizeWithinLimits(image: Buffer, scans: number): Promise<Buffer> {
   // ยังไม่แตกรูป จึงปิดเพดานของ sharp แล้วเทียบเองเพื่อบอกเหตุผลได้ตรง
   // แต่ WEBP จอง memory เท่ารูปที่แตกแล้วตั้งแต่ตรงนี้ จึงต้องอยู่ในคิวด้วย
   const { width, height, isProgressive } = await readable(
     sharp(image, { limitInputPixels: false }).metadata(),
   );
-  if (width * height > (isProgressive ? MAX_PIXELS_PROGRESSIVE : MAX_PIXELS)) {
+  // sharp ไม่บอกว่า JPEG ที่มี gain map (HDR) เป็น progressive จึงดูจำนวน scan ด้วย
+  const inMemoryAtOnce = isProgressive || scans > 1;
+  if (width * height > (inMemoryAtOnce ? MAX_PIXELS_PROGRESSIVE : MAX_PIXELS)) {
     throw new BadRequestException('รูปมีขนาดกว้างยาวเกินไป');
   }
   return readable(resize(image));

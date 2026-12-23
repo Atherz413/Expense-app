@@ -1,7 +1,13 @@
 import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import sharp from 'sharp';
-import { addScans, rotatedSlip, slipImage, withThumbnail } from '../../test/support/slip-images';
+import {
+  addScans,
+  progressiveHdrSlip,
+  rotatedSlip,
+  slipImage,
+  withThumbnail,
+} from '../../test/support/slip-images';
 import { countJpegScans } from './jpeg-scans';
 import { checkReceiptImage } from './receipt-image';
 
@@ -76,6 +82,20 @@ describe.each(['jpeg', 'png'] as const)('a progressive %s', (format) => {
 
   test('of 16 million pixels is accepted', async () => {
     const image = await slipImage(format, { width: 4000, height: 4000, progressive: true });
+    expect((await checkReceiptImage(image)).resized.length).toBeGreaterThan(0);
+  });
+});
+
+describe('a progressive JPEG with an HDR gain map', () => {
+  test('is really one that sharp does not call progressive', async () => {
+    const { isProgressive, gainMap } = await sharp(await progressiveHdrSlip(400, 700)).metadata();
+    expect(isProgressive).toBe(false);
+    expect(gainMap).toBeDefined();
+  });
+
+  test('has the same 16 million pixel limit', async () => {
+    await expectRejected(await progressiveHdrSlip(4008, 4000), TOO_MANY_PIXELS);
+    const image = await progressiveHdrSlip(4000, 4000);
     expect((await checkReceiptImage(image)).resized.length).toBeGreaterThan(0);
   });
 });
