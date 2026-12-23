@@ -7,7 +7,10 @@ import { RefreshTokenService } from '../auth/refresh-token.service';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** ดึงเฉพาะ field ที่ ADMIN เห็นได้ ไม่ดึง hash / token / lineUserId ออกจาก DB ตั้งแต่แรก */
+/**
+ * ไม่ดึง hash / token / ตัวนับ login ออกจาก DB ตั้งแต่แรก
+ * lineUserId ดึงมาเพื่อคำนวณ lineLinked เท่านั้น toAdminUser ตัดทิ้งก่อนส่งออก
+ */
 export const ADMIN_USER_SELECT = {
   id: true,
   name: true,

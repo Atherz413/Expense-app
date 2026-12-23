@@ -120,7 +120,7 @@ test('cannot change type', async () => {
   });
 });
 
-test('keeps costType when it is not sent and null for income', async () => {
+test('keeps costType when it is not sent and refuses one for income', async () => {
   const snack = await find('ขนม');
   const kept = await admin.api.patch(`${PATH}/${snack.id}`, { name: 'ขนม', costType: null });
   expect(kept.body).toMatchObject({ costType: 'FLEXIBLE' });
@@ -130,8 +130,12 @@ test('keeps costType when it is not sent and null for income', async () => {
     name: 'เงินเดือน',
     costType: 'FIXED',
   });
-  expect(income.status).toBe(200);
-  expect(income.body).toMatchObject({ costType: null });
+  expect(income.status).toBe(400);
+  expect(errorOf(income).details).toEqual([
+    { path: 'costType', message: 'หมวดรายรับไม่มีกลุ่มค่าใช้จ่าย' },
+  ]);
+  const unchanged = await prisma.defaultCategory.findUniqueOrThrow({ where: { id: salary.id } });
+  expect(unchanged.costType).toBeNull();
 });
 
 test('validates the name like user categories', async () => {

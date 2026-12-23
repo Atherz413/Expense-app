@@ -31,7 +31,9 @@ import { idParamSchema } from '../common/id-param';
 import { DefaultCategoryService } from './default-category.service';
 
 const NOT_FOUND = { 404: 'ไม่พบหมวดตั้งต้นนี้' };
-const NAME_TAKEN = { 409: 'มีหมวดตั้งต้นชื่อนี้แล้ว' };
+const NAME_TAKEN = {
+  409: 'มีหมวดตั้งต้นชื่อนี้แล้ว หรือเป็นชื่อหมวดระบบ "ไม่ระบุหมวด" ที่ผู้ใช้ทุกคนมีอยู่แล้ว',
+};
 
 @ApiTags('Admin')
 @ApiBearerAuth()
@@ -60,7 +62,7 @@ export class DefaultCategoryController {
   @ApiOperation({ summary: 'แก้ชื่อหรือกลุ่มค่าใช้จ่าย (แก้ประเภทไม่ได้)' })
   @ApiOkResponse({ standardSchema: defaultCategorySchema })
   @ApiErrors({
-    400: 'ข้อมูลไม่ถูกต้อง',
+    400: 'ข้อมูลไม่ถูกต้อง หรือส่งกลุ่มค่าใช้จ่ายให้หมวดรายรับ',
     ...ADMIN_ENDPOINT_ERRORS,
     ...NOT_FOUND,
     ...NAME_TAKEN,

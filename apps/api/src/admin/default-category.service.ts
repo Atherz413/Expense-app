@@ -42,12 +42,16 @@ export class DefaultCategoryService {
     });
   }
 
-  /** แก้ประเภทไม่ได้ / costType null = ไม่เปลี่ยน / รายรับไม่มี costType เสมอ */
+  /** แก้ประเภทไม่ได้ / costType null = ไม่เปลี่ยน / รายรับส่ง costType มา → 400 */
   update(id: string, { name, costType }: UpdateCategoryInput): Promise<DefaultCategory> {
     return this.write(async (tx) => {
       const { type } = await findActive(tx, id);
+      // เหมือนหมวดของ USER (spec ข้อ 8)
+      if (type === 'INCOME' && costType) {
+        throw fieldError(400, 'costType', 'หมวดรายรับไม่มีกลุ่มค่าใช้จ่าย');
+      }
       await assertNameFree(tx, { type, name, exceptId: id });
-      const nextCostType = type === 'INCOME' ? null : (costType ?? undefined);
+      const nextCostType = costType ?? undefined;
       return toDefaultCategory(
         await tx.defaultCategory.update({ where: { id }, data: { name, costType: nextCostType } }),
       );
@@ -82,7 +86,6 @@ type NameCheck = { type: TransactionType; name: string; exceptId?: string };
 /** เทียบด้วย lower() แบบเดียวกับ index ไม่ใช้ ILIKE ที่ % และ _ แทนตัวอื่นได้ */
 async function assertNameFree(tx: Transaction, { type, name, exceptId }: NameCheck) {
   // ผู้ใช้ทุกคนได้ "ไม่ระบุหมวด" จากโค้ดตอนสมัคร (spec ข้อ 8) ถ้าอยู่ในชุดนี้ด้วย การสมัครทุกครั้งจะชน unique index
-  // 🔍 รีวิว: ข้อความ error ยังไม่ได้ให้ผู้ใช้ตัดสิน
   if (name.toLowerCase() === UNCATEGORIZED_NAME.toLowerCase()) {
     throw fieldError(409, 'name', 'ชื่อนี้เป็นหมวดระบบที่ผู้ใช้ทุกคนมีอยู่แล้ว');
   }
