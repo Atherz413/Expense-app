@@ -156,7 +156,7 @@ Stitch เขียน "(เดือนนี้)" เฉพาะบรรท�
 | D8 | "ผูก LINE แล้ว" | USER **ทุกคน**ที่ `lineUserId` ไม่ว่าง **รวมคนที่ถูกระงับ** — ตรงกับ spec ("ผู้ใช้ที่ผูก LINE") และป้าย "ผูก LINE แล้ว" ในหน้ารายชื่อ (ผู้ใช้เลือก 23 Dec 2026) |
 | D9 | `sortOrder` ของหมวดตั้งต้นใหม่ | ค่ามากสุดของทุกแถว (รวมที่ลบ) + 1 / เรียงด้วย `sortOrder` แล้ว `id` |
 | D10 | ชื่อหมวดตั้งต้นซ้ำ | 409 "มีหมวดตั้งต้นชื่อนี้แล้ว" ใต้ช่องชื่อ / เทียบเฉพาะประเภทเดียวกัน ไม่สนตัวพิมพ์ ไม่นับที่ลบ / เช็คใน service + จับ unique violation (กดพร้อมกัน) |
-| D11 | แก้หมวดตั้งต้น | `updateCategorySchema` เดิม (ไม่มี `type`) / รายรับส่ง `costType` มา → ไม่สนใจ คงเป็น null / แก้หรือลบแถวที่ลบไปแล้ว → 404 "ไม่พบหมวดตั้งต้นนี้" |
+| D11 | แก้หมวดตั้งต้น | `updateCategorySchema` เดิม (ไม่มี `type`) / รายรับส่ง `costType` มา → **400** "หมวดรายรับไม่มีกลุ่มค่าใช้จ่าย" เหมือนหมวดของ USER (ผู้ใช้เปลี่ยน 23 Dec 2026) / แก้หรือลบแถวที่ลบไปแล้ว → 404 "ไม่พบหมวดตั้งต้นนี้" |
 | D12 | หลังระงับ / เปิด / แก้หมวดตั้งต้น | invalidate query ของหน้านั้น + `['admin','stats']` |
 | D13 | ชื่อ query key / path | `['admin','stats']`, `['admin','users',query]`, `['admin','default-categories']` / หน้า `/admin`, `/admin/users`, `/admin/default-categories` |
 
@@ -263,7 +263,7 @@ test('adminUserQuerySchema trims q and drops it when blank', () => {
   - `rejects a duplicate name in the same type, ignoring case` — "subscription" → 409 `details[0].path = 'name'` / "อื่นๆ" INCOME ซ้ำ → 409 / ชื่อเดียวกันคนละประเภท → 201
   - `allows reusing a deleted name` (Review Focus 4) — ลบ "ขนม" → สร้าง "ขนม" ได้ 201
   - `cannot change type` — PATCH `{name, type:'INCOME'}` → type คงเดิม (field แปลกถูกตัดทิ้ง)
-  - `keeps costType null for income` — PATCH หมวดรายรับ `costType:'FIXED'` → `costType: null`
+  - `refuses costType for income` — PATCH หมวดรายรับ `costType:'FIXED'` → 400 ใต้ `costType` (D11 แก้ 23 Dec 2026)
   - `soft deletes` — DELETE 204 → GET ไม่มี / แถวใน DB มี `deletedAt` / DELETE ซ้ำ → 404 / PATCH แถวที่ลบ → 404
   - `only affects new sign-ups` (Review Focus 4) — มินสมัครก่อน → ADMIN ลบ "ขนม" และเปลี่ยนชื่อ "ที่พัก" เป็น "ค่าเช่า" → หมวดของมินยังเป็นเดิม / ฟ้าสมัครหลัง → ไม่มี "ขนม" มี "ค่าเช่า" รวม 21 หมวด
 - [ ] **Step 2: test (`admin-access.db-spec.ts`)** ตาราง `ADMIN_ENDPOINTS: [method, path, body?][]` เริ่มจาก 4 endpoint ของ task นี้ (task 3–5 เพิ่มแถวของตัวเอง)
