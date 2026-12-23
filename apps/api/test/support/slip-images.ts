@@ -1,3 +1,4 @@
+import { crc32, deflateSync } from 'node:zlib';
 import sharp, { type Sharp } from 'sharp';
 
 type Format = 'jpeg' | 'png' | 'webp';
@@ -88,4 +89,38 @@ export function onlyFirstScan(progressive: Buffer): Buffer {
   let at = progressive.indexOf(Buffer.from([0xff, 0xda])) + 2;
   while (progressive[at] !== 0xff || progressive[at + 1] === 0x00) at++;
   return Buffer.concat([progressive.subarray(0, at), Buffer.from([0xff, 0xd9])]);
+}
+
+export function pngChunk(type: string, data: Buffer): Buffer {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(body));
+  return Buffer.concat([length, body, checksum]);
+}
+
+/** ใส่ chunk ต่อจาก IHDR ซึ่งจบที่ byte 33 เสมอ */
+export const withPngChunks = (png: Buffer, chunks: Buffer[]): Buffer =>
+  Buffer.concat([png.subarray(0, 33), ...chunks, png.subarray(33)]);
+
+/** แต่ละ chunk เล็กกว่า 8 KB แต่แตกออกได้เกือบ 8 MB ซึ่งเป็นเพดานต่อ chunk ของ libpng */
+export function pngBomb(type: 'zTXt' | 'iTXt' | 'iCCP', count: number): Buffer[] {
+  const size = 7_900_000;
+  const content = Buffer.alloc(size, 'A');
+  if (type === 'iCCP') {
+    // หัวของโปรไฟล์สีต้องถูกต้อง ไม่งั้น libpng หยุดก่อนแตกทั้งก้อน
+    content.fill(0);
+    content.writeUInt32BE(size, 0);
+    content.write('mntrRGB XYZ ', 12, 'latin1');
+    content.write('acsp', 36, 'latin1');
+    [0xf6d6, 0x10000, 0xd32d].forEach((value, index) =>
+      content.writeInt32BE(value, 68 + index * 4),
+    );
+  }
+  const compressed = deflateSync(content, { level: 9 });
+  return Array.from({ length: count }, (_, index) => {
+    const header = type === 'iTXt' ? `k${index}\0\x01\0\0\0` : `k${index}\0\0`;
+    return pngChunk(type, Buffer.concat([Buffer.from(header, 'latin1'), compressed]));
+  });
 }

@@ -25,6 +25,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { ReceiptStorage } from '../storage/receipt-storage';
 import { checkReceiptImage } from './receipt-image';
 import { RECEIPT_SELECT, toReceipt } from './receipt-response';
+import { uploadInProgress } from './upload-in-progress';
 
 @Injectable()
 export class ReceiptService {
@@ -88,7 +89,7 @@ export class ReceiptService {
   /** จองก่อนเช็ค id ซ้ำ: คำขอแรกที่ยังไม่จบไม่มีใน DB คำขอซ้อนจึงต้องได้ 409 ไม่ใช่ไปต่อ */
   async upload(userId: string, image: Buffer, requestedId?: string): Promise<Receipt> {
     if (this.uploading.has(userId)) {
-      throw new ConflictException('กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่');
+      throw uploadInProgress();
     }
     this.uploading.add(userId);
     try {

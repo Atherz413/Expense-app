@@ -1,4 +1,6 @@
 import { randomUUID, randomUUIDv7 } from 'node:crypto';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { Logger } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { type ApiError, RECEIPT_MAX_BYTES, receiptSchema } from '@expense/shared';
@@ -7,6 +9,7 @@ import request, { type Response } from 'supertest';
 import { seedDefaultCategories } from '../prisma/seed/seed';
 import { lockUser } from '../src/prisma/lock-user';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { ReceiptFileInterceptor } from '../src/receipt/receipt-file.interceptor';
 import { type Account, loginAdmin, loginUser, signUpUser } from './support/account';
 import { createTestApp, fromIp } from './support/app';
 import { freezeDate, unfreezeDate } from './support/clock';
@@ -14,7 +17,7 @@ import { FakeReceiptStorage } from './support/fake-receipt-storage';
 import { untilSomeoneWaits } from './support/locks';
 import { truncateAll } from './support/prisma';
 import { createRecords } from './support/records';
-import { padTo, rotatedSlip, slipImage } from './support/slip-images';
+import { padTo, pngBomb, rotatedSlip, slipImage, withPngChunks } from './support/slip-images';
 
 // sharp ตัวจริง แค่นับได้ว่าถูกเรียกไหม
 jest.mock('sharp', () => {
@@ -106,6 +109,12 @@ describe('a good slip', () => {
 
   test('keeps the original bytes of a sideways photo', async () => {
     const image = await rotatedSlip();
+    saved(await upload({ image }));
+    expect([...storage.files.values()][0]?.body.equals(image)).toBe(true);
+  });
+
+  test('keeps every byte of a PNG whose extra chunks are left out for resizing', async () => {
+    const image = withPngChunks(await slipImage('png'), pngBomb('iTXt', 2));
     saved(await upload({ image }));
     expect([...storage.files.values()][0]?.body.equals(image)).toBe(true);
   });
@@ -281,9 +290,68 @@ describe('daily limit', () => {
   });
 });
 
-describe('one upload at a time per user', () => {
-  const BUSY = 'กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่';
+const BUSY = 'กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่';
 
+describe('requests that are still sending their file', () => {
+  const opened: http.ClientRequest[] = [];
+  beforeAll(() => new Promise<void>((ready) => app.getHttpServer().listen(0, () => ready())));
+  afterEach(() => opened.splice(0).forEach((request) => request.destroy()));
+
+  /** ส่งแค่ต้นไฟล์แล้วค้างไว้ */
+  function openUpload(as = user) {
+    const { port } = app.getHttpServer().address() as AddressInfo;
+    const request = http.request({
+      port,
+      method: 'POST',
+      path: '/receipts',
+      headers: {
+        ...fromIp(`10.1.1.${opened.length + 1}`),
+        authorization: `Bearer ${as.accessToken}`,
+        'content-type': 'multipart/form-data; boundary=x',
+      },
+    });
+    opened.push(request);
+    const status = new Promise<number | undefined>((resolve) => {
+      request.on('response', (response) => resolve(response.statusCode));
+      request.on('error', () => resolve(undefined));
+    });
+    request.write(
+      '--x\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\n\r\nstart of the file',
+    );
+    return { status, drop: () => request.destroy() };
+  }
+  async function openThree() {
+    const reading = jest.spyOn(ReceiptFileInterceptor.prototype, 'intercept');
+    const uploads = [openUpload(), openUpload(), openUpload()];
+    await until(() => reading.mock.calls.length === 3);
+    return uploads;
+  }
+  async function until(done: () => boolean | Promise<boolean>) {
+    for (let tries = 0; tries < 200; tries++) {
+      if (await done()) return;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    throw new Error('Waited too long');
+  }
+
+  test('the fourth is 409 without waiting for its file, other users are not affected', async () => {
+    const other = await signUpUser(app, 'other@mail.com');
+    await openThree();
+    expect(await openUpload().status).toBe(409);
+    expectError(await upload(), 409, BUSY);
+    saved(await upload({ as: other }));
+  });
+
+  test('dropping the connections lets the user upload again', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const uploads = await openThree();
+    uploads.forEach(({ drop }) => drop());
+    await until(async () => (await upload()).status === 201);
+    expect(await count()).toBe(1);
+  });
+});
+
+describe('one upload at a time per user', () => {
   /** ส่งคำขอที่ค้างรอ R2 จนกว่าจะเรียก finish */
   async function uploadStuckInStorage(request: Upload = {}) {
     let finish = () => {};

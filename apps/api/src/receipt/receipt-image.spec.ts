@@ -4,9 +4,11 @@ import sharp from 'sharp';
 import {
   addScans,
   onlyFirstScan,
+  pngBomb,
   progressiveHdrSlip,
   rotatedSlip,
   slipImage,
+  withPngChunks,
   withThumbnail,
 } from '../../test/support/slip-images';
 import { readJpegScans } from './jpeg-scans';
@@ -178,6 +180,97 @@ describe('a JPEG with many scans', () => {
     for (let length = 0; length < photo.length; length += 7) {
       expect(countJpegScans(photo.subarray(0, length))).toBeLessThanOrEqual(ownScans);
     }
+  });
+});
+
+describe('a PNG with extra chunks', () => {
+  /** memory ที่เพิ่มสูงสุดระหว่างทำงาน (MB) sharp ทำงานนอก event loop จึงอ่านค่าระหว่างนั้นได้ */
+  async function memoryAdded(work: () => Promise<unknown>): Promise<number> {
+    const before = process.memoryUsage.rss();
+    let most = before;
+    const sample = () => (most = Math.max(most, process.memoryUsage.rss()));
+    const timer = setInterval(sample, 2);
+    await work().finally(() => clearInterval(timer));
+    sample();
+    return (most - before) / 1024 ** 2;
+  }
+
+  test.each(['zTXt', 'iTXt', 'iCCP'] as const)(
+    'is resized without unpacking %s chunks',
+    async (type) => {
+      const image = withPngChunks(await slipImage('png'), pngBomb(type, 40));
+      expect(image.length).toBeLessThan(400_000);
+      const added = await memoryAdded(async () => {
+        const { resized } = await checkReceiptImage(image);
+        expect(await sharp(resized).metadata()).toMatchObject({ width: 400, height: 700 });
+      });
+      expect(added).toBeLessThan(100);
+    },
+  );
+
+  test('sharp never sees those chunks, not even to read the size', async () => {
+    const image = withPngChunks(await slipImage('png'), pngBomb('iCCP', 1));
+    const seen: Buffer[] = [];
+    const prototype = sharp.prototype as { metadata: () => Promise<unknown> };
+    const real = prototype.metadata;
+    const spy = jest.spyOn(prototype, 'metadata').mockImplementation(function (this: {
+      options: { input: { buffer: Buffer } };
+    }) {
+      seen.push(this.options.input.buffer);
+      return real.call(this);
+    });
+    await checkReceiptImage(image);
+    spy.mockRestore();
+    expect(seen).toHaveLength(1);
+    expect(seen[0]!.includes('iCCP')).toBe(false);
+  });
+
+  test('is refused when a chunk length is wrong', async () => {
+    const image = withPngChunks(await slipImage('png'), pngBomb('zTXt', 1));
+    image.writeUInt32BE(0xffffffff, 33);
+    await expectRejected(image, UNREADABLE);
+  });
+
+  test('keeps the colours of a palette image and shows white where it is transparent', async () => {
+    const half = await sharp({
+      create: { width: 20, height: 20, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } },
+    })
+      .composite([
+        {
+          input: {
+            create: {
+              width: 20,
+              height: 10,
+              channels: 4,
+              background: { r: 220, g: 38, b: 38, alpha: 1 },
+            },
+          },
+          top: 0,
+          left: 0,
+        },
+      ])
+      .png({ palette: true })
+      .toBuffer();
+    expect(half.includes('PLTE') && half.includes('tRNS')).toBe(true);
+    const { resized } = await checkReceiptImage(half);
+    const pixels = await sharp(resized).raw().toBuffer();
+    const at = (row: number) => [...pixels.subarray((row * 20 + 10) * 3, (row * 20 + 10) * 3 + 3)];
+    const [red, green, blue] = at(2);
+    expect(red).toBeGreaterThan(200);
+    expect(Math.max(green!, blue!)).toBeLessThan(60);
+    expect(Math.min(...at(17))).toBeGreaterThan(250);
+  });
+
+  test('is turned upright by its eXIf chunk', async () => {
+    const sideways = await sharp({
+      create: { width: 400, height: 200, channels: 3, background: '#2563eb' },
+    })
+      .withMetadata({ orientation: 6 })
+      .png()
+      .toBuffer();
+    expect(sideways.includes('eXIf')).toBe(true);
+    const { resized } = await checkReceiptImage(sideways);
+    expect(await sharp(resized).metadata()).toMatchObject({ width: 200, height: 400 });
   });
 });
 

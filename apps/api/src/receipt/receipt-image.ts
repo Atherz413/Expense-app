@@ -2,6 +2,7 @@ import { BadRequestException, ServiceUnavailableException } from '@nestjs/common
 import type { ReceiptImageType } from '@expense/shared';
 import sharp from 'sharp';
 import { readJpegScans } from './jpeg-scans';
+import { imageChunksOnly } from './png-chunks';
 
 /** รูป 48 MP ของมือถือ (48.8 ล้าน) ยังผ่าน / กันไฟล์เล็กที่แตกแล้วกิน memory มหาศาล (spec ข้อ 10 F1) */
 const MAX_PIXELS = 50_000_000;
@@ -47,10 +48,13 @@ export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
   const scans = type.extension === 'jpg' ? readJpegScans(image) : null;
   if (scans && scans.count > MAX_JPEG_SCANS) throw unreadable();
 
-  return {
-    ...type,
-    resized: await oneAtATime(() => resizeWithinLimits(image, scans?.needsWholeImage)),
-  };
+  const resized = await oneAtATime(() => {
+    // ทำสำเนาในคิว รูปที่รอจะได้ไม่ถือ memory สองเท่า / ห้ามส่ง PNG ต้นฉบับให้ sharp แม้แค่อ่านขนาด (spec ข้อ 9)
+    const safeCopy = type.extension === 'png' ? imageChunksOnly(image) : image;
+    if (!safeCopy) throw unreadable();
+    return resizeWithinLimits(safeCopy, scans?.needsWholeImage);
+  });
+  return { ...type, resized };
 }
 
 async function resizeWithinLimits(image: Buffer, needsWholeImage = false): Promise<Buffer> {
