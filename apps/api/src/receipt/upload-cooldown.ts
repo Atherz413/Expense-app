@@ -23,8 +23,14 @@ export class UploadCooldown {
     this.until.set(userId, now + WAIT_MS);
   }
 
-  isWaiting(userId: string): boolean {
-    return (this.until.get(userId) ?? 0) > Date.now();
+  /** เช็คทั้งก่อนอ่านไฟล์ และอีกครั้งก่อนย่อ เพราะคำขอที่ส่งไฟล์อยู่ตอนช่วงรอเริ่มผ่านด่านแรกไปแล้ว */
+  assertNotWaiting(userId: string): void {
+    if ((this.until.get(userId) ?? 0) > Date.now()) {
+      throw new HttpException(
+        'รูปก่อนหน้าเปิดไม่ได้ กรุณารอ 1 นาทีแล้วลองใหม่',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 }
 
@@ -35,12 +41,7 @@ export class UploadCooldownGuard implements CanActivate {
 
   canActivate(context: ExecutionContext): boolean {
     const userId = context.switchToHttp().getRequest<AuthenticatedRequest>().user.id;
-    if (this.cooldown.isWaiting(userId)) {
-      throw new HttpException(
-        'รูปก่อนหน้าเปิดไม่ได้ กรุณารอ 1 นาทีแล้วลองใหม่',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+    this.cooldown.assertNotWaiting(userId);
     return true;
   }
 }

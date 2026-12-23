@@ -101,6 +101,8 @@ export class ReceiptService implements OnApplicationShutdown {
     }
     this.uploading.add(userId);
     try {
+      // การอัปโหลดของผู้ใช้คนนี้ทำทีละครั้งหลังจุดนี้ เช็คตรงนี้จึงไม่มีช่องให้รูปถัดไปเข้าคิวก่อนช่วงรอเริ่ม
+      this.cooldown.assertNotWaiting(userId);
       return await this.uploadOne(userId, image, requestedId);
     } finally {
       this.uploading.delete(userId);

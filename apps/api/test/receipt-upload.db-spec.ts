@@ -487,6 +487,43 @@ describe('an image that stops the resize process', () => {
     saved(await upload());
   });
 
+  test('a request already sending its file when the wait starts is refused too', async () => {
+    const server = app.getHttpServer();
+    // test ก่อนหน้าอาจเปิดไว้แล้ว
+    if (!server.listening) await new Promise<void>((ready) => server.listen(0, () => ready()));
+    const { port } = server.address() as AddressInfo;
+    const reading = jest.spyOn(ReceiptFileInterceptor.prototype, 'intercept');
+    const slow = http.request({
+      port,
+      method: 'POST',
+      path: '/receipts',
+      headers: {
+        ...fromIp('10.1.2.1'),
+        authorization: `Bearer ${user.accessToken}`,
+        'content-type': 'multipart/form-data; boundary=x',
+      },
+    });
+    const status = new Promise<number | undefined>((resolve) => {
+      slow.on('response', (response) => {
+        let body = '';
+        response.on('data', (chunk: Buffer) => (body += chunk.toString()));
+        response.on('end', () => {
+          expect((JSON.parse(body) as ApiError).message).toBe(WAIT);
+          resolve(response.statusCode);
+        });
+      });
+    });
+    slow.write('--x\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\n\r\n');
+    // ผ่านด่านช่วงรอแล้ว กำลังอ่านไฟล์
+    while (reading.mock.calls.length === 0) await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expectError(await upload({ image: await narrowPng() }), 400, UNREADABLE);
+    const spawn = resizeProcesses();
+    slow.end(Buffer.concat([slip, Buffer.from('\r\n--x--\r\n')]));
+    expect(await status).toBe(429);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
   test('a process that crashes by itself also means waiting', async () => {
     nextResizeRuns(process.execPath, ['-e', 'process.kill(process.pid, "SIGSEGV")']);
     expectError(await upload(), 400, UNREADABLE);
