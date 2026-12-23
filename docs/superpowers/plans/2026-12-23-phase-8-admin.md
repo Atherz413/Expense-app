@@ -460,3 +460,18 @@ test.each(ADMIN_ENDPOINTS)('%s %s: guest 401, USER 403', async (method, path, bo
 - **Task 4 Step 7–8 สลับลำดับ:** commit ก่อน (`7f94da4`) แล้วให้ sub-agent ตรวจ commit นั้น / ผลตรวจข้อ 1, 3 แก้ใน `450d0ad` / ข้อ 2 (`untilSomeoneWaits` นับทุก session ที่รอ lock) ไม่แก้ เพราะ `test:db` รันแบบ `--runInBand` บน DB `expense_test` แยก
 - `2f8f01f` แก้ lint error ใน test ของ Task 3 ที่ commit ไปก่อนตรวจ lint
 - shared export `userStatusSchema` เพิ่ม (ใช้ใน `adminUserSchema` และ service)
+
+## 11. บันทึก Task 6–11 (23 Dec 2026)
+- **ต่างจากแผน / เพิ่มเติม**
+  - ย้ายช่องค้นหาของหน้าประวัติเป็น `components/ui/search-box.tsx` ใช้ร่วมกับรายชื่อผู้ใช้ (หน้าประวัติหน่วง 400 ms เท่าเดิม รายชื่อผู้ใช้ 300 ms ตาม spec)
+  - `SegmentedToggle` แบ่งคอลัมน์ตามจำนวนตัวเลือก (2 หรือ 3) / `PageShell` ไม่ใส่ `back` ได้ (หน้า `/admin`) / `Loading` รับ `label`
+  - design-system 8.8 #1 (ป้าย role) และ #4 แก้ให้ตรงค่าที่วัดจาก HTML ของ Stitch
+  - `CategoryFormCopy` มี `addedToast` แยกจากป้ายปุ่ม (ผลตรวจ Task 8 ข้อ 2)
+- **Task 8 ภาพก่อน / หลัง refactor (360 px, `docs/screenshots/phase-8/refactor-user-*.png`):** 5 ภาพเหมือนเดิมทุก pixel / แท็บรายรับต่างจากจังหวะกด (ถ่ายซ้ำแล้วเหมือนเดิมทุก pixel) / loading ต่างแค่สี skeleton ≤ 1 หน่วยจากจังหวะกะพริบ + ขอบมุมการ์ด 3 pixel
+- **Task 8 sub-agent ตรวจแยก:** ไม่มีข้อสูง / กลาง / ต่ำ 2 ข้อ: (1) แท็บรายรับที่ว่างแสดงต่างจากเดิม แต่หน้า USER ไม่มีทางว่าง → ใส่คอมเมนต์ (2) toast ต่อคำจากป้ายปุ่ม → แยก `addedToast` (`cff2dce`)
+- **ภาพเทียบ Stitch:** Stitch render ด้วย Playwright Chromium 360 px / ของจริง render component ใน Chromium ของ test:layout ด้วย api จำลองและฟอนต์จริง (ดาวน์โหลดมาเสิร์ฟชั่วคราว) / ไฟล์ช่วยถ่ายไม่ commit
+- **ลองจริง (pnpm dev + Orca browser 360 px):** สมัครผู้ใช้ทดสอบอีเมลสมมติ → ADMIN ระงับผ่าน api ขณะผู้ใช้เปิด Home → กด Dashboard: api 401 → `/api/session` 401 → `/login` ครั้งเดียว ไม่มีคำขอเพิ่มใน 5 วินาที / login ตอนถูกระงับเห็น "บัญชีของคุณถูกระงับ..." / เปิดคืนแล้ว login เข้า Home ได้ / Swagger `/docs` หมวด Admin ครบ 8 endpoint
+- **Security review (Task 10, sub-agent ใหม่):** ไม่พบ High / Medium / Low 2 ข้อ ยืนยันกับโค้ดแล้ว ไม่แก้:
+  - L1 กันชื่อ "ไม่ระบุหมวด" ไว้ที่แอปเท่านั้น ไม่มี CHECK ใน DB — ผ่าน api ทำไม่ได้ (create และ update มี test) seed ไม่มีชื่อนี้ / เพิ่ม CHECK ได้ถ้าต้องการกันการแก้ DB ตรง
+  - L2 `sortOrder` ของหมวดตั้งต้นซ้ำได้เมื่อ ADMIN สร้างพร้อมกัน 2 แท็บ — กระทบแค่ลำดับ (ตัดสินด้วย id) ไม่กระทบความปลอดภัยหรือการสมัคร
+  - ข้อที่ตรวจแล้วปลอดภัย: สิทธิ์ทั้ง 8 endpoint, field ส่วนตัว, error filter ตัด query string, race ระงับ/login/refresh, mass-assignment, LIKE / SQL injection, ขีดจำกัด page/limit/q, XSS, open redirect, CSRF (Bearer token), rate limit
