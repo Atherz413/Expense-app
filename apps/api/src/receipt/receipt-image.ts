@@ -1,4 +1,4 @@
-import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import type { ReceiptImageType } from '@expense/shared';
 import { readJpegScans } from './jpeg-scans';
 import { imageChunksOnly } from './png-chunks';
@@ -9,7 +9,6 @@ import { resizeInChild } from './resize-in-child';
  * แย่สุดที่ 16 ล้าน pixel: 50 scan = 1.6 วินาที, 75 = 2.3 วินาที (วัด 23 Dec 2026)
  */
 const MAX_JPEG_SCANS = 50;
-const MAX_WAITING = 10;
 type ImageType = { contentType: ReceiptImageType; extension: 'jpg' | 'png' | 'webp' };
 
 export type CheckedImage = ImageType & {
@@ -47,19 +46,14 @@ export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
 }
 
 let lastInQueue: Promise<unknown> = Promise.resolve();
-/** รวมรูปที่กำลังย่อ */
-let inQueue = 0;
 
-/** ย่อทีละรูปทั้ง api กัน memory พุ่งเมื่อส่งพร้อมกัน / งานที่ล้มเหลวไม่ขวางงานถัดไป (spec ข้อ 9) */
+/**
+ * ย่อทีละรูปทั้ง api กัน memory พุ่งเมื่อส่งพร้อมกัน / งานที่ล้มเหลวไม่ขวางงานถัดไป (spec ข้อ 9)
+ * ความยาวคิวไม่เกินช่องอัปโหลดรวม 10 ช่อง (receipt-file.interceptor.ts)
+ */
 function oneAtATime<Result>(work: () => Promise<Result>): Promise<Result> {
-  if (inQueue > MAX_WAITING) {
-    throw new ServiceUnavailableException('มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง');
-  }
-  inQueue += 1;
   const result = lastInQueue.then(work);
-  const done = () => {
-    inQueue -= 1;
-  };
+  const done = () => undefined;
   lastInQueue = result.then(done, done);
   return result;
 }

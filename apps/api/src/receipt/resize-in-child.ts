@@ -15,6 +15,8 @@ const EXIT_TOO_MANY_PIXELS = 11;
 const MAX_MEMORY_MB = 300;
 /** นับตั้งแต่เปิด process รวมเวลาเริ่ม node */
 const MAX_MILLISECONDS = 3000;
+/** รูปเสียธรรมดาจบในไม่ถึง 0.1 วินาที ที่ล้มเหลวช้ากว่านี้คือรูปที่ทำขึ้นให้ยึดคิว (spec ข้อ 9) */
+const SLOW_FAILURE_MILLISECONDS = 1000;
 /** JPEG กว้าง 720 px ของรูปสูงสุดที่อนุญาต ไม่ถึงขนาดนี้ */
 const MAX_RESULT_BYTES = 16 * 1024 * 1024;
 
@@ -29,8 +31,8 @@ const running = new Set<ChildProcess>();
 
 /** process ลูกถูก kill หรือพังเพราะรูป: ผู้ใช้ต้องรอ 1 นาที (spec ข้อ 9) */
 export class HarmfulImageException extends BadRequestException {
-  constructor() {
-    super(UNREADABLE);
+  constructor(message = UNREADABLE) {
+    super(message);
   }
 }
 
@@ -44,6 +46,7 @@ export function resizeInChild(image: Buffer, needsWholeImage: boolean): Promise<
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     running.add(child);
+    const startedAt = performance.now();
     let killedByUs = false;
     let failedToStart: Error | null = null;
     const kill = () => {
@@ -74,10 +77,11 @@ export function resizeInChild(image: Buffer, needsWholeImage: boolean): Promise<
       }
       if (killedByUs || signal) return reject(new HarmfulImageException());
       if (code === EXIT_OK && received > 0) return resolve(Buffer.concat(chunks));
-      if (code === EXIT_UNREADABLE) return reject(new BadRequestException(UNREADABLE));
-      if (code === EXIT_TOO_MANY_PIXELS) {
-        return reject(new BadRequestException('รูปมีขนาดกว้างยาวเกินไป'));
-      }
+      const slow = performance.now() - startedAt > SLOW_FAILURE_MILLISECONDS;
+      const refuse = (message: string) =>
+        reject(slow ? new HarmfulImageException(message) : new BadRequestException(message));
+      if (code === EXIT_UNREADABLE) return refuse(UNREADABLE);
+      if (code === EXIT_TOO_MANY_PIXELS) return refuse('รูปมีขนาดกว้างยาวเกินไป');
       // เช่น โหลด sharp ไม่ได้ = ปัญหาของ server ไม่ใช่ของรูป
       logger.error(`Resize process exited with code ${code}`);
       reject(unavailable());

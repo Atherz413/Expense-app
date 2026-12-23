@@ -319,10 +319,10 @@ describe('requests that are still sending their file', () => {
       request.on('response', (response) => resolve(response.statusCode));
       request.on('error', () => resolve(undefined));
     });
-    request.write(
-      '--x\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\n\r\nstart of the file',
-    );
-    return { status, drop: () => request.destroy() };
+    request.write('--x\r\nContent-Disposition: form-data; name="file"; filename="a.jpg"\r\n\r\n');
+    const finish = (file: Buffer) =>
+      request.end(Buffer.concat([file, Buffer.from('\r\n--x--\r\n')]));
+    return { status, drop: () => request.destroy(), finish };
   }
   async function openThree() {
     const reading = jest.spyOn(ReceiptFileInterceptor.prototype, 'intercept');
@@ -353,6 +353,99 @@ describe('requests that are still sending their file', () => {
     uploads.forEach(({ drop }) => drop());
     await until(async () => (await upload()).status === 201);
     expect(await count()).toBe(1);
+  });
+
+  describe('upload slots for the whole api', () => {
+    const FULL = 'มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง';
+    const users = (howMany: number) =>
+      Promise.all(
+        Array.from({ length: howMany }, (_, index) => signUpUser(app, `u${index}@mail.com`)),
+      );
+
+    /** ค้างทุกคำขอไว้ที่ R2 จนกว่าจะปล่อย */
+    function holdR2() {
+      let release = () => {};
+      const held = new Promise<void>((resolve) => (release = resolve));
+      storage.afterPut = () => held;
+      return () => {
+        storage.afterPut = () => Promise.resolve();
+        release();
+      };
+    }
+    /** ผู้ใช้เหล่านี้ส่งรูปครบแล้วทุกคน และค้างอยู่ที่ R2 */
+    async function stuckAtR2(accounts: Account[]) {
+      const before = storage.putCalls;
+      const responses = accounts.map((as) => upload({ as }).then((response) => response));
+      await until(() => storage.putCalls === before + accounts.length);
+      return responses;
+    }
+    /** มีช่องว่างครบ 10 ช่องพอดี */
+    async function expectTenFreeSlots(accounts: Account[]) {
+      const release = holdR2();
+      const responses = await stuckAtR2(accounts.slice(0, 10));
+      expect(await openUpload(accounts[10]).status).toBe(503);
+      release();
+      for (const response of await Promise.all(responses)) saved(response);
+    }
+
+    test('ten requests waiting for R2 fill them, the eleventh is 503 before its file is read', async () => {
+      const accounts = await users(11);
+      const release = holdR2();
+      const responses = await stuckAtR2(accounts.slice(0, 10));
+      // ส่งแค่ต้นไฟล์ก็ได้คำตอบทันที
+      expect(await openUpload(accounts[10]).status).toBe(503);
+      expectError(await upload({ as: accounts[10] }), 503, FULL);
+      release();
+      for (const response of await Promise.all(responses)) saved(response);
+      saved(await upload({ as: accounts[10] }));
+    }, 20_000);
+
+    test('a user who leaves after sending the file keeps the slot until the work ends', async () => {
+      const accounts = await users(11);
+      const release = holdR2();
+      const responses = await stuckAtR2(accounts.slice(0, 9));
+      const leaving = openUpload(accounts[9]);
+      const before = storage.putCalls;
+      leaving.finish(slip);
+      await until(() => storage.putCalls === before + 1);
+      leaving.drop();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(await openUpload(accounts[10]).status).toBe(503);
+      release();
+      await Promise.all(responses);
+      await until(async () => (await count()) === 10);
+      await expectTenFreeSlots(accounts);
+    }, 20_000);
+
+    test('every way a request ends gives its slot back', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation();
+      const accounts = await users(11);
+      const [first, second, third, fourth] = accounts as [Account, Account, Account, Account];
+      saved(await upload({ as: first }));
+      expect((await upload({ as: first, image: Buffer.from('not an image') })).status).toBe(400);
+
+      const release = holdR2();
+      const [stuck] = await stuckAtR2([second]);
+      expectError(await upload({ as: second }), 409, BUSY);
+      release();
+      saved((await stuck)!);
+
+      await createRecords(prisma, third.userId).receipt();
+      await prisma.receipt.createMany({
+        data: Array.from({ length: 49 }, () => ({ userId: third.userId, imageKey: 'x' })),
+      });
+      expect((await upload({ as: third })).status).toBe(429);
+      storage.state = 'down';
+      expect((await upload({ as: fourth })).status).toBe(503);
+      storage.state = 'ok';
+      const dropped = openUpload(third);
+      dropped.drop();
+      await dropped.status;
+
+      // ล้างลิมิตของคนที่ 3 ทุกคนจะได้ไปถึง R2
+      await prisma.receipt.deleteMany();
+      await expectTenFreeSlots(accounts);
+    }, 20_000);
   });
 });
 
@@ -522,6 +615,12 @@ describe('an image that stops the resize process', () => {
     slow.end(Buffer.concat([slip, Buffer.from('\r\n--x--\r\n')]));
     expect(await status).toBe(429);
     expect(spawn).not.toHaveBeenCalled();
+  });
+
+  test('a process that fails slowly with a plain error also means waiting', async () => {
+    nextResizeRuns(process.execPath, ['-e', 'setTimeout(() => process.exit(10), 1100)']);
+    expectError(await upload(), 400, UNREADABLE);
+    expectError(await upload(), 429, WAIT);
   });
 
   test('a process that crashes by itself also means waiting', async () => {

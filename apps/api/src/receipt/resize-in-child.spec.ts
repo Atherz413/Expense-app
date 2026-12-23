@@ -97,6 +97,49 @@ describe('an image that is too heavy', () => {
   });
 });
 
+describe('an image that fails slowly', () => {
+  test.each([
+    ['a broken image', 10],
+    ['too many pixels', 11],
+  ])(
+    '%s after more than 1 second counts as harmful, with the same message',
+    async (_name, code) => {
+      watchSpawn(nodeRunning(`setTimeout(() => process.exit(${code}), 1100)`));
+      const error = await failureOf(resizeInChild(Buffer.from('x'), false));
+      expect(error).toBeInstanceOf(HarmfulImageException);
+      expect((error as Error).message).toBe(
+        code === 10 ? 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่' : 'รูปมีขนาดกว้างยาวเกินไป',
+      );
+    },
+  );
+
+  test('a broken image that fails quickly is not harmful', async () => {
+    watchSpawn(nodeRunning('setTimeout(() => process.exit(10), 600)'));
+    const error = await failureOf(resizeInChild(Buffer.from('x'), false));
+    expect(error).toBeInstanceOf(BadRequestException);
+    expect(error).not.toBeInstanceOf(HarmfulImageException);
+  });
+
+  test.each([
+    [
+      'a slow success',
+      'setTimeout(() => process.stdout.write("ok", () => process.exit(0)), 1100)',
+      null,
+    ],
+    [
+      'a slow server problem',
+      'setTimeout(() => process.exit(1), 1100)',
+      ServiceUnavailableException,
+    ],
+  ])('%s is not harmful', async (_name, code, expected) => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    watchSpawn(nodeRunning(code));
+    const error = await failureOf(resizeInChild(Buffer.from('x'), false));
+    if (expected) expect(error).toBeInstanceOf(expected);
+    else expect(error).toBeNull();
+  });
+});
+
 describe('not harmful', () => {
   test('a broken image is a plain 400', async () => {
     const error = await failureOf(resizeInChild((await slipImage('png')).subarray(0, 200), false));

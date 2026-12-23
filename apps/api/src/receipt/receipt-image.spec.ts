@@ -1,5 +1,5 @@
 import childProcess, { type ChildProcess, type SpawnOptions } from 'node:child_process';
-import { BadRequestException, Logger, ServiceUnavailableException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import sharp from 'sharp';
 import {
@@ -316,27 +316,6 @@ describe('the queue', () => {
     const results = await Promise.all([1, 2, 3].map(() => checkReceiptImage(image)));
     expect(results.map(({ resized }) => resized.length > 0)).toEqual([true, true, true]);
     expect(children).toHaveLength(3);
-  });
-
-  test('holds one image being resized and ten waiting, more is 503 until there is room', async () => {
-    jest.spyOn(Logger.prototype, 'error').mockImplementation();
-    // ตัวแรกค้าง 1 วินาทีแล้วจบโดยไม่มีผล (= 503) ระหว่างนั้นคิวเต็ม
-    expectOneChildAtATime('setTimeout(() => {}, 1000)');
-    const image = await slipImage();
-    const accepted = Array.from({ length: 11 }, () =>
-      checkReceiptImage(image).then(
-        () => 'ok',
-        (error: unknown) => (error as Error).constructor.name,
-      ),
-    );
-    const refused: unknown = await checkReceiptImage(image).catch((reason: unknown) => reason);
-    expect(refused).toBeInstanceOf(ServiceUnavailableException);
-    expect((refused as Error).message).toBe('มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง');
-    expect(await Promise.all(accepted)).toEqual([
-      'ServiceUnavailableException',
-      ...Array<string>(10).fill('ok'),
-    ]);
-    await checkReceiptImage(image);
   });
 
   test('goes on after a broken image', async () => {
