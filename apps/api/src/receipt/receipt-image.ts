@@ -4,9 +4,15 @@ import sharp from 'sharp';
 
 /** รูป 48 MP ของมือถือ (48.8 ล้าน) ยังผ่าน / กันไฟล์เล็กที่แตกแล้วกิน memory มหาศาล (spec ข้อ 10 F1) */
 const MAX_PIXELS = 50_000_000;
+/** progressive / interlaced ต้องแตกทั้งรูปไว้ใน memory แบบอื่นอ่านทีละแถบ */
+const MAX_PIXELS_PROGRESSIVE = 16_000_000;
+const RESIZE_TIMEOUT_SECONDS = 10;
 /** ขนาดและคุณภาพที่ส่งให้ AI (spec ข้อ 10 F1) */
 const RESIZED_WIDTH = 720;
 const RESIZED_QUALITY = 90;
+
+// ค่าเริ่มต้นเก็บรูปที่แตกแล้วค้างไว้ใน memory แต่เราไม่เคยย่อรูปเดิมซ้ำ
+sharp.cache(false);
 
 type ImageType = { contentType: ReceiptImageType; extension: 'jpg' | 'png' | 'webp' };
 
@@ -32,20 +38,39 @@ export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
   const type = detectType(image);
   if (!type) throw new BadRequestException('ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP');
 
-  // อ่านแค่ header ยังไม่แตกรูป จึงปิดเพดานของ sharp แล้วเทียบเองเพื่อบอกเหตุผลได้ตรง
-  const { width, height } = await readable(sharp(image, { limitInputPixels: false }).metadata());
-  if (width * height > MAX_PIXELS) throw new BadRequestException('รูปมีขนาดกว้างยาวเกินไป');
+  return { ...type, resized: await oneAtATime(() => resizeWithinLimits(image)) };
+}
 
-  const resized = await readable(
-    // failOn: รูปจากกล้องบางรุ่นมีคำเตือนเล็กน้อยแต่เปิดได้ปกติ ปฏิเสธเฉพาะที่เสียจริงหรือขาด
-    sharp(image, { limitInputPixels: MAX_PIXELS, failOn: 'error' })
-      .autoOrient()
-      .resize({ width: RESIZED_WIDTH, withoutEnlargement: true })
-      .flatten({ background: '#ffffff' })
-      .jpeg({ quality: RESIZED_QUALITY })
-      .toBuffer(),
+async function resizeWithinLimits(image: Buffer): Promise<Buffer> {
+  // ยังไม่แตกรูป จึงปิดเพดานของ sharp แล้วเทียบเองเพื่อบอกเหตุผลได้ตรง
+  // แต่ WEBP จอง memory เท่ารูปที่แตกแล้วตั้งแต่ตรงนี้ จึงต้องอยู่ในคิวด้วย
+  const { width, height, isProgressive } = await readable(
+    sharp(image, { limitInputPixels: false }).metadata(),
   );
-  return { ...type, resized };
+  if (width * height > (isProgressive ? MAX_PIXELS_PROGRESSIVE : MAX_PIXELS)) {
+    throw new BadRequestException('รูปมีขนาดกว้างยาวเกินไป');
+  }
+  return readable(resize(image));
+}
+
+const resize = (image: Buffer): Promise<Buffer> =>
+  // failOn: รูปจากกล้องบางรุ่นมีคำเตือนเล็กน้อยแต่เปิดได้ปกติ ปฏิเสธเฉพาะที่เสียจริงหรือขาด
+  sharp(image, { limitInputPixels: MAX_PIXELS, failOn: 'error' })
+    .timeout({ seconds: RESIZE_TIMEOUT_SECONDS })
+    .autoOrient()
+    .resize({ width: RESIZED_WIDTH, withoutEnlargement: true })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: RESIZED_QUALITY })
+    .toBuffer();
+
+let lastInQueue: Promise<unknown> = Promise.resolve();
+
+/** ย่อทีละรูปทั้ง api กัน memory พุ่งเมื่อส่งพร้อมกัน / งานที่ล้มเหลวไม่ขวางงานถัดไป (spec ข้อ 9) */
+function oneAtATime<Result>(work: () => Promise<Result>): Promise<Result> {
+  const result = lastInQueue.then(work);
+  const done = () => undefined;
+  lastInQueue = result.then(done, done);
+  return result;
 }
 
 const readable = <Result>(work: Promise<Result>): Promise<Result> =>

@@ -151,6 +151,13 @@ describe('a bad file', () => {
   });
 });
 
+test('three slips sent together, one of them broken: the others are saved', async () => {
+  const broken = (await slipImage('png')).subarray(0, 200);
+  const responses = await Promise.all([upload({ image: broken }), upload(), upload()]);
+  expect(responses.map((response) => response.status)).toEqual([400, 201, 201]);
+  expect(await count()).toBe(2);
+});
+
 describe('sending the same id again', () => {
   test('returns the first slip, counts once and does not touch the image', async () => {
     const id = randomUUIDv7();

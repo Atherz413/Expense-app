@@ -67,6 +67,66 @@ test('accepts a 48 MP phone photo', async () => {
   });
 });
 
+describe.each(['jpeg', 'png'] as const)('a progressive %s', (format) => {
+  test('over 16 million pixels is refused', async () => {
+    const image = await slipImage(format, { width: 4001, height: 4000, progressive: true });
+    await expectRejected(image, TOO_MANY_PIXELS);
+  });
+
+  test('of 16 million pixels is accepted', async () => {
+    const image = await slipImage(format, { width: 4000, height: 4000, progressive: true });
+    expect((await checkReceiptImage(image)).resized.length).toBeGreaterThan(0);
+  });
+});
+
+describe('the queue', () => {
+  const prototype = sharp.prototype as Record<
+    'metadata' | 'toBuffer' | 'timeout',
+    () => Promise<unknown>
+  >;
+  afterEach(() => jest.restoreAllMocks());
+
+  // metadata ของ WEBP จอง memory เท่ารูปที่แตกแล้ว จึงต้องอยู่ในคิวด้วย ไม่ใช่แค่ตอนย่อ
+  test('reads and resizes three images sent together one at a time', async () => {
+    const image = await slipImage('webp');
+    let running = 0;
+    let most = 0;
+    const track = (method: 'metadata' | 'toBuffer') => {
+      const real = prototype[method];
+      return jest.spyOn(prototype, method).mockImplementation(async function (this: unknown) {
+        most = Math.max(most, ++running);
+        try {
+          return await real.call(this);
+        } finally {
+          running -= 1;
+        }
+      });
+    };
+    const reads = track('metadata');
+    const resizes = track('toBuffer');
+    const results = await Promise.all([1, 2, 3].map(() => checkReceiptImage(image)));
+    expect(results.map(({ resized }) => resized.length > 0)).toEqual([true, true, true]);
+    expect(reads).toHaveBeenCalledTimes(3);
+    expect(resizes).toHaveBeenCalledTimes(3);
+    expect(most).toBe(1);
+  });
+
+  test('goes on after a broken image', async () => {
+    const good = await slipImage();
+    const cut = (await slipImage('png')).subarray(0, 200);
+    await Promise.all([expectRejected(cut, UNREADABLE), checkReceiptImage(good)]);
+    await checkReceiptImage(good);
+  });
+
+  test('gives each image 10 seconds and goes on after one runs out of time', async () => {
+    const good = await slipImage();
+    const timeout = jest.spyOn(prototype, 'timeout');
+    jest.spyOn(prototype, 'toBuffer').mockRejectedValueOnce(new Error('timeout: 42% complete'));
+    await Promise.all([expectRejected(good, UNREADABLE), checkReceiptImage(good)]);
+    expect(timeout.mock.calls).toEqual([[{ seconds: 10 }], [{ seconds: 10 }]]);
+  });
+});
+
 describe('the resized copy', () => {
   const metadataOf = async (image: Buffer) =>
     sharp((await checkReceiptImage(image)).resized).metadata();
