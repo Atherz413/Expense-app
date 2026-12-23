@@ -1,3 +1,4 @@
+export * from './admin.schema.js';
 export * from './api-error.js';
 export * from './auth.schema.js';
 export * from './category.schema.js';

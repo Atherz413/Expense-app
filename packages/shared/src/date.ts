@@ -31,6 +31,15 @@ export const bangkokDayBounds = (date: string): { start: Date; end: Date } => ({
   end: new Date(`${addDays(date, 1)}T00:00:00+07:00`),
 });
 
+/**
+ * ช่วงเวลาของเดือนไทย ใช้กรอง timestamp เช่น ผู้ใช้ใหม่เดือนนี้ (start รวม, end ไม่รวม)
+ * "2026-12" → 30 Nov 17:00 UTC ถึง 31 Dec 17:00 UTC
+ */
+export const bangkokMonthBounds = (month: string): { start: Date; end: Date } => ({
+  start: bangkokDayBounds(`${month}-01`).start,
+  end: bangkokDayBounds(`${addMonths(month, 1)}-01`).start,
+});
+
 const EARLIEST_DATE = '1900-01-01';
 
 /** วันตามปฏิทินใน API "YYYY-MM-DD" เทียบก่อนหลังด้วย < > ได้ตรงๆ */

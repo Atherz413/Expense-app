@@ -3,6 +3,7 @@ import {
   addDays,
   addMonths,
   bangkokDayBounds,
+  bangkokMonthBounds,
   currentMonthInBangkok,
   daysBetween,
   formatDate,
@@ -67,4 +68,10 @@ test('a Thai day runs from 17:00 UTC to 17:00 UTC', () => {
   expect(bounds.start.toISOString()).toBe('2026-12-22T17:00:00.000Z');
   expect(bounds.end.toISOString()).toBe('2026-12-23T17:00:00.000Z');
   expect(bangkokDayBounds('2026-12-31').end.toISOString()).toBe('2026-12-31T17:00:00.000Z');
+});
+
+test('bangkokMonthBounds covers the Thai month', () => {
+  const { start, end } = bangkokMonthBounds('2026-12');
+  expect(start.toISOString()).toBe('2026-11-30T17:00:00.000Z');
+  expect(end.toISOString()).toBe('2026-12-31T17:00:00.000Z');
 });
