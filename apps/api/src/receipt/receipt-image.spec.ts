@@ -1,7 +1,8 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import sharp from 'sharp';
-import { rotatedSlip, slipImage } from '../../test/support/slip-images';
+import { addScans, rotatedSlip, slipImage, withThumbnail } from '../../test/support/slip-images';
+import { countJpegScans } from './jpeg-scans';
 import { checkReceiptImage } from './receipt-image';
 
 const WRONG_TYPE = 'ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP';
@@ -79,6 +80,64 @@ describe.each(['jpeg', 'png'] as const)('a progressive %s', (format) => {
   });
 });
 
+describe('a JPEG with many scans', () => {
+  let photo: Buffer;
+  let ownScans: number;
+  beforeAll(async () => {
+    photo = await slipImage('jpeg', { progressive: true });
+    ownScans = countJpegScans(photo);
+  });
+  const withScans = (total: number) => addScans(photo, total - ownScans);
+
+  test('a normal progressive photo has about ten and is accepted', async () => {
+    expect(ownScans).toBe(10);
+    expect((await checkReceiptImage(photo)).resized.length).toBeGreaterThan(0);
+    expect(countJpegScans(await slipImage('jpeg'))).toBe(1);
+  });
+
+  test('50 scans are accepted, 51 are refused before sharp sees the image', async () => {
+    expect((await checkReceiptImage(withScans(50))).resized.length).toBeGreaterThan(0);
+    const reads = jest.spyOn(sharp.prototype, 'metadata');
+    await expectRejected(withScans(51), UNREADABLE);
+    expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
+  });
+
+  test('the scans of an EXIF thumbnail are not counted', async () => {
+    const image = withThumbnail(photo, withScans(60));
+    expect(countJpegScans(image)).toBe(ownScans);
+    expect((await checkReceiptImage(image)).resized.length).toBeGreaterThan(0);
+  });
+
+  test('a second image after the end of the first is not counted', () => {
+    expect(countJpegScans(Buffer.concat([photo, withScans(60)]))).toBe(ownScans);
+  });
+
+  // ตัวอ่าน JPEG ข้าม marker เหล่านี้โดยไม่ดูความยาว ถ้าเราข้ามตามความยาวจะซ่อน scan ไว้ข้างหลังได้
+  test.each([
+    ['restart marker', [0xff, 0xd0]],
+    ['reserved marker with a length', [0xff, 0x02, 0xff, 0xff]],
+    ['stuffed byte', [0xff, 0x00, 0xff, 0xff]],
+    ['run of fill bytes', [0xff, 0xff, 0xff]],
+    ['segment shorter than its own length field', [0xff, 0xfe, 0, 0]],
+  ])('a %s does not hide the scans after it', (_name, bytes) => {
+    const many = withScans(60);
+    const firstScan = many.indexOf(Buffer.from([0xff, 0xda]));
+    const hidden = Buffer.concat([
+      many.subarray(0, firstScan),
+      Buffer.from(bytes),
+      many.subarray(firstScan),
+    ]);
+    expect(countJpegScans(hidden)).toBe(60);
+  });
+
+  test('a file cut anywhere is counted without an error', () => {
+    for (let length = 0; length < photo.length; length += 7) {
+      expect(countJpegScans(photo.subarray(0, length))).toBeLessThanOrEqual(ownScans);
+    }
+  });
+});
+
 describe('the queue', () => {
   const prototype = sharp.prototype as Record<
     'metadata' | 'toBuffer' | 'timeout',
@@ -109,6 +168,23 @@ describe('the queue', () => {
     expect(reads).toHaveBeenCalledTimes(3);
     expect(resizes).toHaveBeenCalledTimes(3);
     expect(most).toBe(1);
+  });
+
+  test('holds one image being resized and ten waiting, more is 503 until there is room', async () => {
+    const image = await slipImage();
+    let release: () => void = () => undefined;
+    const real = prototype.metadata;
+    jest.spyOn(prototype, 'metadata').mockImplementationOnce(async function (this: unknown) {
+      await new Promise<void>((resolve) => (release = resolve));
+      return real.call(this);
+    });
+    const accepted = Array.from({ length: 11 }, () => checkReceiptImage(image));
+    const refused: unknown = await checkReceiptImage(image).catch((reason: unknown) => reason);
+    expect(refused).toBeInstanceOf(ServiceUnavailableException);
+    expect((refused as Error).message).toBe('มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง');
+    release();
+    expect(await Promise.all(accepted)).toHaveLength(11);
+    await checkReceiptImage(image);
   });
 
   test('goes on after a broken image', async () => {

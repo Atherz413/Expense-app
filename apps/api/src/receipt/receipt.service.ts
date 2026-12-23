@@ -30,6 +30,8 @@ import { RECEIPT_SELECT, toReceipt } from './receipt-response';
 export class ReceiptService {
   private readonly logger = new Logger(ReceiptService.name);
   private readonly dailyLimit: number;
+  /** ผู้ใช้ที่กำลังอัปโหลดอยู่ใน api เครื่องนี้ (spec ข้อ 9) */
+  private readonly uploading = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -83,11 +85,24 @@ export class ReceiptService {
     });
   }
 
+  /** จองก่อนเช็ค id ซ้ำ: คำขอแรกที่ยังไม่จบไม่มีใน DB คำขอซ้อนจึงต้องได้ 409 ไม่ใช่ไปต่อ */
+  async upload(userId: string, image: Buffer, requestedId?: string): Promise<Receipt> {
+    if (this.uploading.has(userId)) {
+      throw new ConflictException('กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่');
+    }
+    this.uploading.add(userId);
+    try {
+      return await this.uploadOne(userId, image, requestedId);
+    } finally {
+      this.uploading.delete(userId);
+    }
+  }
+
   /**
    * ลำดับตาม spec ข้อ 9: เช็คที่ถูกก่อน (env, id, ลิมิต) แล้วค่อยแตกรูปและส่ง R2
    * เช็ค id และลิมิตซ้ำหลังได้ lock เพราะคำขออื่นอาจบันทึกไประหว่างนั้น
    */
-  async upload(userId: string, image: Buffer, requestedId?: string): Promise<Receipt> {
+  private async uploadOne(userId: string, image: Buffer, requestedId?: string): Promise<Receipt> {
     this.storage.assertAvailable();
     const saved = requestedId && (await findSaved(this.prisma, userId, requestedId));
     if (saved) return saved;

@@ -151,9 +151,15 @@ describe('a bad file', () => {
   });
 });
 
-test('three slips sent together, one of them broken: the others are saved', async () => {
+test('three users upload together, one slip is broken: the others are saved', async () => {
+  const second = await signUpUser(app, 'second@mail.com');
+  const third = await signUpUser(app, 'third@mail.com');
   const broken = (await slipImage('png')).subarray(0, 200);
-  const responses = await Promise.all([upload({ image: broken }), upload(), upload()]);
+  const responses = await Promise.all([
+    upload({ image: broken }),
+    upload({ as: second }),
+    upload({ as: third }),
+  ]);
   expect(responses.map((response) => response.status)).toEqual([400, 201, 201]);
   expect(await count()).toBe(2);
 });
@@ -177,10 +183,13 @@ describe('sending the same id again', () => {
     expect(saved(await upload({ id })).id).toBe(id);
   });
 
-  test('at the same moment makes one slip', async () => {
+  // สิทธิ์อัปโหลดอยู่ใน memory ของ api เครื่องเดียว DB จึงต้องกันซ้ำเองด้วย
+  test('while another api instance saves it makes one slip', async () => {
     const id = randomUUIDv7();
-    const responses = await Promise.all([upload({ id }), upload({ id })]);
-    expect(responses.map((response) => saved(response).id)).toEqual([id, id]);
+    storage.afterPut = async () => {
+      await records.receipt({ id });
+    };
+    expect(saved(await upload({ id })).id).toBe(id);
     expect(await count()).toBe(1);
   });
 
@@ -233,10 +242,23 @@ describe('daily limit', () => {
     expect((await upload({ as: account })).status).toBe(status);
   });
 
-  test('five at once with one place left: one gets it', async () => {
+  test('five at once with one place left: one gets it and only one file is stored', async () => {
     await fillDay(49);
     const responses = await Promise.all(Array.from({ length: 5 }, () => upload()));
-    expect(responses.map((response) => response.status).sort()).toEqual([201, 429, 429, 429, 429]);
+    const statuses = responses.map((response) => response.status).sort();
+    expect(statuses[0]).toBe(201);
+    // ซ้อนกันได้ 409 ส่วนคำขอที่มาถึงหลังใบแรกจบได้ 429
+    expect(statuses.slice(1).every((status) => status === 409 || status === 429)).toBe(true);
+    expect(await count()).toBe(50);
+    expect(storage.files.size).toBe(1);
+  });
+
+  test('is checked again when another api instance takes the last place meanwhile', async () => {
+    await fillDay(49);
+    storage.afterPut = async () => {
+      await fillDay(1);
+    };
+    expectError(await upload(), 429, LIMIT_REACHED);
     expect(await count()).toBe(50);
   });
 
@@ -256,6 +278,100 @@ describe('daily limit', () => {
     });
     const receipt = saved((await response)!);
     expect(receipt.createdAt).toMatch(/^2026-12-23T17:00/);
+  });
+});
+
+describe('one upload at a time per user', () => {
+  const BUSY = 'กำลังอัปโหลดสลิปอีกใบอยู่ รอสักครู่แล้วลองใหม่';
+
+  /** ส่งคำขอที่ค้างรอ R2 จนกว่าจะเรียก finish */
+  async function uploadStuckInStorage(request: Upload = {}) {
+    let finish = () => {};
+    let pending: Promise<Response> | undefined;
+    await new Promise<void>((stored) => {
+      storage.afterPut = () => {
+        storage.afterPut = () => Promise.resolve();
+        stored();
+        return new Promise((release) => (finish = release));
+      };
+      pending = upload(request).then((response) => response);
+    });
+    return {
+      finish: () => {
+        finish();
+        return pending!;
+      },
+    };
+  }
+
+  test('the same id while the first is still working is 409, afterwards it is the same slip', async () => {
+    const id = randomUUIDv7();
+    const first = await uploadStuckInStorage({ id });
+    expectError(await upload({ id }), 409, BUSY);
+    const receipt = saved(await first.finish());
+    expect(saved(await upload({ id }))).toEqual(receipt);
+    expect(await count()).toBe(1);
+    expect(storage.putCalls).toBe(1);
+  });
+
+  test('another image is 409 too, even with the daily limit reached', async () => {
+    const first = await uploadStuckInStorage();
+    await fillDay(50);
+    expectError(await upload(), 409, BUSY);
+    await first.finish();
+  });
+
+  test('a refused request does not free the place of the first one', async () => {
+    const first = await uploadStuckInStorage();
+    expect((await upload()).status).toBe(409);
+    expect((await upload()).status).toBe(409);
+    saved(await first.finish());
+    saved(await upload());
+  });
+
+  test('other users are not affected', async () => {
+    const other = await signUpUser(app, 'other@mail.com');
+    const first = await uploadStuckInStorage();
+    saved(await upload({ as: other }));
+    saved(await first.finish());
+  });
+
+  test.each<[number, string, () => Promise<Upload | void>]>([
+    [400, 'a broken image', () => Promise.resolve({ image: Buffer.from('not an image') })],
+    [404, 'an id that was deleted', () => records.receipt({ deletedAt: new Date() })],
+    [429, 'the daily limit', async () => void (await fillDay(50))],
+    [
+      503,
+      'R2 being down',
+      () => {
+        storage.state = 'down';
+        return Promise.resolve();
+      },
+    ],
+    [
+      503,
+      'missing R2 settings',
+      () => {
+        storage.state = 'unconfigured';
+        return Promise.resolve();
+      },
+    ],
+    [
+      500,
+      'a database error',
+      () => {
+        jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+        jest.spyOn(Logger.prototype, 'error').mockImplementation();
+        jest.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('connection lost'));
+        return Promise.resolve();
+      },
+    ],
+  ])('after %i (%s) the user can upload again', async (status, _name, arrange) => {
+    const { id, image } = (await arrange()) ?? {};
+    expect((await upload({ id, image })).status).toBe(status);
+    storage.state = 'ok';
+    await prisma.receipt.deleteMany();
+    saved(await upload());
   });
 });
 

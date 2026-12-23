@@ -1,12 +1,19 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ServiceUnavailableException } from '@nestjs/common';
 import type { ReceiptImageType } from '@expense/shared';
 import sharp from 'sharp';
+import { countJpegScans } from './jpeg-scans';
 
 /** รูป 48 MP ของมือถือ (48.8 ล้าน) ยังผ่าน / กันไฟล์เล็กที่แตกแล้วกิน memory มหาศาล (spec ข้อ 10 F1) */
 const MAX_PIXELS = 50_000_000;
 /** progressive / interlaced ต้องแตกทั้งรูปไว้ใน memory แบบอื่นอ่านทีละแถบ */
 const MAX_PIXELS_PROGRESSIVE = 16_000_000;
 const RESIZE_TIMEOUT_SECONDS = 10;
+/**
+ * รูปปกติมีไม่เกิน ~20 / เวลาแตกรูปโตตามจำนวน scan และ timeout ของ sharp หยุดกลางทางไม่ได้
+ * แย่สุดที่ 16 ล้าน pixel: 50 scan = 1.6 วินาที, 75 = 2.3 วินาที (วัด 23 Dec 2026)
+ */
+const MAX_JPEG_SCANS = 50;
+const MAX_WAITING = 10;
 /** ขนาดและคุณภาพที่ส่งให้ AI (spec ข้อ 10 F1) */
 const RESIZED_WIDTH = 720;
 const RESIZED_QUALITY = 90;
@@ -37,6 +44,7 @@ function detectType(image: Buffer): ImageType | null {
 export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
   const type = detectType(image);
   if (!type) throw new BadRequestException('ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP');
+  if (type.extension === 'jpg' && countJpegScans(image) > MAX_JPEG_SCANS) throw unreadable();
 
   return { ...type, resized: await oneAtATime(() => resizeWithinLimits(image)) };
 }
@@ -64,16 +72,26 @@ const resize = (image: Buffer): Promise<Buffer> =>
     .toBuffer();
 
 let lastInQueue: Promise<unknown> = Promise.resolve();
+/** รวมรูปที่กำลังย่อ */
+let inQueue = 0;
 
 /** ย่อทีละรูปทั้ง api กัน memory พุ่งเมื่อส่งพร้อมกัน / งานที่ล้มเหลวไม่ขวางงานถัดไป (spec ข้อ 9) */
 function oneAtATime<Result>(work: () => Promise<Result>): Promise<Result> {
+  if (inQueue > MAX_WAITING) {
+    throw new ServiceUnavailableException('มีคนอัปโหลดพร้อมกันมาก กรุณาลองใหม่อีกครั้ง');
+  }
+  inQueue += 1;
   const result = lastInQueue.then(work);
-  const done = () => undefined;
+  const done = () => {
+    inQueue -= 1;
+  };
   lastInQueue = result.then(done, done);
   return result;
 }
 
 const readable = <Result>(work: Promise<Result>): Promise<Result> =>
   work.catch(() => {
-    throw new BadRequestException('เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่');
+    throw unreadable();
   });
+
+const unreadable = () => new BadRequestException('เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่');
