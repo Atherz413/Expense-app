@@ -18,18 +18,8 @@ export const receiptStatusSchema = z.enum([
 ]);
 export type ReceiptStatus = z.infer<typeof receiptStatusSchema>;
 
-/**
- * ช่องข้อความใน multipart ของ POST /receipts
- * ส่งซ้ำด้วย id เดิมได้สลิปเดิม (spec ข้อ 11 "กดบันทึกซ้ำ")
- */
-export const uploadReceiptInputSchema = z.object({
-  id: newIdSchema('รหัสสลิปไม่ถูกต้อง').optional().meta({
-    description: 'UUID v7 ที่หน้าเว็บสุ่มตอนเลือกรูป ไม่ส่ง = api สร้างให้และไม่กันซ้ำ',
-    // Swagger UI กรอก example ลงช่องให้เอง ทุกครั้งที่ลองจะกลายเป็น id เดิม
-    example: undefined,
-  }),
-});
-export type UploadReceiptInput = z.infer<typeof uploadReceiptInputSchema>;
+/** ช่อง id ใน multipart ของ POST /receipts ส่งซ้ำด้วย id เดิมได้สลิปเดิม (spec ข้อ 11 "กดบันทึกซ้ำ") */
+export const uploadReceiptIdSchema = newIdSchema('รหัสสลิปไม่ถูกต้อง').optional();
 
 export const receiptSchema = z.object({
   id: responseIdSchema,

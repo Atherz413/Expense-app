@@ -1,0 +1,360 @@
+import { randomUUID, randomUUIDv7 } from 'node:crypto';
+import { Logger } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { type ApiError, RECEIPT_MAX_BYTES, receiptSchema } from '@expense/shared';
+import sharp from 'sharp';
+import request, { type Response } from 'supertest';
+import { seedDefaultCategories } from '../prisma/seed/seed';
+import { lockUser } from '../src/prisma/lock-user';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { type Account, loginAdmin, loginUser, signUpUser } from './support/account';
+import { createTestApp, fromIp } from './support/app';
+import { freezeDate, unfreezeDate } from './support/clock';
+import { FakeReceiptStorage } from './support/fake-receipt-storage';
+import { truncateAll } from './support/prisma';
+import { createRecords } from './support/records';
+import { padTo, rotatedSlip, slipImage } from './support/slip-images';
+
+// sharp ตัวจริง แค่นับได้ว่าถูกเรียกไหม
+jest.mock('sharp', () => {
+  const actual = jest.requireActual<typeof sharp>('sharp');
+  return Object.assign(jest.fn(actual), actual);
+});
+
+const storage = new FakeReceiptStorage();
+let app: NestExpressApplication;
+let prisma: PrismaService;
+let user: Account;
+let records: ReturnType<typeof createRecords>;
+let slip: Buffer;
+
+beforeAll(async () => {
+  freezeDate('2026-12-23T05:00:00Z');
+  app = await createTestApp([], storage);
+  prisma = app.get(PrismaService);
+  slip = await slipImage();
+});
+afterAll(async () => {
+  await app.close();
+  unfreezeDate();
+});
+beforeEach(async () => {
+  jest.setSystemTime(new Date('2026-12-23T05:00:00Z'));
+  storage.reset();
+  await truncateAll(prisma);
+  await seedDefaultCategories(prisma);
+  user = await signUpUser(app);
+  records = createRecords(prisma, user.userId);
+  jest.mocked(sharp).mockClear();
+});
+afterEach(() => jest.restoreAllMocks());
+
+type Upload = { id?: string; image?: Buffer; as?: Account; filename?: string; type?: string };
+
+function upload({ id, image = slip, as = user, filename = 'slip.jpg', type }: Upload = {}) {
+  const pending = as.api.post('/receipts');
+  if (id !== undefined) void pending.field('id', id);
+  return pending.attach('file', image, { filename, contentType: type ?? 'image/jpeg' });
+}
+const saved = (response: Response) => {
+  expect(response.status).toBe(201);
+  return receiptSchema.strict().parse(response.body);
+};
+function expectError(response: Response, status: number, message: string) {
+  expect(response.body as ApiError).toMatchObject({ statusCode: status, message });
+  expect(response.status).toBe(status);
+}
+const count = () => prisma.receipt.count();
+const fillDay = (howMany: number, createdAt = new Date()) =>
+  prisma.receipt.createMany({
+    data: Array.from({ length: howMany }, () => ({
+      userId: user.userId,
+      imageKey: 'receipts/old.jpg',
+      createdAt,
+    })),
+  });
+
+const LIMIT_REACHED = 'อัปโหลดสลิปครบ 50 ใบของวันนี้แล้ว';
+
+/** รอจนมีคำสั่งค้างรอ lock ใน DB */
+async function untilSomeoneWaits() {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const [row] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row && row.waiting > 0) return;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('nobody waited for a lock');
+}
+
+describe('a good slip', () => {
+  test('is stored untouched and saved as UPLOADED', async () => {
+    const receipt = saved(await upload());
+    expect(receipt).toEqual({
+      id: receipt.id,
+      status: 'UPLOADED',
+      amount: null,
+      createdAt: expect.stringContaining('2026-12-23T05:00') as string,
+      transactionId: null,
+    });
+    const imageKey = `receipts/${user.userId}/${receipt.id}.jpg`;
+    expect([...storage.files]).toEqual([[imageKey, { body: slip, contentType: 'image/jpeg' }]]);
+    expect(await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id } })).toMatchObject({
+      userId: user.userId,
+      imageKey,
+      status: 'UPLOADED',
+      retryCount: 0,
+    });
+  });
+
+  test('gets its extension from the bytes, not from the name or the declared type', async () => {
+    const image = await slipImage('png');
+    const { id } = saved(await upload({ image, filename: '../../etc/x.jpg' }));
+    expect([...storage.files.keys()]).toEqual([`receipts/${user.userId}/${id}.png`]);
+    expect([...storage.files.values()][0]?.contentType).toBe('image/png');
+  });
+
+  test('keeps the original bytes of a sideways photo', async () => {
+    const image = await rotatedSlip();
+    saved(await upload({ image }));
+    expect([...storage.files.values()][0]?.body.equals(image)).toBe(true);
+  });
+
+  test('may be exactly 5 MB', async () => {
+    saved(await upload({ image: padTo(slip, RECEIPT_MAX_BYTES) }));
+  });
+});
+
+describe('a bad file', () => {
+  afterEach(async () => {
+    expect(storage.putCalls).toBe(0);
+    expect(await count()).toBe(0);
+  });
+
+  test('over 5 MB is 413', async () => {
+    const response = await upload({ image: padTo(slip, RECEIPT_MAX_BYTES + 1) });
+    expectError(response, 413, 'ไฟล์ใหญ่เกิน 5 MB');
+  });
+
+  test('of another type is 400 whatever it claims to be', async () => {
+    const response = await upload({ image: Buffer.from('%PDF-1.7 not an image') });
+    expectError(response, 400, 'ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP');
+  });
+
+  test('that is missing is 400', async () => {
+    expectError(await user.api.post('/receipts'), 400, 'กรุณาเลือกรูปสลิป');
+    const onlyId = await user.api.post('/receipts').field('id', randomUUIDv7());
+    expectError(onlyId, 400, 'กรุณาเลือกรูปสลิป');
+  });
+
+  test('sent twice or under another name is 400 in Thai', async () => {
+    const two = await upload().attach('file', slip, 'b.jpg');
+    expectError(two, 400, 'รูปแบบคำขอไม่ถูกต้อง');
+    const other = await user.api.post('/receipts').attach('photo', slip, 'a.jpg');
+    expectError(other, 400, 'รูปแบบคำขอไม่ถูกต้อง');
+  });
+
+  test('with an id that is not a UUID v7 is 400', async () => {
+    for (const id of ['abc', randomUUID()]) {
+      expect((await upload({ id })).status).toBe(400);
+    }
+  });
+});
+
+describe('sending the same id again', () => {
+  test('returns the first slip, counts once and does not touch the image', async () => {
+    const id = randomUUIDv7();
+    const first = saved(await upload({ id }));
+    jest.mocked(sharp).mockClear();
+    const second = saved(await upload({ id, image: Buffer.from('not even an image') }));
+    expect(second).toEqual(first);
+    expect(await count()).toBe(1);
+    expect(storage.putCalls).toBe(1);
+    expect(sharp).not.toHaveBeenCalled();
+  });
+
+  test('works even after the daily limit is reached', async () => {
+    const id = randomUUIDv7();
+    saved(await upload({ id }));
+    await fillDay(49);
+    expect(saved(await upload({ id })).id).toBe(id);
+  });
+
+  test('at the same moment makes one slip', async () => {
+    const id = randomUUIDv7();
+    const responses = await Promise.all([upload({ id }), upload({ id })]);
+    expect(responses.map((response) => saved(response).id)).toEqual([id, id]);
+    expect(await count()).toBe(1);
+  });
+
+  test('is 404 when the slip was deleted or belongs to someone else', async () => {
+    const deleted = await records.receipt({ deletedAt: new Date() });
+    const other = await signUpUser(app, 'other@mail.com');
+    const theirs = await createRecords(prisma, other.userId).receipt();
+    for (const { id } of [deleted, theirs]) {
+      expectError(await upload({ id }), 404, 'ไม่พบสลิปนี้');
+    }
+    expect(storage.putCalls).toBe(0);
+  });
+
+  test('two users racing for one id: one slip, the other gets 404', async () => {
+    const other = await signUpUser(app, 'other@mail.com');
+    const id = randomUUIDv7();
+    const responses = await Promise.all([upload({ id }), upload({ id, as: other })]);
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 404]);
+    expect(await count()).toBe(1);
+  });
+});
+
+describe('daily limit', () => {
+  test('the 51st slip is 429 without reading the image or calling R2', async () => {
+    await fillDay(49);
+    saved(await upload());
+    jest.mocked(sharp).mockClear();
+    storage.putCalls = 0;
+    expectError(await upload(), 429, LIMIT_REACHED);
+    expect(sharp).not.toHaveBeenCalled();
+    expect(storage.putCalls).toBe(0);
+  });
+
+  test('counts deleted slips but not those of other users', async () => {
+    const other = await signUpUser(app, 'other@mail.com');
+    await fillDay(50);
+    await prisma.receipt.updateMany({ data: { deletedAt: new Date() } });
+    expect((await upload()).status).toBe(429);
+    saved(await upload({ as: other }));
+  });
+
+  test.each([
+    ['2026-12-23T16:59:58Z', '2026-12-23T00:00:00Z', 429], // 23:59 ไทย กับ 07:00 ของวันเดียวกัน
+    ['2026-12-23T17:00:01Z', '2026-12-23T16:59:59Z', 201], // 00:00 ไทย ขึ้นวันใหม่
+    ['2026-12-23T23:59:00Z', '2026-12-23T17:00:00Z', 429], // 06:59 ไทย ยังวันเดียวกับ 00:00 ไทย
+  ])('at %s with 50 slips from %s: %i', async (now, createdAt, status) => {
+    await fillDay(50, new Date(createdAt));
+    jest.setSystemTime(new Date(now));
+    const account = await loginUser(app);
+    expect((await upload({ as: account })).status).toBe(status);
+  });
+
+  test('five at once with one place left: one gets it', async () => {
+    await fillDay(49);
+    const responses = await Promise.all(Array.from({ length: 5 }, () => upload()));
+    expect(responses.map((response) => response.status).sort()).toEqual([201, 429, 429, 429, 429]);
+    expect(await count()).toBe(50);
+  });
+
+  test('a slip that waits past midnight belongs to the new day', async () => {
+    jest.setSystemTime(new Date('2026-12-23T16:59:50Z'));
+    user = await loginUser(app);
+    await fillDay(49);
+    let response: Promise<Response> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await lockUser(tx, user.userId);
+      await tx.receipt.create({
+        data: { userId: user.userId, imageKey: 'x', createdAt: new Date() },
+      });
+      response = upload().then((result) => result);
+      await untilSomeoneWaits();
+      jest.setSystemTime(new Date('2026-12-23T17:00:05Z'));
+    });
+    const receipt = saved((await response)!);
+    expect(receipt.createdAt).toMatch(/^2026-12-23T17:00/);
+  });
+});
+
+describe('when R2 fails', () => {
+  test.each(['unconfigured', 'down'] as const)(
+    '(%s) it is 503, nothing is counted',
+    async (state) => {
+      storage.state = state;
+      const response = await upload();
+      expect(response.status).toBe(503);
+      expect(await count()).toBe(0);
+    },
+  );
+
+  test('missing settings are noticed before the image is read', async () => {
+    storage.state = 'unconfigured';
+    await upload();
+    expect(sharp).not.toHaveBeenCalled();
+  });
+
+  test('the rest of the api works without R2 settings', async () => {
+    const plain = await createTestApp();
+    try {
+      const account = await loginUser(plain);
+      expectError(await upload({ as: account }), 503, 'ที่เก็บรูปใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง');
+      expect((await account.api.get('/transactions')).status).toBe(200);
+      expect((await account.api.get('/dashboard/badges')).status).toBe(200);
+    } finally {
+      await plain.close();
+    }
+  });
+
+  test('no lock is held while waiting for R2', async () => {
+    let finish = () => {};
+    const stored = new Promise<void>((resolve) => {
+      storage.afterPut = () => {
+        resolve();
+        return new Promise((release) => (finish = release));
+      };
+    });
+    const pending = upload().then((response) => response);
+    await stored;
+    const channel = await user.api.post('/payment-channels', { name: 'KBank' });
+    expect(channel.status).toBe(201);
+    finish();
+    saved(await pending);
+  });
+});
+
+describe('when the database fails after R2 succeeded', () => {
+  test('it is 500, the file stays and is logged, and the same id finishes the job', async () => {
+    const id = randomUUIDv7();
+    const imageKey = `receipts/${user.userId}/${id}.jpg`;
+    const logged = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    storage.afterPut = () => {
+      jest.spyOn(prisma, '$transaction').mockRejectedValueOnce(new Error('connection lost'));
+      return Promise.resolve();
+    };
+    expect((await upload({ id })).status).toBe(500);
+    expect(await count()).toBe(0);
+    expect(logged.mock.calls.join()).toContain(imageKey);
+
+    storage.afterPut = () => Promise.resolve();
+    const another = await slipImage('jpeg', { color: '#dc2626' });
+    expect(saved(await upload({ id, image: another })).id).toBe(id);
+    expect(storage.files.get(imageKey)?.body.equals(slip)).toBe(true);
+    expect(await count()).toBe(1);
+  });
+});
+
+test('only a signed-in USER may upload', async () => {
+  const admin = await loginAdmin(app);
+  expect((await upload({ as: admin })).status).toBe(403);
+  const anonymous = await request(app.getHttpServer())
+    .post('/receipts')
+    .set(fromIp('10.1.0.9'))
+    .attach('file', slip, 'slip.jpg');
+  expect(anonymous.status).toBe(401);
+  expect(storage.putCalls).toBe(0);
+});
+
+test('Swagger shows a file field and does not fill in an id', async () => {
+  const response = await request(app.getHttpServer()).get('/docs-json').set(fromIp('10.1.0.10'));
+  const { paths } = response.body as {
+    paths: Record<
+      string,
+      { post: { requestBody: { content: Record<string, { schema: unknown }> } } }
+    >;
+  };
+  const content = paths['/receipts']?.post.requestBody.content ?? {};
+  expect(Object.keys(content)).toEqual(['multipart/form-data']);
+  expect(content['multipart/form-data']?.schema).toMatchObject({
+    required: ['file'],
+    properties: { file: { type: 'string', format: 'binary' }, id: { type: 'string' } },
+  });
+  expect(JSON.stringify(content)).not.toContain('example');
+});
