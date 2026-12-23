@@ -161,7 +161,7 @@
   2. Confirm Slip → "บันทึกรายการ" → **ถ้ายังมีสลิปรอยืนยัน (EXTRACTED) หรืออ่านไม่สำเร็จ (FAILED) เหลือ → เปิด Confirm Slip ของใบถัดไปทันที** + toast "บันทึกแล้ว เหลืออีก N ใบ" / ไม่เหลือแล้ว → **กลับหน้าที่กดเข้ามา** (Slips หรือสรุปภาพรวม widget D) + toast / ไม่มีหน้าก่อนหน้า → Slips / กด ← ออกกลางคันได้เสมอ (ผู้ใช้เลือก 14 Dec 2026 แทนการกลับหน้า Slips ทุกครั้ง — ไม่มี frame เพิ่ม / ไม่ทำปุ่ม "ยืนยันทั้งหมด" เพราะขัด spec F1 ที่ทุกสลิปต้องผ่านหน้ายืนยัน) / 🔍 ลำดับ "ใบถัดไป" ยังไม่กำหนด — เสนอเรียงตามหน้า Slips (ใหม่ → เก่า) ตัดสินตอน Phase 6
   3. Add Recurring → "เพิ่มรายการประจำ" → **Recurring Detail ของรายการที่เพิ่งสร้าง** + toast (เห็นรอบแรกทันที รวมรอบ AUTO ที่ลงบัญชีวันนี้) / ฟอร์มแก้ไข → "บันทึกการแก้ไข" → Recurring Detail + toast
   4. Transaction Detail → "บันทึกการแก้ไข" → **อยู่หน้าเดิม** + toast
-  5. Slips → แตะแถว CONFIRMED → **Transaction Detail** (แถวสถานะอื่น → Confirm Slip)
+  5. Slips → แตะแถว CONFIRMED → **Transaction Detail** (แถวสถานะอื่น → `/slips/[id]` / Phase 5 ดูรูปและลบได้ Phase 6 เติมฟอร์ม Confirm Slip ในหน้าเดียวกัน)
   6. Settings → "ยกเลิกการผูก" → **ไม่มี dialog ยืนยัน** (ผูกใหม่ได้ / NFR-32 บังคับ dialog เฉพาะการลบ) → แสดงสถานะยังไม่ผูก + toast
 - **เมนู ⋯ ในแถวรายการ (ผู้ใช้เลือก 14 Dec 2026 — ไม่กระทบ spec / SRS):** ใช้กับ History, Dashboard (widget E), Dashboard — Mixed, Categories, Channels, Admin Default Categories
   - กด ⋯ → เมนูเล็ก 2 ข้อ "แก้ไข" / "ลบ" (สีแดง) — frame ตัวอย่าง **Row Menu** บน History (Stitch P24)
