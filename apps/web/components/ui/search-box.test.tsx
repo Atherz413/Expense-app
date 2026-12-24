@@ -30,7 +30,12 @@ function setup(initial = '') {
     input,
     type: (text: string) => fireEvent.change(input(), { target: { value: text } }),
     url: (value: string) => view.rerender(box(value)),
-    wait: () => act(() => vi.advanceTimersByTime(DELAY)),
+    // callback ไม่ใช่ async act จึงทำงานจบทันที ไม่ต้องรอ
+    wait: () => {
+      void act(() => {
+        vi.advanceTimersByTime(DELAY);
+      });
+    },
   };
 }
 
