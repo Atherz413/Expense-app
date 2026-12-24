@@ -1,15 +1,22 @@
 import type { Category, PaymentChannel } from '@expense/shared';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
+import type { NextRouter } from 'next/router';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { api, renderPage, replyToGet, testId } from '@/test/api';
+import { clickOn, createLaggingRouter, tick, typeInto } from '@/test/lagging-router';
 import { defaultFilters, type HistoryFilters, historyHref, readFilters } from '@/lib/history-path';
 import { DateRangeDialog } from './date-range-dialog';
 import { HistoryView } from './history-view';
 import { SEARCH_DELAY_MS } from './history-filter-bar';
 
-const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace }) }));
+// useRouter ของ Next คืนตัวเดิมทุก render
+const { replace, router } = vi.hoisted(() => {
+  const replace = vi.fn();
+  return { replace, router: { push: vi.fn(), replace } };
+});
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
 
 const category = (number: number, name: string, override: Partial<Category> = {}): Category => ({
@@ -234,5 +241,112 @@ describe('the address', () => {
     expect(
       readFilters({ type: 'BOTH', categoryIds: `abc,${SNACK.id}`, channelId: 'x', q: ['a', 'b'] }),
     ).toEqual({ ...defaultFilters(), categoryIds: [SNACK.id] });
+  });
+});
+
+describe('the URL changes a moment after each choice', () => {
+  const LAG = 500;
+  const START = '/history?from=2026-12-01&to=2026-12-31';
+
+  async function showLagging(lag = LAG, start = START) {
+    vi.useFakeTimers({ now: new Date('2026-11-30T17:30:00Z') });
+    const lagging = createLaggingRouter(start, lag);
+    replace.mockImplementation(lagging.replace);
+    // ใน vitest next/link เป็นตัวของ Pages Router ซึ่งเรียก onNavigate เฉพาะตอนมี RouterContext
+    // (แอปจริงใช้ตัวของ App Router ซึ่งเรียก onNavigate ก่อนเปลี่ยนหน้าเหมือนกัน)
+    const pagesRouter = {
+      ...router,
+      asPath: '/history',
+      pathname: '/history',
+      query: {},
+      isReady: true,
+      prefetch: vi.fn(() => Promise.resolve()),
+    } as unknown as NextRouter;
+    renderPage(
+      <RouterContext.Provider value={pagesRouter}>
+        <lagging.Host>
+          {(url) => (
+            <HistoryView filters={readFilters(Object.fromEntries(url.searchParams))} page={1} />
+          )}
+        </lagging.Host>
+      </RouterContext.Provider>,
+    );
+    await tick(0);
+    return lagging;
+  }
+  const box = () => screen.getByRole<HTMLInputElement>('searchbox');
+  const type = (text: string) => typeInto(box(), text);
+  const click = clickOn;
+  const chooseExpense = async () => {
+    await click(chip(/^ประเภท:/));
+    await click(within(screen.getByRole('dialog')).getByRole('button', { name: 'รายจ่าย' }));
+  };
+  const settle = () => tick(SEARCH_DELAY_MS + LAG * 2);
+
+  test('a search then a type before the URL changes keeps both', async () => {
+    const router = await showLagging();
+    await type('min');
+    await tick(SEARCH_DELAY_MS);
+    await chooseExpense();
+    await settle();
+    expect(router.url()).toBe(`${START}&type=EXPENSE&q=min`);
+    expect(box().value).toBe('min');
+    expect(chip(/^ประเภท: รายจ่าย/)).toBeTruthy();
+  });
+
+  test('a type then a search before the URL changes keeps both', async () => {
+    const router = await showLagging();
+    await chooseExpense();
+    await type('min');
+    await settle();
+    expect(router.url()).toBe(`${START}&type=EXPENSE&q=min`);
+    expect(chip(/^ประเภท: รายจ่าย/)).toBeTruthy();
+  });
+
+  test('keeps typing while the URL catches up with an older search', async () => {
+    const router = await showLagging(SEARCH_DELAY_MS / 4);
+    await type('มิ');
+    await tick(SEARCH_DELAY_MS);
+    await type('มิน');
+    await tick(SEARCH_DELAY_MS / 2);
+    expect(router.url()).toBe(`${START}&q=มิ`);
+    expect(box().value).toBe('มิน');
+    await settle();
+    expect(router.url()).toBe(`${START}&q=มิน`);
+  });
+
+  test('clearing the filters with text not sent yet empties the box and the URL', async () => {
+    replies({ '/transactions': EMPTY_PAGE });
+    const router = await showLagging(LAG, `${START}&q=zzz`);
+    await type('zzzx');
+    await click(screen.getByRole('link', { name: 'ล้างตัวกรอง' }));
+    expect(box().value).toBe('');
+    await settle();
+    expect(router.url()).toBe(decodeURIComponent(historyHref(defaultFilters())));
+    expect(box().value).toBe('');
+  });
+
+  test('clearing the filters while a search is on its way drops that search', async () => {
+    replies({ '/transactions': EMPTY_PAGE });
+    const router = await showLagging(LAG, `${START}&q=zzz`);
+    await type('zzzy');
+    await tick(SEARCH_DELAY_MS);
+    await click(screen.getByRole('link', { name: 'ล้างตัวกรอง' }));
+    await settle();
+    expect(router.url()).toBe(decodeURIComponent(historyHref(defaultFilters())));
+    expect(box().value).toBe('');
+  });
+
+  test('cmd + click on "ล้างตัวกรอง" leaves this page alone (opens a new tab instead)', async () => {
+    replies({ '/transactions': EMPTY_PAGE });
+    const router = await showLagging(LAG, `${START}&q=zzz`);
+    await act(() => {
+      fireEvent.click(screen.getByRole('link', { name: 'ล้างตัวกรอง' }), { metaKey: true });
+      return Promise.resolve();
+    });
+    await settle();
+    expect(replace).not.toHaveBeenCalled();
+    expect(router.url()).toBe(`${START}&q=zzz`);
+    expect(box().value).toBe('zzz');
   });
 });

@@ -47,7 +47,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 const show = (pageNumber = 1, filters: Partial<HistoryFilters> = {}) =>
-  renderPage(<TransactionList filters={{ ...defaultFilters(), ...filters }} page={pageNumber} />);
+  renderPage(
+    <TransactionList
+      filters={{ ...defaultFilters(), ...filters }}
+      page={pageNumber}
+      onClearFilters={vi.fn()}
+    />,
+  );
 
 describe('list', () => {
   test('shows a skeleton while loading', () => {
@@ -186,7 +192,7 @@ describe('pages', () => {
     const open = () =>
       render(
         <QueryClientProvider client={client}>
-          <TransactionList filters={defaultFilters()} page={3} />
+          <TransactionList filters={defaultFilters()} page={3} onClearFilters={vi.fn()} />
         </QueryClientProvider>,
       );
     const first = open();

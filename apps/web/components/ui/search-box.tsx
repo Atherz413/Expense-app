@@ -4,7 +4,7 @@ import { Search } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 
 type SearchBoxProps = {
-  /** คำค้นปัจจุบันใน URL */
+  /** คำค้นล่าสุดที่ผู้ใช้เลือก (ค่าที่ URL กำลังจะเป็น) */
   value: string;
   onSearch: (q: string) => void;
   /** ข้อความสำหรับ screen reader และ placeholder */
@@ -18,32 +18,19 @@ type SearchBoxProps = {
 export function SearchBox({ value, onSearch, label, placeholder, delayMs }: SearchBoxProps) {
   const id = useId();
   const [text, setText] = useState(value);
-  // คำที่ส่งไปค้นแล้วแต่ URL ยังไม่เปลี่ยนตาม (router.replace ไม่ได้เปลี่ยนทันที)
-  const [sent, setSent] = useState<string[]>([]);
+  // value เปลี่ยนทันทีหลัง onSearch (หน้าแม่ส่งค่าล่าสุดที่เลือก ไม่ใช่ URL ที่ยังไม่ตามมา)
+  // เปลี่ยนเป็นคำอื่น (ล้างตัวกรอง / ย้อนกลับ / ไปข้างหน้า) → ช่องตาม / เป็นคำเดิม → ไม่ทับ เว้นวรรคท้ายจึงไม่หาย
   const [shown, setShown] = useState(value);
   if (value !== shown) {
     setShown(value);
-    const ours = sent.indexOf(value);
-    if (ours >= 0) {
-      // URL ตามคำที่เราค้นเองมาทัน → ไม่ทับข้อความที่พิมพ์ต่อหรือเว้นวรรคท้าย
-      setSent(sent.slice(ours + 1));
-    } else {
-      // URL เปลี่ยนจากที่อื่น (ล้างตัวกรอง / ย้อนกลับ / ไปข้างหน้า) → ช่องค้นหาตาม URL
-      setSent([]);
-      setText(value);
-    }
+    if (value !== text.trim()) setText(value);
   }
 
   useEffect(() => {
-    const q = text.trim();
-    // ส่งไปแล้วกำลังรอ URL → ไม่ส่งซ้ำ (onSearch เป็นฟังก์ชันใหม่ทุก render)
-    if (q === value || sent.at(-1) === q) return;
-    const timer = setTimeout(() => {
-      setSent((list) => [...list, q]);
-      onSearch(q);
-    }, delayMs);
+    if (text.trim() === value) return;
+    const timer = setTimeout(() => onSearch(text.trim()), delayMs);
     return () => clearTimeout(timer);
-  }, [text, value, sent, onSearch, delayMs]);
+  }, [text, value, onSearch, delayMs]);
 
   // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 8 ไอคอน 16 ตัวอักษร 14
   return (

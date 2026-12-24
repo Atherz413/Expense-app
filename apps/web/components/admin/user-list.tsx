@@ -2,8 +2,7 @@
 
 import { type AdminUser, formatDate, todayInBangkok, type UserStatus } from '@expense/shared';
 import { SearchX } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ConfirmDialog } from '@/components/common/confirm-dialog';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
@@ -19,6 +18,7 @@ import { showErrorToast, showSuccessToast } from '@/components/ui/toast';
 import { adminUsersHref, type UserListFilter } from '@/lib/admin-path';
 import { useActivateUser, useAdminUsers, useSuspendUser } from '@/lib/api/admin';
 import { toSubmitFailure } from '@/lib/api/errors';
+import { useUrlFilter } from '@/lib/use-url-filter';
 import { cn } from '@/lib/utils';
 
 /** spec ข้อ 10 Admin (v2.46): หยุดพิมพ์ 300 ms แล้วค้นเอง */
@@ -34,11 +34,8 @@ const STATUS_OPTIONS: readonly { value: StatusOption; label: string }[] = [
 
 /** รายชื่อผู้ใช้ ค้นหา กรองสถานะ แบ่งหน้า (Stitch Admin Users) ตัวกรองอยู่ใน URL */
 export function UserList({ filter }: { filter: UserListFilter }) {
-  const router = useRouter();
-  const go = useCallback(
-    (next: UserListFilter) => router.replace(adminUsersHref(next), { scroll: false }),
-    [router],
-  );
+  // ช่องค้นหาและแท็บใช้ target (ค่าล่าสุดที่เลือก) / การดึงข้อมูลและแบ่งหน้าใช้ filter จาก URL
+  const [target, go] = useUrlFilter(filter, adminUsersHref);
   const users = useAdminUsers(filter);
   const { data: items = [], total = 0, totalPages = 0 } = users.data ?? {};
   const [suspending, setSuspending] = useState<AdminUser | null>(null);
@@ -54,8 +51,8 @@ export function UserList({ filter }: { filter: UserListFilter }) {
     <>
       <section aria-label="ค้นหาและกรองผู้ใช้" className="flex flex-col gap-2">
         <SearchBox
-          value={filter.q ?? ''}
-          onSearch={(q) => go({ ...filter, q: q || undefined, page: 1 })}
+          value={target.q ?? ''}
+          onSearch={(q) => go({ ...target, q: q || undefined, page: 1 })}
           label="ค้นหาชื่อหรืออีเมล"
           placeholder="ค้นหาชื่อหรืออีเมล..."
           delayMs={USER_SEARCH_DELAY_MS}
@@ -64,9 +61,9 @@ export function UserList({ filter }: { filter: UserListFilter }) {
         <SegmentedToggle
           label="สถานะ"
           options={STATUS_OPTIONS}
-          value={filter.status ?? ALL}
+          value={target.status ?? ALL}
           onChange={(value) =>
-            go({ ...filter, status: value === ALL ? undefined : value, page: 1 })
+            go({ ...target, status: value === ALL ? undefined : value, page: 1 })
           }
         />
       </section>

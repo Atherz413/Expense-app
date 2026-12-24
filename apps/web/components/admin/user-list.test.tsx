@@ -1,13 +1,20 @@
 import type { AdminUser } from '@expense/shared';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { toast } from 'sonner';
+import { readSearch, readUserStatus } from '@/lib/admin-path';
+import { readPage } from '@/lib/history-path';
 import { api, apiError, renderPage, replyToGet, testId } from '@/test/api';
-import { UserList } from './user-list';
+import { clickOn, createLaggingRouter, tick, typeInto } from '@/test/lagging-router';
+import { USER_SEARCH_DELAY_MS, UserList } from './user-list';
 
-const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+// useRouter ของ Next คืนตัวเดิมทุก render
+const { replace, router } = vi.hoisted(() => {
+  const replace = vi.fn();
+  return { replace, router: { replace } };
+});
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
 
 const user = (number: number, override: Partial<AdminUser> = {}): AdminUser => ({
@@ -149,5 +156,131 @@ describe('loading and error', () => {
     replyToGet({ '/admin/users': pageOf(USERS) });
     await userEvent.click(screen.getByRole('button', { name: 'ลองใหม่' }));
     expect(await screen.findByText('ต้นกล้า')).toBeTruthy();
+  });
+});
+
+describe('the URL changes a moment after each choice', () => {
+  const LAG = 500;
+  afterEach(() => vi.useRealTimers());
+
+  async function showLagging(initial = '/admin/users', reply: unknown = pageOf(USERS), lag = LAG) {
+    vi.useFakeTimers();
+    replyToGet({ '/admin/users': reply });
+    const lagging = createLaggingRouter(initial, lag);
+    replace.mockImplementation(lagging.replace);
+    renderPage(
+      <lagging.Host>
+        {(url) => (
+          <UserList
+            filter={{
+              q: readSearch(url.searchParams.get('q')),
+              status: readUserStatus(url.searchParams.get('status')),
+              page: readPage(url.searchParams.get('page') ?? undefined),
+            }}
+          />
+        )}
+      </lagging.Host>,
+    );
+    await tick(0);
+    return lagging;
+  }
+  const box = () => screen.getByRole<HTMLInputElement>('searchbox');
+  const type = (text: string) => typeInto(box(), text);
+  const click = clickOn;
+  const search = () => tick(USER_SEARCH_DELAY_MS);
+  const settle = () => tick(USER_SEARCH_DELAY_MS + LAG * 2);
+
+  test('keeps typing while the URL catches up with an older search', async () => {
+    // URL ตามมาก่อนส่งคำถัดไป
+    const router = await showLagging('/admin/users', pageOf(USERS), USER_SEARCH_DELAY_MS / 3);
+    await type('มิ');
+    await search();
+    await type('มิน');
+    await tick(USER_SEARCH_DELAY_MS / 2);
+    expect(router.url()).toBe('/admin/users?q=มิ');
+    expect(box().value).toBe('มิน');
+    await settle();
+    expect(router.url()).toBe('/admin/users?q=มิน');
+    expect(box().value).toBe('มิน');
+  });
+
+  test('keeps the text when two searches go out before the URL changes', async () => {
+    const router = await showLagging();
+    await type('มิ');
+    await search();
+    await type('มิน');
+    await search();
+    await type('มินท');
+    expect(router.url()).toBe('/admin/users');
+    expect(box().value).toBe('มินท');
+    await settle();
+    expect(router.url()).toBe('/admin/users?q=มินท');
+    expect(box().value).toBe('มินท');
+  });
+
+  test('keeps a trailing space after the search lands', async () => {
+    const router = await showLagging();
+    await type('สมชาย ');
+    await settle();
+    expect(router.url()).toBe('/admin/users?q=สมชาย');
+    expect(box().value).toBe('สมชาย ');
+    expect(replace).toHaveBeenCalledOnce();
+  });
+
+  test('a search then a status before the URL changes keeps both', async () => {
+    const router = await showLagging();
+    await type('min');
+    await search();
+    await click(screen.getByRole('radio', { name: 'ระงับ' }));
+    await settle();
+    expect(router.url()).toBe('/admin/users?q=min&status=SUSPENDED');
+    expect(box().value).toBe('min');
+  });
+
+  test('a status then a search before the URL changes keeps both', async () => {
+    const router = await showLagging();
+    await click(screen.getByRole('radio', { name: 'ระงับ' }));
+    await type('min');
+    await settle();
+    expect(router.url()).toBe('/admin/users?q=min&status=SUSPENDED');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'ระงับ' }).checked).toBe(true);
+  });
+
+  test('clearing the filters empties the box, even with text not sent yet', async () => {
+    const router = await showLagging('/admin/users?q=zzz', pageOf([]));
+    await type('zzzx');
+    await click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
+    expect(box().value).toBe('');
+    await settle();
+    expect(router.url()).toBe('/admin/users');
+    expect(box().value).toBe('');
+    expect(replace).toHaveBeenCalledOnce();
+  });
+
+  test('clearing the filters while a search is on its way drops that search', async () => {
+    const router = await showLagging('/admin/users?q=zzz', pageOf([]));
+    await type('zzzy');
+    await search();
+    await click(screen.getByRole('button', { name: 'ล้างตัวกรอง' }));
+    await settle();
+    expect(router.url()).toBe('/admin/users');
+    expect(box().value).toBe('');
+  });
+
+  test('back and forward put the box and the status back to the URL', async () => {
+    const router = await showLagging();
+    await type('มิ');
+    await settle();
+    router.navigate('/admin/users?q=%E0%B8%A1%E0%B8%B4%E0%B8%99&status=ACTIVE');
+    expect(box().value).toBe('มิน');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'ใช้งาน' }).checked).toBe(true);
+    router.navigate('/admin/users?q=%E0%B8%A1%E0%B8%B4');
+    expect(box().value).toBe('มิ');
+    router.navigate('/admin/users');
+    expect(box().value).toBe('');
+    router.navigate('/admin/users?q=%E0%B8%A1%E0%B8%B4');
+    expect(box().value).toBe('มิ');
+    await settle();
+    expect(replace).toHaveBeenCalledOnce();
   });
 });
