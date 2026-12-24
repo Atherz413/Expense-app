@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.47 (23 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.48 (24 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -478,13 +478,14 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - [x] 2. Category / PaymentChannel / Transaction CRUD + Pagination + soft delete ตามข้อ 7
 - [x] 3. Search / Filter (หลายหมวด) + Dashboard A–E (+ หลอดรายจ่าย สถานะมาสคอต และ "!" บน Home ใช้ aggregate เดียวกับ widget A)
 - [x] 4. RecurringItem + RecurringOccurrence + cron
-- [ ] 5. Receipt upload + Cloudflare R2 (private bucket, presigned URL, sharp)
+- [x] 5. Receipt upload + Cloudflare R2 (private bucket, presigned URL, sharp) — ทดสอบกับ R2 จริงและ iPhone จริงครบ 24 Dec 2026 / merge แล้ว (PR #11)
 - [ ] 6. Claude API extract + หน้ายืนยัน (ทดสอบความแม่นกับสลิปจริง)
   - **(v2.46)** เช็ค `User.status = ACTIVE` ก่อนเรียก Claude API (ทั้งหลังอัปโหลดและตอนกด "ลองใหม่")
   - เช็คที่ต้องทำตอนทดสอบ: การแปลงปี พ.ศ. → ค.ศ. (ข้อ 6.1) / ความกว้าง 720 px ยังอ่านตัวเลขได้ชัดไหม — ถ้าใบเสร็จยาวตัวเล็กอ่านพลาด ลองปรับเป็น ~1,000 px / รูปจากกล้องมือถือ 24–48 MP เกิน 5 MB ไหม — ถ้าเกินบ่อย ทางแก้คือให้หน้าเว็บย่อรูปก่อนอัปโหลด (เปลี่ยนการออกแบบ ต้องตัดสินใจกับผู้ใช้และแก้ spec ก่อน)
+  - **ผล iPhone 15 จาก Phase 5 (v2.48, 24 Dec 2026):** รูปถ่ายใหม่ 4032×3024 2.7 MB / รูป HEIC จากคลัง 3024×4032 1.9 MB (ต้นฉบับในเครื่อง 1.7 MB) — ทั้งคู่เป็น baseline JPEG อัปโหลดผ่านและไม่ตะแคง → ยังไม่มีเหตุให้ย่อรูปในเว็บ แต่**ยังไม่ได้ลองรูป 24–48 MP**
 - [ ] 7. LINE: ผูกบัญชี + แจ้งเตือน
   - **(v2.46)** หยุดแจ้งเตือนผู้ใช้ที่ถูกระงับ: งาน 09:00 กรอง `User.status = ACTIVE` ทั้งตอนหาและก่อนส่งแต่ละข้อความ / แจ้งเตือนที่ค้างช่วงถูกระงับส่งย้อนหลังหลังเปิดคืนตามกฎเดิม
-- [ ] 8. Admin pages — **ทำก่อน Phase 6, 7 ระหว่างรอสมัคร R2 (23 Dec 2026)** branch แตกจาก Phase 5 / PR base = branch ของ Phase 5
+- [ ] 8. Admin pages — **ทำก่อน Phase 6, 7 ระหว่างรอสมัคร R2 (23 Dec 2026)** branch แตกจาก Phase 5 / PR #12 (base เปลี่ยนเป็น `main` หลัง PR #11 merge 24 Dec 2026)
 - [ ] 9. PWA (manifest, ไอคอน)
 - [ ] 10. Swagger ครบ, Test, README, (Deploy)
 - [ ] ส่วนเสริม: import script → LINE chat → Dashboard เพิ่ม
