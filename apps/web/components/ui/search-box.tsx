@@ -18,19 +18,32 @@ type SearchBoxProps = {
 export function SearchBox({ value, onSearch, label, placeholder, delayMs }: SearchBoxProps) {
   const id = useId();
   const [text, setText] = useState(value);
-  // URL เปลี่ยนจากที่อื่น (ล้างตัวกรอง / ย้อนกลับ) → ช่องค้นหาตาม
+  // คำที่ส่งไปค้นแล้วแต่ URL ยังไม่เปลี่ยนตาม (router.replace ไม่ได้เปลี่ยนทันที)
+  const [sent, setSent] = useState<string[]>([]);
   const [shown, setShown] = useState(value);
   if (value !== shown) {
     setShown(value);
-    setText(value);
+    const ours = sent.indexOf(value);
+    if (ours >= 0) {
+      // URL ตามคำที่เราค้นเองมาทัน → ไม่ทับข้อความที่พิมพ์ต่อหรือเว้นวรรคท้าย
+      setSent(sent.slice(ours + 1));
+    } else {
+      // URL เปลี่ยนจากที่อื่น (ล้างตัวกรอง / ย้อนกลับ / ไปข้างหน้า) → ช่องค้นหาตาม URL
+      setSent([]);
+      setText(value);
+    }
   }
 
   useEffect(() => {
     const q = text.trim();
-    if (q === value) return;
-    const timer = setTimeout(() => onSearch(q), delayMs);
+    // ส่งไปแล้วกำลังรอ URL → ไม่ส่งซ้ำ (onSearch เป็นฟังก์ชันใหม่ทุก render)
+    if (q === value || sent.at(-1) === q) return;
+    const timer = setTimeout(() => {
+      setSent((list) => [...list, q]);
+      onSearch(q);
+    }, delayMs);
     return () => clearTimeout(timer);
-  }, [text, value, onSearch, delayMs]);
+  }, [text, value, sent, onSearch, delayMs]);
 
   // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 8 ไอคอน 16 ตัวอักษร 14
   return (
