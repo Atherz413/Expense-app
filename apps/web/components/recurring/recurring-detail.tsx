@@ -9,12 +9,13 @@ import { Button, ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ListCardSkeleton, Loading, Skeleton } from '@/components/ui/skeleton';
 import { showSuccessToast } from '@/components/ui/toast';
+import { isNotFound } from '@/lib/api/errors';
 import { useDeleteRecurringItem, useRecurringItem } from '@/lib/api/recurring';
 import { RECURRING_PATH } from '@/lib/nav-items';
 import { recurringEditHref } from '@/lib/recurring-path';
 import { OpenRoundCard } from './open-round-card';
 import { ModeBadge } from './recurring-badges';
-import { isNotFound, RecurringItemError } from './recurring-item-error';
+import { RecurringItemError } from './recurring-item-error';
 import { RoundHistory } from './round-history';
 
 export function RecurringDetail({ id }: { id: string }) {

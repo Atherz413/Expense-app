@@ -37,6 +37,7 @@ const saved = {
   note: null,
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: { id: testId(1), name: 'มื้อหลัก', isProtected: false },
   paymentChannel: null,
 };

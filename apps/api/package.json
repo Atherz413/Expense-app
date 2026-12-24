@@ -17,6 +17,8 @@
     "bench:db": "NODE_OPTIONS=--experimental-vm-modules jest --config jest.bench.config.mjs --runInBand"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1195.0",
+    "@aws-sdk/s3-request-presigner": "3.1195.0",
     "@expense/shared": "workspace:*",
     "@nestjs/common": "12.7.0",
     "@nestjs/config": "12.1.1",
@@ -32,6 +34,7 @@
     "helmet": "9.0.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
+    "sharp": "0.35.6",
     "zod": "catalog:"
   },
   "devDependencies": {

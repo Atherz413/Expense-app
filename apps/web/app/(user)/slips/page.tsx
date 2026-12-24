@@ -1,14 +1,16 @@
 import type { Metadata } from 'next';
-import { ComingSoon } from '@/components/common/coming-soon';
 import { PageShell } from '@/components/layout/page-shell';
+import { SlipList } from '@/components/slips/slip-list';
+import { readPage } from '@/lib/history-path';
+import { HOME_PATH } from '@/lib/nav-items';
 
 export const metadata: Metadata = { title: 'สลิป' };
 
-// หน้าชั่วคราวจนถึง Phase 5 (spec v2.38)
-export default function SlipsPage() {
+export default async function SlipsPage({ searchParams }: PageProps<'/slips'>) {
+  const { page } = await searchParams;
   return (
-    <PageShell title="สลิป" width="list" back={{ href: '/home', icon: 'back' }}>
-      <ComingSoon description="สแกนสลิปและดูสลิปที่ต้องจัดการได้ที่หน้านี้" />
+    <PageShell title="สลิป" width="list" back={{ href: HOME_PATH, icon: 'back' }}>
+      <SlipList page={readPage(page)} />
     </PageShell>
   );
 }

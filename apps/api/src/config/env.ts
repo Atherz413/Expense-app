@@ -19,6 +19,16 @@ const envSchema = z
     REFRESH_TOKEN_SECRET: secretSchema,
     /** รู้กันแค่ api กับ server ของ Next ใช้ยืนยันว่า header IP ของผู้ใช้มาจาก Next จริง */
     INTERNAL_API_SECRET: secretSchema,
+    /** Cloudflare R2 เก็บรูปสลิป ไม่ครบก็เปิด api ได้ แค่อัปโหลดสลิปไม่ได้ (spec ข้อ 9) */
+    R2_ACCOUNT_ID: z.string().optional(),
+    R2_ACCESS_KEY_ID: z.string().optional(),
+    R2_SECRET_ACCESS_KEY: z.string().optional(),
+    R2_BUCKET: z.string().optional(),
+    /** จำนวนสลิปที่อัปโหลดได้ต่อผู้ใช้ต่อวัน (spec ข้อ 10 F1) */
+    RECEIPT_DAILY_LIMIT: z.preprocess(
+      (value) => (value === '' ? undefined : value),
+      z.coerce.number().int().min(1).default(50),
+    ),
   })
   .refine((env) => env.REFRESH_TOKEN_SECRET !== env.JWT_ACCESS_SECRET, {
     path: ['REFRESH_TOKEN_SECRET'],

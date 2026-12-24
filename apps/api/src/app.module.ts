@@ -12,6 +12,7 @@ import { DashboardModule } from './dashboard/dashboard.module';
 import { validateEnv } from './config/env';
 import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { ReceiptModule } from './receipt/receipt.module';
 import { RecurringModule } from './recurring/recurring.module';
 import { TransactionModule } from './transaction/transaction.module';
 
@@ -27,6 +28,7 @@ import { TransactionModule } from './transaction/transaction.module';
     TransactionModule,
     RecurringModule,
     DashboardModule,
+    ReceiptModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
   providers: [

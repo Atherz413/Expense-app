@@ -19,6 +19,7 @@ const transaction = (number: number, override: Partial<Transaction> = {}): Trans
   note: null,
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: { id: testId(100), name: 'มื้อหลัก', isProtected: false },
   paymentChannel: null,
   ...override,

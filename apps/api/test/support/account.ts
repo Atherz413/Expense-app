@@ -33,7 +33,7 @@ function clientFor(app: NestExpressApplication, accessToken: string) {
   };
 }
 
-export type Account = { userId: string; api: ReturnType<typeof clientFor> };
+export type Account = { userId: string; accessToken: string; api: ReturnType<typeof clientFor> };
 
 async function authenticate(
   app: NestExpressApplication,
@@ -42,7 +42,7 @@ async function authenticate(
 ): Promise<Account> {
   const response = await request(app.getHttpServer()).post(path).set(fromIp(uniqueIp())).send(body);
   const { user, accessToken } = authSessionSchema.parse(response.body);
-  return { userId: user.id, api: clientFor(app, accessToken) };
+  return { userId: user.id, accessToken, api: clientFor(app, accessToken) };
 }
 
 export const signUpUser = (app: NestExpressApplication, email = 'min@mail.com') =>

@@ -187,7 +187,7 @@ model Transaction {
 }
 
 model Receipt {
-  /// api สร้าง id เองก่อนเขียน DB เพราะ imageKey ใช้ id นี้
+  /// หน้าเว็บสุ่มได้ ถ้าไม่ส่งมา api สร้างเอง มีค่าก่อนเขียน DB เสมอเพราะ imageKey ใช้ id นี้
   id            String        @id @default(uuid(7)) @db.Uuid
   userId        String        @db.Uuid
   imageKey      String        @db.VarChar(255)

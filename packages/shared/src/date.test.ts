@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import {
   addDays,
   addMonths,
+  bangkokDayBounds,
   currentMonthInBangkok,
   daysBetween,
   formatDate,
@@ -59,4 +60,11 @@ test('formats and validates a month', () => {
 test('counts days between two dates', () => {
   expect(daysBetween('2026-12-01', '2026-12-31')).toBe(30);
   expect(daysBetween('2026-01-01', '2027-01-01')).toBe(365);
+});
+
+test('a Thai day runs from 17:00 UTC to 17:00 UTC', () => {
+  const bounds = bangkokDayBounds('2026-12-23');
+  expect(bounds.start.toISOString()).toBe('2026-12-22T17:00:00.000Z');
+  expect(bounds.end.toISOString()).toBe('2026-12-23T17:00:00.000Z');
+  expect(bangkokDayBounds('2026-12-31').end.toISOString()).toBe('2026-12-31T17:00:00.000Z');
 });

@@ -48,6 +48,7 @@ const TRANSACTION: Transaction = {
   note: 'ข้าวมันไก่',
   source: 'MANUAL',
   recurringItemId: null,
+  receiptId: null,
   category: named(2, 'มื้อหลัก'),
   paymentChannel: null,
 };
@@ -274,7 +275,7 @@ describe('D slips to handle', () => {
     total: 2,
   };
 
-  test('lists slips with their status and links to the slips page', async () => {
+  test('lists slips with their status, each row opens its slip', async () => {
     replies({ '/dashboard/pending-receipts': RECEIPTS });
     show();
     const d = await widget('ต้องจัดการ');
@@ -283,6 +284,8 @@ describe('D slips to handle', () => {
     expect(within(d).getByText('รอยืนยัน')).toBeTruthy();
     expect(within(d).getByText('อ่านไม่สำเร็จ')).toBeTruthy();
     expect(within(d).getByRole('link', { name: 'ดูทั้งหมด' }).getAttribute('href')).toBe('/slips');
+    const row = within(d).getByRole('link', { name: /KBank/ });
+    expect(row.getAttribute('href')).toBe(`/slips/${testId(1)}`);
   });
 
   test('still shows when loading fails, not hidden as if nothing were left', async () => {

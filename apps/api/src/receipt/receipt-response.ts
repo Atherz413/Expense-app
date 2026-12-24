@@ -1,0 +1,27 @@
+import type { Receipt } from '@expense/shared';
+import type { Prisma } from '../generated/prisma/client';
+
+/** ไม่ดึง imageKey: ตำแหน่งไฟล์ไม่ออกจาก api */
+export const RECEIPT_SELECT = {
+  id: true,
+  userId: true,
+  status: true,
+  aiAmount: true,
+  createdAt: true,
+  deletedAt: true,
+  transaction: { select: { id: true, amount: true } },
+} satisfies Prisma.ReceiptSelect;
+
+type ReceiptRow = Prisma.ReceiptGetPayload<{ select: typeof RECEIPT_SELECT }>;
+
+export function toReceipt(row: ReceiptRow): Receipt {
+  // ผู้ใช้อาจแก้ยอดที่ AI อ่าน สลิปที่ยืนยันแล้วจึงใช้ยอดของรายการ (spec ข้อ 10 F1)
+  const transaction = row.status === 'CONFIRMED' ? row.transaction : null;
+  return {
+    id: row.id,
+    status: row.status,
+    amount: (transaction?.amount ?? row.aiAmount)?.toFixed(2) ?? null,
+    createdAt: row.createdAt.toISOString(),
+    transactionId: transaction?.id ?? null,
+  };
+}

@@ -26,5 +26,23 @@ export default defineConfig([
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
     },
   },
+  {
+    // บริการภายนอกห่อไว้ที่เดียว (CLAUDE.md ข้อ 5)
+    files: ['**/*.{ts,tsx,mjs}'],
+    ignores: ['apps/api/src/storage/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['@aws-sdk/*', '@smithy/*'],
+              message: 'ใช้ ReceiptStorage ใน apps/api/src/storage',
+            },
+          ],
+        },
+      ],
+    },
+  },
   prettier,
 ]);
