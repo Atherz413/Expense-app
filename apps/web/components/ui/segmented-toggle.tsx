@@ -34,7 +34,8 @@ export function SegmentedToggle<Value extends string>({
       aria-label={label}
       aria-describedby={invalid ? describedBy : undefined}
       className={cn(
-        'grid -skew-x-8 grid-cols-2 gap-1 rounded-md border-2 border-ink bg-card p-1 shadow-hard-xs',
+        'grid -skew-x-8 gap-1 rounded-md border-2 border-ink bg-card p-1 shadow-hard-xs',
+        options.length === 3 ? 'grid-cols-3' : 'grid-cols-2',
         'has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink',
         invalid && 'border-destructive',
       )}

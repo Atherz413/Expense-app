@@ -15,3 +15,9 @@ export const USER_ENDPOINT_ERRORS = {
   401: 'ยังไม่ได้เข้าสู่ระบบ หรือบัญชีถูกระงับ',
   403: 'ไม่ใช่บัญชี USER',
 };
+
+/** error ที่ทุก endpoint ของ ADMIN ตอบได้ */
+export const ADMIN_ENDPOINT_ERRORS = {
+  401: 'ยังไม่ได้เข้าสู่ระบบ หรือบัญชีถูกระงับ',
+  403: 'ไม่ใช่บัญชี ADMIN',
+};

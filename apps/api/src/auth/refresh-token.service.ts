@@ -72,6 +72,11 @@ export class RefreshTokenService {
     });
   }
 
+  /** ระงับบัญชี: ลบทุกแถว ทั้ง refresh และ access token ของทุกเครื่องใช้ไม่ได้ทันที / ผู้เรียกต้องล็อกแถว User ใน tx นี้แล้ว */
+  async revokeAllSessions(tx: Transaction, userId: string): Promise<void> {
+    await tx.refreshToken.deleteMany({ where: { userId } });
+  }
+
   /** logout เฉพาะเครื่องนี้ แถวแรกหายไป ทั้ง refresh และ access token ของ login นี้จึงใช้ไม่ได้ทันที */
   async endSession(token: string): Promise<void> {
     const tokenHash = hashToken(token);

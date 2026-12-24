@@ -21,8 +21,15 @@ import {
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { TransactionRow } from './transaction-row';
 
+type TransactionListProps = {
+  filters: HistoryFilters;
+  page: number;
+  /** ล้างผ่านหน้าแม่ ตัวกรองที่เลือกค้างไว้ (เช่น คำค้นที่ยังไม่ทันส่ง) จะได้ไม่ทับการล้าง */
+  onClearFilters: () => void;
+};
+
 /** รายการที่ตรงตัวกรอง ใหม่ไปเก่า แบ่งหน้า (spec ข้อ 10 F3) */
-export function TransactionList({ filters, page }: { filters: HistoryFilters; page: number }) {
+export function TransactionList({ filters, page, onClearFilters }: TransactionListProps) {
   const router = useRouter();
   const transactions = useTransactions({ ...toApiParams(filters), page });
   const [deleting, setDeleting] = useState<Transaction | null>(null);
@@ -61,7 +68,15 @@ export function TransactionList({ filters, page }: { filters: HistoryFilters; pa
             title="ไม่พบรายการที่ตรงกับตัวกรอง"
             description="ลองเปลี่ยนช่วงวันที่หรือตัวกรอง"
             action={
-              <ButtonLink variant="secondary" href={historyHref()}>
+              // ยังเป็นลิงก์ เปิดแท็บใหม่ได้ (onNavigate ไม่ทำงานตอนเปิดแท็บใหม่)
+              <ButtonLink
+                variant="secondary"
+                href={historyHref()}
+                onNavigate={(event) => {
+                  event.preventDefault();
+                  onClearFilters();
+                }}
+              >
                 ล้างตัวกรอง
               </ButtonLink>
             }

@@ -11,6 +11,7 @@ import {
 } from '@expense/shared';
 import { assertCategoryUsable } from '../category/category-rules';
 import { toDbDate } from '../common/db-date';
+import { escapeLike } from '../common/escape-like';
 import { fieldError } from '../common/field-error';
 import { toPage, toSkipTake } from '../common/pagination';
 import { isUniqueViolation } from '../common/unique-violation';
@@ -146,12 +147,6 @@ function toWhere(userId: string, filter: TransactionFilter): Prisma.TransactionW
       filter.q === undefined ? undefined : { contains: escapeLike(filter.q), mode: 'insensitive' },
   };
 }
-
-/**
- * Prisma ส่ง contains ไปเป็น ILIKE '%คำ%' ตรงๆ ไม่ escape (ทดสอบแล้ว 21 Dec 2026: ค้น "%" ได้ทุกแถว)
- * ใส่ \ หน้า \ % _ ให้เป็นตัวอักษรธรรมดา (\ เป็นตัว escape ตั้งต้นของ LIKE ใน Postgres)
- */
-const escapeLike = (text: string) => text.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 const toData = ({ type, amount, date, categoryId, paymentChannelId, note }: TransactionInput) => ({
   type,

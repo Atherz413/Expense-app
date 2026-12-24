@@ -21,6 +21,6 @@ import { RefreshTokenService } from './refresh-token.service';
   ],
   controllers: [AuthController],
   providers: [AuthService, AccessTokenService, RefreshTokenService, RefreshTokenCleanup],
-  exports: [AccessTokenService],
+  exports: [AccessTokenService, RefreshTokenService],
 })
 export class AuthModule {}

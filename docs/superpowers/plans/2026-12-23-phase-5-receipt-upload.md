@@ -349,19 +349,21 @@ memory ของ api (Mac, แอปจาก dist ตัวจริง ยก�
 
 ## 8. รอ R2 จริง — checklist (ผู้ใช้ทำทีละข้อ)
 
+> ✅ ผู้ใช้ทดสอบครบทุกข้อ 24 Dec 2026 (ผลอยู่ท้ายข้อนี้)
+
 **เตรียม**
-- [ ] Cloudflare → R2 → สร้าง bucket แบบ Standard ไม่เลือก jurisdiction (EU / US ใช้ endpoint คนละแบบ) / ไม่เปิด Public Development URL และไม่ใส่ Custom Domain
-- [ ] R2 → Manage API Tokens → สิทธิ์ **Object Read & Write** เฉพาะ bucket นี้ → จด Access Key ID และ Secret (แสดงครั้งเดียว)
-- [ ] ใส่ `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` ใน `apps/api/.env` แล้วเปิด api ใหม่ → log ต้องไม่มี "R2 storage disabled"
+- [x] Cloudflare → R2 → สร้าง bucket แบบ Standard ไม่เลือก jurisdiction (EU / US ใช้ endpoint คนละแบบ) / ไม่เปิด Public Development URL และไม่ใส่ Custom Domain
+- [x] R2 → Manage API Tokens → สิทธิ์ **Object Read & Write** เฉพาะ bucket นี้ → จด Access Key ID และ Secret (แสดงครั้งเดียว)
+- [x] ใส่ `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` ใน `apps/api/.env` แล้วเปิด api ใหม่ → log ต้องไม่มี "R2 storage disabled"
 
 **ทดสอบ (ใช้สลิปสมมติ)**
-- [ ] อัปโหลดจากหน้า Slips → toast สำเร็จ และเห็นไฟล์ที่ `receipts/{userId}/{receiptId}.jpg` ใน dashboard ชนิดเป็น `image/jpeg`
-- [ ] **checksum:** ข้อบนสำเร็จโดยไม่มี error `NotImplemented` หรือ `SignatureDoesNotMatch` ใน log / ดาวน์โหลดไฟล์จาก dashboard แล้ว `shasum -a 256` ตรงกับไฟล์ต้นฉบับ
-- [ ] แตะแถว → เห็นรูปในหน้าสลิป
-- [ ] copy URL ของรูป (DevTools → Network) เปิดในหน้าต่างส่วนตัว → เห็นรูป
-- [ ] ผ่านไป 10 นาทีเปิด URL เดิม → ต้องไม่ได้ (403) / กลับไปที่แอปเปิดใหม่ → เห็นรูป
-- [ ] ลบทุกอย่างหลัง `?` ใน URL แล้วเปิด → ต้องไม่ได้รูป
-- [ ] **ไม่เขียนทับ** (จำลอง R2 สำเร็จแต่ DB ล้มเหลว — ส่ง id เดิม 2 ครั้งเฉยๆ พิสูจน์ไม่ได้ เพราะครั้งที่ 2 ตอบจาก DB ไม่ถึง R2) เตรียมรูปสมมติชนิดเดียวกัน 2 รูปที่ต่างกัน เช่น `a.jpg`, `b.jpg` แล้วรันที่ root ของ repo:
+- [x] อัปโหลดจากหน้า Slips → toast สำเร็จ และเห็นไฟล์ที่ `receipts/{userId}/{receiptId}.jpg` ใน dashboard ชนิดเป็น `image/jpeg`
+- [x] **checksum:** ข้อบนสำเร็จโดยไม่มี error `NotImplemented` หรือ `SignatureDoesNotMatch` ใน log / ดาวน์โหลดไฟล์จาก dashboard แล้ว `shasum -a 256` ตรงกับไฟล์ต้นฉบับ
+- [x] แตะแถว → เห็นรูปในหน้าสลิป
+- [x] copy URL ของรูป (DevTools → Network) เปิดในหน้าต่างส่วนตัว → เห็นรูป
+- [x] ผ่านไป 10 นาทีเปิด URL เดิม → ต้องไม่ได้ (403) / กลับไปที่แอปเปิดใหม่ → เห็นรูป
+- [x] ลบทุกอย่างหลัง `?` ใน URL แล้วเปิด → ต้องไม่ได้รูป
+- [x] **ไม่เขียนทับ** (จำลอง R2 สำเร็จแต่ DB ล้มเหลว — ส่ง id เดิม 2 ครั้งเฉยๆ พิสูจน์ไม่ได้ เพราะครั้งที่ 2 ตอบจาก DB ไม่ถึง R2) เตรียมรูปสมมติชนิดเดียวกัน 2 รูปที่ต่างกัน เช่น `a.jpg`, `b.jpg` แล้วรันที่ root ของ repo:
   1. สุ่ม id และเก็บไว้ในตัวแปร (ใช้ terminal เดิมจนจบ)
      ```bash
      RECEIPT_ID=$(pnpm --silent --filter @expense/api exec node -e "import('uuid').then(({ v7 }) => console.log(v7()))"); echo "$RECEIPT_ID"
@@ -376,17 +378,32 @@ memory ของ api (Mac, แอปจาก dist ตัวจริง ยก�
      ```bash
      shasum -a 256 a.jpg b.jpg ~/Downloads/$RECEIPT_ID.jpg
      ```
-- [ ] แก้ secret ให้ผิด 1 ตัว เปิด api ใหม่ → อัปโหลดได้ toast "ที่เก็บรูปใช้งานไม่ได้ชั่วคราว" / หน้าอื่นปกติ / log ไม่มีค่า secret → แก้กลับ
-- [ ] ลบสลิป → หายจากแอป แต่ไฟล์ยังอยู่ใน bucket (ตาม spec ข้อ 7)
-- [ ] **iPhone จริง:** ถ่ายใหม่ 1 รูป และเลือก HEIC จากคลัง 1 รูป → อัปโหลดได้และไม่ตะแคง / จดของแต่ละรูป: เกิน 5 MB ไหม, **Safari แปลงให้กี่ pixel**, **โดนปฏิเสธไหม** (ถ้า Safari แปลงเป็น progressive รูปเกิน 16 ล้าน pixel จะได้ "รูปมีขนาดกว้างยาวเกินไป") / ดูจากไฟล์ที่ดาวน์โหลดจาก dashboard ของ R2 ส่วนรูปที่โดนปฏิเสธไม่อยู่ใน R2 ให้จดขนาดจากแอป Photos แทน
+- [x] แก้ secret ให้ผิด 1 ตัว เปิด api ใหม่ → อัปโหลดได้ toast "ที่เก็บรูปใช้งานไม่ได้ชั่วคราว" / หน้าอื่นปกติ / log ไม่มีค่า secret → แก้กลับ
+- [x] ลบสลิป → หายจากแอป แต่ไฟล์ยังอยู่ใน bucket (ตาม spec ข้อ 7)
+- [x] **iPhone จริง:** ถ่ายใหม่ 1 รูป และเลือก HEIC จากคลัง 1 รูป → อัปโหลดได้และไม่ตะแคง / จดของแต่ละรูป: เกิน 5 MB ไหม, **Safari แปลงให้กี่ pixel**, **โดนปฏิเสธไหม** (ถ้า Safari แปลงเป็น progressive รูปเกิน 16 ล้าน pixel จะได้ "รูปมีขนาดกว้างยาวเกินไป") / ดูจากไฟล์ที่ดาวน์โหลดจาก dashboard ของ R2 ส่วนรูปที่โดนปฏิเสธไม่อยู่ใน R2 ให้จดขนาดจากแอป Photos แทน
      ```bash
      sips -g pixelWidth -g pixelHeight ~/Downloads/<receiptId>.jpg; file ~/Downloads/<receiptId>.jpg   # file บอก baseline หรือ progressive
      ```
 
 ครบทุกข้อแล้วค่อย merge PR และติ๊ก Phase 5 ใน spec ข้อ 13
 
+**ผล (24 Dec 2026, ใช้สลิปสมมติ)**
+- hash ของไฟล์ที่ดาวน์โหลดจาก R2 ตรงกับต้นฉบับ
+- ลิงก์ของรูปหมดอายุหลัง 10 นาที / ลบทุกอย่างหลัง `?` ใน URL แล้วเปิดไม่ได้
+- ไม่เขียนทับ: ส่ง id เดิมครั้งที่ 2 ด้วยรูปอื่นได้ 201 แต่ไฟล์ใน R2 ยังเป็นรูปแรก (hash ตรงกับ `a.jpg`)
+- ลบสลิปในแอปแล้ว ไฟล์ยังอยู่ใน bucket
+- secret ผิดได้ 503 / ระหว่างนั้น `GET /transactions` ยังได้ 200 และ log ไม่มีค่า secret
+- iPhone 15 ทั้ง 2 รูปเป็น baseline JPEG อัปโหลดผ่านและไม่ตะแคง:
+
+  | รูป | ขนาดที่ R2 ได้ | ไฟล์ |
+  |---|---|---|
+  | ถ่ายใหม่ | 4032×3024 | 2.7 MB |
+  | เลือก HEIC จากคลัง | 3024×4032 | 1.9 MB (ต้นฉบับในเครื่อง 1.7 MB) |
+
+  ทั้งคู่ไม่เกิน 5 MB และไม่เกิน 16 ล้าน pixel (12.2 ล้าน)
+
 ## 9. จดไว้ให้ Phase 6
 
 - สลิป `UPLOADED` ที่ค้างจาก Phase 5 หรือค้างเพราะ api ปิดก่อนส่ง AI: เริ่มอ่านเมื่อไหร่
 - เปลี่ยนป้าย Q1 กลับ / หลังอัปโหลดไปหน้า Confirm Slip เลยหรืออยู่หน้ารายการ
-- ย่อรูปในเว็บก่อนส่งไหม ใช้ผล iPhone จากข้อ 8
+- ย่อรูปในเว็บก่อนส่งไหม: ผล iPhone 15 (ข้อ 8, 24 Dec 2026) ยังไม่บอกว่าต้องย่อ เพราะได้ 12 MP ไม่เกิน 2.7 MB และเป็น baseline / **ยังไม่ได้ลองรูป 24–48 MP** (เช่น โหมด 48 MP ของ iPhone Pro หรือ Android กล้องความละเอียดสูง) ซึ่งอาจเกิน 5 MB หรือ 16 ล้าน pixel

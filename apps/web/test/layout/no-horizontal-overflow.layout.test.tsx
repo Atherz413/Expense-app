@@ -4,6 +4,9 @@ import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import { AdminOverview } from '@/components/admin/admin-overview';
+import { DefaultCategoryList } from '@/components/admin/default-category-list';
+import { UserList } from '@/components/admin/user-list';
 import { DashboardView } from '@/components/dashboard/dashboard-view';
 import { HistoryView } from '@/components/history/history-view';
 import { HomeScreen } from '@/components/home/home-screen';
@@ -17,6 +20,7 @@ import { defaultFilters } from '@/lib/history-path';
 
 const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
 vi.mock('@/lib/api/client', () => ({ apiClient: { get, post } }));
+vi.mock('@/lib/auth/actions', () => ({ logoutAction: vi.fn() }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/',
@@ -78,6 +82,18 @@ const recurringDetail = {
     { id: id(14), dueDate: '2023-12-31', status: 'SKIPPED', amount: null, transactionId: null },
   ],
 };
+
+/** อีเมลยาวสุดที่ระบบรับ (254 ตัว) ไม่มีช่องให้ตัดบรรทัด */
+const LONGEST_EMAIL = `${'a'.repeat(64)}@${'b'.repeat(185)}.com`;
+const adminUser = (number: number, role: 'USER' | 'ADMIN', status: 'ACTIVE' | 'SUSPENDED') => ({
+  id: id(number),
+  name: LONGEST_NAME,
+  email: LONGEST_EMAIL,
+  role,
+  status,
+  createdAt: '2026-12-02T17:30:00.000Z',
+  lineLinked: number % 2 === 0,
+});
 
 /** ข้อมูลที่ยาวและยอดใหญ่สุดที่เป็นไปได้ เพื่อหาจุดที่ดันหน้าให้กว้างเกินจอ */
 const REPLIES: Record<string, unknown> = {
@@ -141,6 +157,27 @@ const REPLIES: Record<string, unknown> = {
     createdAt: '2026-12-11T05:00:00.000Z',
     transactionId: null,
   },
+  '/admin/stats': {
+    users: { total: 9999999, active: 9999999, suspended: 9999999 },
+    newUsersThisMonth: 9999999,
+    transactionsThisMonth: 9999999,
+    receipts: { reading: 9999999, extracted: 9999999, failed: 9999999, confirmed: 9999999 },
+    aiSuccessPercent: 100,
+    lineLinked: 9999999,
+  },
+  '/admin/users': {
+    data: [
+      adminUser(1, 'ADMIN', 'ACTIVE'),
+      adminUser(2, 'USER', 'ACTIVE'),
+      adminUser(3, 'USER', 'SUSPENDED'),
+    ],
+    total: 100,
+    totalPages: 34,
+  },
+  '/admin/default-categories': [
+    { id: id(1), name: 'W'.repeat(30), type: 'EXPENSE', costType: 'FIXED' },
+    { id: id(2), name: 'ค่าส่วนกลางคอนโดและที่จอดรถเพิ่ม', type: 'EXPENSE', costType: 'FLEXIBLE' },
+  ],
   '/categories/frequent': [],
   '/categories': [],
   '/payment-channels': [],
@@ -303,4 +340,69 @@ test('Home tile icons draw navy on top of the teal shadow', async () => {
       ?.closest('svg.lucide');
     expect(top, tile.getAttribute('aria-label') ?? '').toBe(icon);
   }
+});
+
+test('Admin overview fits 360 px with the biggest numbers', async () => {
+  show(
+    <PageShell title="ภาพรวมระบบ" width="list">
+      <AdminOverview />
+    </PageShell>,
+  );
+  await expectNoOverflow('9,999,999');
+});
+
+test('Admin users and the suspend dialog fit 360 px with the longest name and email', async () => {
+  show(
+    <PageShell title="ผู้ใช้" width="list" back={{ href: '/admin', icon: 'back' }}>
+      <UserList filter={{ page: 1 }} />
+    </PageShell>,
+  );
+  await expectNoOverflow('หน้า 1 จาก 34');
+  await userEvent.click(page.getByRole('button', { name: 'ระงับบัญชี' }));
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  const dialog = document.querySelector('[role="dialog"]');
+  expect(dialog?.textContent).toContain(LONGEST_EMAIL);
+  expect(dialog?.scrollWidth).toBeLessThanOrEqual(dialog?.clientWidth ?? 0);
+  expect(dialog?.getBoundingClientRect().right).toBeLessThanOrEqual(344.5);
+  const wide = [...(dialog?.querySelectorAll<HTMLElement>('*') ?? [])].filter(
+    (element) => element.getBoundingClientRect().right > 344.5,
+  );
+  expect(wide.map((element) => element.outerHTML.slice(0, 120))).toEqual([]);
+});
+
+test('Admin default categories fit 360 px with the longest name', async () => {
+  show(
+    <PageShell title="หมวดตั้งต้น" width="list" back={{ href: '/admin', icon: 'back' }}>
+      <DefaultCategoryList />
+    </PageShell>,
+  );
+  await expectNoOverflow('W'.repeat(30));
+});
+
+test('A small button keeps its height and one line while loading', async () => {
+  post.mockImplementation(() => new Promise(() => {}));
+  show(<UserList filter={{ page: 1 }} />);
+  const button = page.getByRole('button', { name: 'เปิดบัญชี' });
+  await expect.element(button).toBeVisible();
+  const element = button.element() as HTMLButtonElement;
+  const row = element.closest('li') as HTMLElement;
+  const measure = () => ({
+    button: element.getBoundingClientRect().height,
+    row: row.getBoundingClientRect().height,
+  });
+  const before = measure();
+
+  await userEvent.click(button);
+  await expect.element(page.getByRole('button', { name: 'กำลังเปิด...' })).toBeVisible();
+  expect(measure()).toEqual(before);
+  // วงหมุนกับข้อความอยู่บรรทัดเดียวกัน: กลางแนวตั้งตรงกัน
+  const spinner = element.querySelector('svg') as SVGElement;
+  const label = [...element.querySelectorAll('span')].at(-1) as HTMLElement;
+  const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+  expect(
+    Math.abs(middle(spinner.getBoundingClientRect()) - middle(label.getBoundingClientRect())),
+  ).toBeLessThanOrEqual(1);
+  expect(spinner.getBoundingClientRect().height).toBeLessThanOrEqual(
+    label.getBoundingClientRect().height,
+  );
 });
