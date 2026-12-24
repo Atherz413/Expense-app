@@ -40,7 +40,11 @@ export function Button({
 }: ButtonProps) {
   const content = loading ? (
     <>
-      <LoaderCircle aria-hidden className="size-5 animate-spin" />
+      {/* ปุ่มเล็กสูงเท่าบรรทัดตัวอักษร 12 (16 px) วงหมุนจึงต้องเล็กกว่านั้น ไม่งั้นปุ่มสูงขึ้นตอนกด */}
+      <LoaderCircle
+        aria-hidden
+        className={cn('animate-spin', variant === 'small' ? 'size-3.5' : 'size-5')}
+      />
       {loadingText ?? children}
     </>
   ) : (
@@ -98,7 +102,9 @@ function ButtonFrame({ variant, children }: { variant: ButtonVariant; children: 
     case 'small':
       return (
         <span className="flex -skew-x-12 items-center rounded-md border-2 border-ink bg-secondary px-3 py-1 shadow-hard-xs group-not-disabled:group-active:translate-[2px] group-not-disabled:group-active:shadow-none">
-          <span className="skew-x-12 whitespace-nowrap">{children}</span>
+          <span className="inline-flex skew-x-12 items-center gap-1 whitespace-nowrap">
+            {children}
+          </span>
         </span>
       );
     default:

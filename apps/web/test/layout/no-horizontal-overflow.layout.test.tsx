@@ -378,3 +378,31 @@ test('Admin default categories fit 360 px with the longest name', async () => {
   );
   await expectNoOverflow('W'.repeat(30));
 });
+
+test('A small button keeps its height and one line while loading', async () => {
+  post.mockImplementation(() => new Promise(() => {}));
+  show(<UserList filter={{ page: 1 }} />);
+  const button = page.getByRole('button', { name: 'เปิดบัญชี' });
+  await expect.element(button).toBeVisible();
+  const element = button.element() as HTMLButtonElement;
+  const row = element.closest('li') as HTMLElement;
+  const measure = () => ({
+    button: element.getBoundingClientRect().height,
+    row: row.getBoundingClientRect().height,
+  });
+  const before = measure();
+
+  await userEvent.click(button);
+  await expect.element(page.getByRole('button', { name: 'กำลังเปิด...' })).toBeVisible();
+  expect(measure()).toEqual(before);
+  // วงหมุนกับข้อความอยู่บรรทัดเดียวกัน: กลางแนวตั้งตรงกัน
+  const spinner = element.querySelector('svg') as SVGElement;
+  const label = [...element.querySelectorAll('span')].at(-1) as HTMLElement;
+  const middle = (rect: DOMRect) => rect.top + rect.height / 2;
+  expect(
+    Math.abs(middle(spinner.getBoundingClientRect()) - middle(label.getBoundingClientRect())),
+  ).toBeLessThanOrEqual(1);
+  expect(spinner.getBoundingClientRect().height).toBeLessThanOrEqual(
+    label.getBoundingClientRect().height,
+  );
+});
