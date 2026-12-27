@@ -1,7 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
-import { ReceiptStorage } from './receipt-storage';
+import { RECEIPT_MAX_BYTES } from '@expense/shared';
+import { ReceiptStorage, StoredFileError } from './receipt-storage';
 import { readR2Settings } from './r2-settings';
 
 /** SDK จริงกับ HTTP server ในเครื่อง ดูว่าส่งอะไรออกไปบ้าง ไม่ยิง R2 จริง */
@@ -97,6 +98,63 @@ describe('put', () => {
     await new Promise((resolve) => server.close(resolve));
     await expect(put(storage)).rejects.toThrow(ServiceUnavailableException);
     server = createServer().listen(0, '127.0.0.1');
+  });
+});
+
+describe('get', () => {
+  const get = (storage = createStorage(), signal = new AbortController().signal) =>
+    storage.get(KEY, signal);
+  const problemOf = async (reading: Promise<unknown>) => {
+    const error: unknown = await reading.catch((reason: unknown) => reason);
+    expect(error).toBeInstanceOf(StoredFileError);
+    return (error as StoredFileError).problem;
+  };
+
+  test('returns the stored bytes', async () => {
+    const file = Buffer.alloc(RECEIPT_MAX_BYTES, 7);
+    respond = (response) => response.writeHead(200).end(file);
+    expect((await get()).equals(file)).toBe(true);
+    expect(received[0]).toMatchObject({ method: 'GET' });
+    expect(received[0]?.url).toContain(KEY);
+    expect(logged).toEqual([]);
+  });
+
+  test('tells a missing file from storage being down', async () => {
+    respond = respondError(404, 'NoSuchKey');
+    expect(await problemOf(get())).toBe('image-missing');
+    expect(received).toHaveLength(1);
+    respond = respondError(404, 'NoSuchBucket');
+    expect(await problemOf(get())).toBe('storage');
+    respond = respondError(403, 'AccessDenied');
+    expect(await problemOf(get())).toBe('storage');
+    respond = respondError(500, 'InternalError');
+    expect(await problemOf(get())).toBe('storage');
+    expect(await problemOf(get(new ReceiptStorage(null)))).toBe('storage');
+  });
+
+  test.each([true, false])('stops at 5 MB (size announced: %s)', async (announced) => {
+    const file = Buffer.alloc(RECEIPT_MAX_BYTES + 1);
+    respond = (response) => {
+      if (announced) response.setHeader('content-length', file.length);
+      response.writeHead(200).end(file);
+    };
+    expect(await problemOf(get())).toBe('storage');
+  });
+
+  test.each([
+    ['before answering', () => undefined],
+    ['halfway through the file', (response: ServerResponse) => response.writeHead(200).write('x')],
+  ])('gives up when storage hangs %s', async (_when, hang) => {
+    respond = hang;
+    expect(await problemOf(get(createStorage(100)))).toBe('storage');
+    expect(await problemOf(get(undefined, AbortSignal.timeout(100)))).toBe('storage');
+  });
+
+  test('logs no key, URL or file location', async () => {
+    respond = respondError(403, 'AccessDenied');
+    await problemOf(get());
+    expect(logged).toEqual([expect.stringContaining('R2 get failed: AccessDenied 403')]);
+    expect(logged.join()).not.toMatch(/receipts|test-access-key-id|127\.0\.0\.1/);
   });
 });
 

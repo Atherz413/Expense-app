@@ -1,13 +1,21 @@
+import { addAbortSignal, type Readable } from 'node:stream';
 import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
-import type { ReceiptImageType } from '@expense/shared';
+import { RECEIPT_MAX_BYTES, type ReceiptImageType } from '@expense/shared';
 import type { R2Settings } from './r2-settings';
 
 /** อายุ presigned URL (spec ข้อ 9) */
 const VIEW_URL_SECONDS = 10 * 60;
 
 const unavailable = () => new ServiceUnavailableException('ที่เก็บรูปใช้งานไม่ได้ชั่วคราว กรุณาลองใหม่ภายหลัง');
+
+/** อ่านไฟล์ที่เก็บไว้ไม่ได้ / image-missing = ไฟล์ไม่มีอยู่แล้ว, storage = R2 ล่ม ช้าเกิน หรือยังไม่ตั้งค่า */
+export class StoredFileError extends Error {
+  constructor(readonly problem: 'image-missing' | 'storage') {
+    super(`Stored image not read: ${problem}`);
+  }
+}
 
 /** ที่เดียวที่คุยกับ Cloudflare R2 module อื่นห้าม import AWS SDK (ESLint ห้ามไว้) */
 export class ReceiptStorage {
@@ -45,6 +53,23 @@ export class ReceiptStorage {
     }
   }
 
+  /** ใช้ตอนอ่านสลิปที่ไม่ได้อ่านทันทีหลังอัปโหลด / ไม่สำเร็จโยน StoredFileError เสมอ (spec ข้อ 6.1) */
+  async get(key: string, signal: AbortSignal): Promise<Buffer> {
+    const { client, settings } = this;
+    if (!client || !settings) throw new StoredFileError('storage');
+    const command = new GetObjectCommand({ Bucket: settings.bucket, Key: key });
+    const abortSignal = AbortSignal.any([signal, AbortSignal.timeout(settings.timeoutMs)]);
+    try {
+      const { Body } = await client.send(command, { abortSignal });
+      return await readUpToLimit(Body as Readable, abortSignal);
+    } catch (error) {
+      this.logger.error(`R2 get failed: ${describe(error)}`);
+      // bucket ผิดก็ได้ 404 เหมือนกัน จึงดูชื่อ error
+      const isMissing = error instanceof Error && error.name === 'NoSuchKey';
+      throw new StoredFileError(isMissing ? 'image-missing' : 'storage');
+    }
+  }
+
   /** ผู้เรียกต้องตรวจเจ้าของสลิปก่อน / ห้าม log หรือเก็บ URL ใครมีก็เปิดได้จนหมดอายุ */
   async createViewUrl(key: string): Promise<{ url: string; expiresAt: Date }> {
     const { client, settings } = this;
@@ -74,6 +99,18 @@ const createClient = ({ endpoint, accessKeyId, secretAccessKey }: R2Settings) =>
     requestChecksumCalculation: 'WHEN_REQUIRED',
     responseChecksumValidation: 'WHEN_REQUIRED',
   });
+
+/** abortSignal ของ SDK หยุดได้แค่ก่อนเริ่มได้ไฟล์ ระหว่างอ่านต้องหยุดเอง */
+async function readUpToLimit(body: Readable, signal: AbortSignal): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let received = 0;
+  for await (const chunk of addAbortSignal(signal, body) as AsyncIterable<Buffer>) {
+    received += chunk.length;
+    if (received > RECEIPT_MAX_BYTES) throw new RangeError('stored file is over the upload limit');
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
 
 function statusOf(error: unknown): number | undefined {
   const metadata = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata;
