@@ -20,6 +20,10 @@ export const receiptStatusSchema = z.enum([
 ]);
 export type ReceiptStatus = z.infer<typeof receiptStatusSchema>;
 
+/** รออ่านหรือกำลังอ่านอยู่: ยังยืนยันไม่ได้ และหน้าเว็บต้องถามสถานะต่อ (spec ข้อ 6.1) */
+export const isBeingRead = ({ status }: { status: ReceiptStatus }): boolean =>
+  status === 'UPLOADED' || status === 'PROCESSING';
+
 /** กด "ลองใหม่" ได้สูงสุดต่อสลิป ไม่นับครั้งแรก (spec ข้อ 6.1) */
 export const MAX_SLIP_RETRIES = 3;
 

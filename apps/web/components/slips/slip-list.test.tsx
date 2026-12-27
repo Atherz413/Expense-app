@@ -3,13 +3,14 @@ import { RECEIPT_MAX_BYTES } from '@expense/shared';
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { toast } from 'sonner';
 import { api, apiError, renderPage, replyToGet, testId } from '@/test/api';
+import { tick } from '@/test/lagging-router';
 import { SlipList } from './slip-list';
 
-const { replace } = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+const { push, replace } = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, replace }) }));
 vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
 
 const slip = (number: number, override: Partial<Receipt> = {}): Receipt => ({
@@ -75,7 +76,7 @@ describe('the list', () => {
   });
 
   test.each([
-    ['UPLOADED', null, '—11 Dec 2026อัปโหลดแล้ว'],
+    ['UPLOADED', null, '—11 Dec 2026กำลังอ่าน...'],
     ['PROCESSING', null, '—11 Dec 2026กำลังอ่าน...'],
     ['EXTRACTED', '65.00', '฿65.0011 Dec 2026รอยืนยัน'],
     ['FAILED', null, '—11 Dec 2026อ่านไม่สำเร็จ'],
@@ -104,36 +105,62 @@ describe('the list', () => {
   });
 });
 
-describe('uploading', () => {
-  test('sends the image with a new id, then reloads the list', async () => {
-    api.post.mockResolvedValue({ data: slip(2) });
-    show();
-    const file = image();
-    await choose(file);
-    expect(await screen.findByText('อัปโหลดสลิปแล้ว')).toBeTruthy();
-    expect(sent(0)).toMatchObject({ path: '/receipts', config: { timeout: 60_000 } });
-    expect(sent(0).id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
-    expect(sent(0).file.name).toBe('slip.jpg');
-    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
-    expect(replace).not.toHaveBeenCalled();
+describe('while a slip is being read', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test('polls every 2 s until no slip is being read, then stops', async () => {
+    show(pageOf([slip(1), slip(2, { status: 'EXTRACTED', amount: '65.00' })]));
+    await tick(50);
+    expect(api.get).toHaveBeenCalledTimes(1);
+    await tick(2050);
+    expect(api.get).toHaveBeenCalledTimes(2);
+
+    replyToGet({ '/receipts': pageOf([slip(1, { status: 'EXTRACTED', amount: '80.00' })]) });
+    await tick(2050);
+    expect(screen.getByText('฿80.00')).toBeTruthy();
+    await tick(10_000);
+    expect(api.get).toHaveBeenCalledTimes(3);
   });
 
-  test('from page 2 goes back to page 1, where the new slip is', async () => {
+  test.each([
+    ['a lost connection', new AxiosError('Network Error', 'ERR_NETWORK')],
+    ['429', apiError(429, 'ส่งคำขอถี่เกินไป')],
+  ])('%s keeps the list, shows no toast and polling goes on', async (_name, error) => {
+    show(pageOf([slip(1)]));
+    await tick(50);
+    replyToGet({ '/receipts': error });
+    await tick(6100);
+    expect(api.get).toHaveBeenCalledTimes(4);
+    expect(screen.getByText('กำลังอ่าน...')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    replyToGet({ '/receipts': pageOf([slip(1, { status: 'FAILED' })]) });
+    await tick(2050);
+    expect(screen.getByText('อ่านไม่สำเร็จ')).toBeTruthy();
+  });
+});
+
+describe('uploading', () => {
+  test('sends the image with a new id, then opens the slip', async () => {
     api.post.mockResolvedValue({ data: slip(2) });
     show(pageOf([slip(1)], 21, 2), 2);
     await choose(image());
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/slips'));
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+    expect(sent(0)).toMatchObject({ path: '/receipts', config: { timeout: 60_000 } });
+    expect(sent(0).id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(sent(0).file.name).toBe('slip.jpg');
+    expect(push).toHaveBeenCalledWith(`/slips/${sent(0).id as string}`);
   });
 
-  test('does not pull back a user who has left the page', async () => {
+  test('leaving during the upload does not pull the user back', async () => {
     let finish: (value: unknown) => void = () => undefined;
     api.post.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-    const { unmount } = show(pageOf([slip(1)], 21, 2), 2);
+    const { unmount } = show();
     await choose(image());
     unmount();
     finish({ data: slip(2) });
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(replace).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
   });
 
   test('cannot be started twice', async () => {
@@ -193,7 +220,7 @@ describe('when it is unclear whether the upload worked', () => {
     await choose(file);
     expect((await dialog()).textContent).toContain('เช็คอินเทอร์เน็ตแล้วลองใหม่ รูปเดิมจะไม่ถูกบันทึกซ้ำ');
     await press('ลองใหม่');
-    expect(await screen.findByText('อัปโหลดสลิปแล้ว')).toBeTruthy();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledTimes(2);
     expect(sent(1).id).toBe(sent(0).id);
     expect(sent(1).file).toBe(sent(0).file);
@@ -238,7 +265,7 @@ describe('when it is unclear whether the upload worked', () => {
     expect(await within(await dialog()).findByText(BUSY)).toBeTruthy();
     expect((await dialog()).textContent).not.toContain('เช็คอินเทอร์เน็ต');
     await press('ลองใหม่');
-    expect(await screen.findByText('อัปโหลดสลิปแล้ว')).toBeTruthy();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.post).toHaveBeenCalledTimes(3);
     expect([sent(1).id, sent(2).id]).toEqual([sent(0).id, sent(0).id]);
@@ -276,7 +303,7 @@ describe('when it is unclear whether the upload worked', () => {
     await press('ยกเลิก');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await choose(image());
-    expect(await screen.findByText('อัปโหลดสลิปแล้ว')).toBeTruthy();
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
     expect(sent(1).id).not.toBe(sent(0).id);
   });
 });

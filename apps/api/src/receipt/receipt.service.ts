@@ -12,6 +12,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   bangkokDayBounds,
   type ConfirmReceiptResult,
+  isBeingRead,
   type Paginated,
   type PaginationQuery,
   type Receipt,
@@ -91,9 +92,7 @@ export class ReceiptService implements OnApplicationShutdown {
   }
 
   private checkUnfinished(rows: { status: ReceiptStatus }[]): void {
-    const unfinished = ({ status }: { status: ReceiptStatus }) =>
-      status === 'UPLOADED' || status === 'PROCESSING';
-    if (rows.some(unfinished)) this.reader.releaseStuckOnView();
+    if (rows.some(isBeingRead)) this.reader.releaseStuckOnView();
   }
 
   /** ตรวจเจ้าของก่อนออก URL เสมอ เพราะใครมี URL ก็เปิดรูปได้ (spec ข้อ 9) */

@@ -8,7 +8,7 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { MAX_SLIP_RETRIES, type Receipt, todayInBangkok } from '@expense/shared';
+import { isBeingRead, MAX_SLIP_RETRIES, type Receipt, todayInBangkok } from '@expense/shared';
 import { SlipAi, SlipAiError, type SlipTokens } from '../ai/slip-ai';
 import { toDbDate } from '../common/db-date';
 import { errorCode } from '../common/error-code';
@@ -84,9 +84,7 @@ export class SlipReader implements OnModuleDestroy {
           select: { ...RECEIPT_SELECT, retryCount: true, imageKey: true },
         });
         if (!row) throw new NotFoundException('ไม่พบสลิปนี้');
-        if (row.status === 'UPLOADED' || row.status === 'PROCESSING') {
-          return { receipt: toReceipt(row) };
-        }
+        if (isBeingRead(row)) return { receipt: toReceipt(row) };
         assertRetryable(row);
         if (!(await isActive(tx, userId))) throw new UnauthorizedException('กรุณาเข้าสู่ระบบ');
         place = this.takePlace(receiptId, userId);

@@ -1,9 +1,19 @@
-import { paginatedSchema, receiptImageUrlSchema, receiptSchema } from '@expense/shared';
+import {
+  isBeingRead,
+  paginatedSchema,
+  receiptImageUrlSchema,
+  receiptSchema,
+} from '@expense/shared';
 import { type QueryClient, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from './client';
 
 const pageSchema = paginatedSchema(receiptSchema);
 const LIST_KEY = ['receipts', 'list'];
+/**
+ * ถามสถานะระหว่างที่ AI อ่าน หยุดเองเมื่ออ่านจบหรือไม่ได้เปิดแท็บอยู่ (spec ข้อ 11.1)
+ * ถามไม่สำเร็จ (เน็ตหลุด, 429) ยังใช้ข้อมูลเดิมและถามต่อ query ไม่ขึ้น toast อยู่แล้ว
+ */
+const POLL_MS = 2000;
 /** รูปถึง 5 MB บนเน็ตมือถือ + api รอ R2 ถึง 15 วินาที (spec ข้อ 11.1) */
 const UPLOAD_TIMEOUT_MS = 60_000;
 
@@ -12,6 +22,7 @@ export const useReceipts = (page: number) =>
     queryKey: [...LIST_KEY, page],
     queryFn: async () =>
       pageSchema.parse((await apiClient.get('/receipts', { params: { page } })).data),
+    refetchInterval: ({ state }) => (state.data?.data.some(isBeingRead) ? POLL_MS : false),
   });
 
 export const useReceipt = (id: string) =>

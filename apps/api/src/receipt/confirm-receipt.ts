@@ -1,5 +1,10 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
-import type { ConfirmReceiptResult, Transaction, TransactionInput } from '@expense/shared';
+import {
+  type ConfirmReceiptResult,
+  isBeingRead,
+  type Transaction,
+  type TransactionInput,
+} from '@expense/shared';
 import type { Prisma } from '../generated/prisma/client';
 import { lockUser } from '../prisma/lock-user';
 import type { PrismaService } from '../prisma/prisma.service';
@@ -40,7 +45,7 @@ async function confirmOnce(
   });
   if (!receipt) throw new NotFoundException('ไม่พบสลิปนี้');
   if (receipt.transaction) return toTransaction(receipt.transaction);
-  if (receipt.status === 'UPLOADED' || receipt.status === 'PROCESSING') {
+  if (isBeingRead(receipt)) {
     throw new ConflictException('กำลังอ่านสลิปอยู่ รอสักครู่');
   }
   const transaction = await createTransaction(tx, { userId, input, source: 'RECEIPT' });
