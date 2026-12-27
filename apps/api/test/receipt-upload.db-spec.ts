@@ -10,6 +10,7 @@ import { seedDefaultCategories } from '../prisma/seed/seed';
 import { lockUser } from '../src/prisma/lock-user';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ReceiptFileInterceptor } from '../src/receipt/receipt-file.interceptor';
+import { SlipReader } from '../src/receipt/slip-reader';
 import { type Account, loginAdmin, loginUser, signUpUser } from './support/account';
 import { createTestApp, fromIp } from './support/app';
 import { freezeDate, unfreezeDate } from './support/clock';
@@ -55,7 +56,11 @@ beforeEach(async () => {
   user = await signUpUser(app);
   records = createRecords(prisma, user.userId);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(async () => {
+  jest.restoreAllMocks();
+  // งานอ่านเบื้องหลังที่ค้างอยู่ชนกับการล้างตารางของ test ถัดไป
+  await app.get(SlipReader).idle();
+});
 
 type Upload = { id?: string; image?: Buffer; as?: Account; filename?: string; type?: string };
 
@@ -99,7 +104,6 @@ describe('a good slip', () => {
     expect(await prisma.receipt.findUniqueOrThrow({ where: { id: receipt.id } })).toMatchObject({
       userId: user.userId,
       imageKey,
-      status: 'UPLOADED',
       retryCount: 0,
     });
   });
@@ -183,7 +187,8 @@ describe('sending the same id again', () => {
     const first = saved(await upload({ id }));
     const spawn = resizeProcesses();
     const second = saved(await upload({ id, image: Buffer.from('not even an image') }));
-    expect(second).toEqual(first);
+    // status เปลี่ยนได้ระหว่างนั้น เพราะอ่านเบื้องหลัง
+    expect(second).toMatchObject({ id, createdAt: first.createdAt });
     expect(await count()).toBe(1);
     expect(storage.putCalls).toBe(1);
     expect(spawn).not.toHaveBeenCalled();
@@ -475,7 +480,8 @@ describe('one upload at a time per user', () => {
     const first = await uploadStuckInStorage({ id });
     expectError(await upload({ id }), 409, BUSY);
     const receipt = saved(await first.finish());
-    expect(saved(await upload({ id }))).toEqual(receipt);
+    const { createdAt } = receipt;
+    expect(saved(await upload({ id }))).toMatchObject({ id, createdAt });
     expect(await count()).toBe(1);
     expect(storage.putCalls).toBe(1);
   });

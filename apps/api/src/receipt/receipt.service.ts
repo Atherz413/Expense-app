@@ -15,6 +15,7 @@ import {
   type PaginationQuery,
   type Receipt,
   type ReceiptImageUrl,
+  type ReceiptStatus,
   todayInBangkok,
 } from '@expense/shared';
 import { toPage, toSkipTake } from '../common/pagination';
@@ -27,6 +28,7 @@ import { ReceiptStorage } from '../storage/receipt-storage';
 import { checkReceiptImage } from './receipt-image';
 import { HarmfulImageException, stopResizing } from './resize-in-child';
 import { RECEIPT_SELECT, toReceipt } from './receipt-response';
+import { SlipReader } from './slip-reader';
 import { UploadCooldown } from './upload-cooldown';
 import { uploadInProgress } from './upload-in-progress';
 
@@ -41,6 +43,7 @@ export class ReceiptService implements OnApplicationShutdown {
     private readonly prisma: PrismaService,
     private readonly storage: ReceiptStorage,
     private readonly cooldown: UploadCooldown,
+    private readonly reader: SlipReader,
     config: ConfigService<Env, true>,
   ) {
     this.dailyLimit = config.get('RECEIPT_DAILY_LIMIT', { infer: true });
@@ -61,6 +64,7 @@ export class ReceiptService implements OnApplicationShutdown {
       }),
       this.prisma.receipt.count({ where }),
     ]);
+    this.checkUnfinished(rows);
     return toPage(rows.map(toReceipt), total, query.limit);
   }
 
@@ -68,7 +72,14 @@ export class ReceiptService implements OnApplicationShutdown {
     const where = { id, userId, deletedAt: null };
     const row = await this.prisma.receipt.findFirst({ where, select: RECEIPT_SELECT });
     if (!row) throw notFound();
+    this.checkUnfinished([row]);
     return toReceipt(row);
+  }
+
+  private checkUnfinished(rows: { status: ReceiptStatus }[]): void {
+    const unfinished = ({ status }: { status: ReceiptStatus }) =>
+      status === 'UPLOADED' || status === 'PROCESSING';
+    if (rows.some(unfinished)) this.reader.releaseStuckOnView();
   }
 
   /** ตรวจเจ้าของก่อนออก URL เสมอ เพราะใครมี URL ก็เปิดรูปได้ (spec ข้อ 9) */
@@ -119,17 +130,21 @@ export class ReceiptService implements OnApplicationShutdown {
     if (saved) return saved;
     await this.assertUnderDailyLimit(this.prisma, userId, new Date());
 
-    const { contentType, extension } = await checkReceiptImage(image).catch((error: unknown) => {
-      if (error instanceof HarmfulImageException) this.cooldown.start(userId);
-      throw error;
-    });
+    const { contentType, extension, resized } = await checkReceiptImage(image).catch(
+      (error: unknown) => {
+        if (error instanceof HarmfulImageException) this.cooldown.start(userId);
+        throw error;
+      },
+    );
     const id = requestedId ?? randomUUIDv7();
     const imageKey = `receipts/${userId}/${id}.${extension}`;
     // ห้ามย้ายเข้าไปใน transaction ข้างล่าง: จะถือ lock ของผู้ใช้ระหว่างรอ R2
     await this.storage.put(imageKey, image, contentType);
 
     try {
-      return await this.save(userId, id, imageKey);
+      const { receipt, isNew } = await this.save(userId, id, imageKey);
+      if (isNew) this.reader.start(id, userId, resized);
+      return receipt;
     } catch (error) {
       // ไม่ลบไฟล์: อาจเป็นไฟล์ของคำขอซ้ำที่เพิ่งสำเร็จ และส่งซ้ำด้วย id เดิมใช้ไฟล์นี้ต่อได้ (spec ข้อ 9)
       this.logger.warn(`Receipt not saved, file left in storage: ${imageKey}`);
@@ -137,17 +152,18 @@ export class ReceiptService implements OnApplicationShutdown {
     }
   }
 
-  private save(userId: string, id: string, imageKey: string): Promise<Receipt> {
+  private save(userId: string, id: string, imageKey: string) {
     return this.prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
       const saved = await findSaved(tx, userId, id);
-      if (saved) return saved;
+      if (saved) return { receipt: saved, isNew: false };
       // อ่านเวลาหลังได้ lock และบันทึกค่าเดียวกัน คำขอที่รอข้ามเที่ยงคืนจึงนับในวันที่บันทึกจริง
       const createdAt = new Date();
       await this.assertUnderDailyLimit(tx, userId, createdAt);
       try {
         const data = { id, userId, imageKey, createdAt };
-        return toReceipt(await tx.receipt.create({ data, select: RECEIPT_SELECT }));
+        const row = await tx.receipt.create({ data, select: RECEIPT_SELECT });
+        return { receipt: toReceipt(row), isNew: true };
       } catch (error) {
         // ผู้ใช้อื่นใช้ id เดียวกันพร้อมกัน lockUser คนละแถวจึงมาชนกันที่ PK
         if (isUniqueViolation(error, 'Receipt')) throw notFound();

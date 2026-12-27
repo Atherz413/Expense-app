@@ -18,6 +18,9 @@ export const receiptStatusSchema = z.enum([
 ]);
 export type ReceiptStatus = z.infer<typeof receiptStatusSchema>;
 
+/** กด "ลองใหม่" ได้สูงสุดต่อสลิป ไม่นับครั้งแรก (spec ข้อ 6.1) */
+export const MAX_SLIP_RETRIES = 3;
+
 /** ช่อง id ใน multipart ของ POST /receipts ส่งซ้ำด้วย id เดิมได้สลิปเดิม (spec ข้อ 11 "กดบันทึกซ้ำ") */
 export const uploadReceiptIdSchema = newIdSchema('รหัสสลิปไม่ถูกต้อง').optional();
 

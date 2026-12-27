@@ -11,6 +11,7 @@ import type { Response } from 'supertest';
 import { seedDefaultCategories } from '../prisma/seed/seed';
 import { lockUser } from '../src/prisma/lock-user';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { SlipReader } from '../src/receipt/slip-reader';
 import { type Account, loginAdmin, signUpUser } from './support/account';
 import { createTestApp } from './support/app';
 import { FakeReceiptStorage } from './support/fake-receipt-storage';
@@ -38,7 +39,11 @@ beforeEach(async () => {
   other = await signUpUser(app, 'other@mail.com');
   records = createRecords(prisma, user.userId);
 });
-afterEach(() => jest.restoreAllMocks());
+afterEach(async () => {
+  jest.restoreAllMocks();
+  // งานอ่านเบื้องหลังที่ค้างอยู่ชนกับการล้างตารางของ test ถัดไป
+  await app.get(SlipReader).idle();
+});
 
 const NOT_FOUND = 'ไม่พบสลิปนี้';
 function expectError(response: Response, status: number, message: string) {
