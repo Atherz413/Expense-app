@@ -1,135 +1,104 @@
 'use client';
 
-import type { Receipt } from '@expense/shared';
+import { isBeingRead, type ReceiptDetail } from '@expense/shared';
 import { FileQuestion } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { ConfirmDeleteDialog } from '@/components/common/confirm-delete-dialog';
+import type { ReactNode } from 'react';
 import { EmptyState } from '@/components/common/empty-state';
 import { ErrorState } from '@/components/common/error-state';
-import { Button, ButtonLink } from '@/components/ui/button';
+import { PageShell } from '@/components/layout/page-shell';
+import { ButtonLink } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
-import { showSuccessToast } from '@/components/ui/toast';
 import { isNotFound } from '@/lib/api/errors';
-import { useDeleteReceipt, useReceipt, useReceiptImageUrl } from '@/lib/api/receipts';
+import { useReceipt } from '@/lib/api/receipts';
 import { SLIPS_PATH } from '@/lib/nav-items';
+import { ConfirmSlip } from './confirm-slip';
 import { SlipBadge } from './slip-badge';
+import { SlipPicture } from './slip-picture';
+import { SlipReading } from './slip-reading';
 import { uploadDate } from './upload-date';
+import { useSlipImage } from './use-slip-image';
 
-/** ดูรูปและลบสลิป / Phase 6 เติมฟอร์มยืนยันในหน้านี้ (spec ข้อ 10 F1) */
-export function SlipDetail({ id }: { id: string }) {
+type SlipDetailProps = {
+  id: string;
+  /** เปิดมาจากสรุปภาพรวมของเดือนนี้ บันทึกครบแล้วกลับไปที่นั่น */
+  dashboardMonth?: string;
+};
+
+/** กำลังอ่าน → ฟอร์มยืนยัน → รูปอย่างเดียวเมื่อยืนยันแล้ว (spec ข้อ 10 F1) */
+export function SlipDetail({ id, dashboardMonth }: SlipDetailProps) {
   const receipt = useReceipt(id);
   // เช็คก่อน data เพราะสลิปที่เคยโหลดไว้อาจถูกลบจากอีกเครื่อง
   if (isNotFound(receipt.error)) {
     return (
-      <EmptyState
-        icon={FileQuestion}
-        title="ไม่พบสลิปนี้"
-        description="สลิปอาจถูกลบไปแล้ว"
-        action={
-          <ButtonLink variant="secondary" href={SLIPS_PATH}>
-            กลับไปหน้าสลิป
-          </ButtonLink>
-        }
-      />
+      <SlipShell title="สลิป">
+        <EmptyState
+          icon={FileQuestion}
+          title="ไม่พบสลิปนี้"
+          description="สลิปอาจถูกลบไปแล้ว"
+          action={
+            <ButtonLink variant="secondary" href={SLIPS_PATH}>
+              กลับไปหน้าสลิป
+            </ButtonLink>
+          }
+        />
+      </SlipShell>
     );
   }
-  if (receipt.data) return <Slip receipt={receipt.data} />;
-  if (receipt.isPending) {
-    return (
-      <Loading className="flex flex-col gap-4">
-        <Skeleton className="h-96" />
-        <Skeleton className="h-6" />
-        <Skeleton className="h-10" />
-      </Loading>
-    );
-  }
+  if (receipt.data) return <Slip receipt={receipt.data} dashboardMonth={dashboardMonth} />;
   return (
-    <ErrorState
-      description="ไม่สามารถดึงสลิปได้ กรุณาลองใหม่อีกครั้ง"
-      onRetry={() => void receipt.refetch()}
-    />
-  );
-}
-
-function Slip({ receipt }: { receipt: Receipt }) {
-  const router = useRouter();
-  const deleteReceipt = useDeleteReceipt();
-  const [isDeleting, setIsDeleting] = useState(false);
-  const uploadedOn = `อัปโหลดเมื่อ ${uploadDate(receipt)}`;
-  return (
-    <>
-      <SlipImage id={receipt.id} />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm text-ink-secondary tabular-nums">{uploadedOn}</p>
-        <SlipBadge status={receipt.status} />
-      </div>
-      {/* ยืนยันแล้วลบได้จากรายการที่ผูกอยู่เท่านั้น (spec ข้อ 7) / ถูกยืนยันระหว่างเปิด dialog อยู่ dialog ปิดไปด้วย */}
-      {receipt.status !== 'CONFIRMED' && (
-        <>
-          <Button
-            variant="secondary"
-            className="text-destructive"
-            onClick={() => setIsDeleting(true)}
-          >
-            ลบสลิป
-          </Button>
-          <ConfirmDeleteDialog
-            open={isDeleting}
-            onClose={() => setIsDeleting(false)}
-            title="ลบสลิปนี้?"
-            description={uploadedOn}
-            confirmLabel="ลบสลิป"
-            evenButtons
-            onConfirm={async () => {
-              await deleteReceipt.mutateAsync(receipt.id);
-              showSuccessToast('ลบสลิปแล้ว');
-              router.replace(SLIPS_PATH);
-            }}
-          />
-        </>
+    <SlipShell title="ยืนยันสลิป">
+      {receipt.isPending ? (
+        <SlipSkeleton />
+      ) : (
+        <ErrorState
+          description="ไม่สามารถดึงสลิปได้ กรุณาลองใหม่อีกครั้ง"
+          onRetry={() => void receipt.refetch()}
+        />
       )}
-    </>
+    </SlipShell>
   );
 }
 
-function SlipImage({ id }: { id: string }) {
-  const image = useReceiptImageUrl(id);
-  /** ลิงก์ที่เปิดรูปไม่ได้ เช่น หมดอายุแล้ว */
-  const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
-  const url = image.data?.url;
-  const isBroken = image.isError || url === brokenUrl;
-
-  if (image.isPending || (isBroken && image.isFetching)) {
+function Slip({ receipt, dashboardMonth }: { receipt: ReceiptDetail; dashboardMonth?: string }) {
+  const image = useSlipImage(receipt.id);
+  if (receipt.status === 'CONFIRMED') {
     return (
-      <Loading>
-        <Skeleton className="h-96" />
-      </Loading>
-    );
-  }
-  if (isBroken) {
-    return (
-      <ErrorState
-        description="ไม่สามารถเปิดรูปสลิปได้ กรุณาลองใหม่อีกครั้ง"
-        onRetry={() => {
-          setBrokenUrl(null);
-          void image.refetch();
-        }}
-      />
+      <SlipShell title="สลิป">
+        <Card className="p-2">
+          <SlipPicture image={image} />
+        </Card>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm text-ink-secondary tabular-nums">อัปโหลดเมื่อ {uploadDate(receipt)}</p>
+          <SlipBadge status={receipt.status} />
+        </div>
+      </SlipShell>
     );
   }
   return (
-    <Card className="p-2">
-      {/* ไม่ใช้ next/image เพราะ server ของ Next จะเก็บสำเนารูปสลิป (spec ข้อ 9) */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={url}
-        alt="รูปสลิป"
-        referrerPolicy="no-referrer"
-        className="min-h-48 w-full rounded-sm bg-muted object-contain"
-        onError={() => setBrokenUrl(url ?? null)}
-      />
-    </Card>
+    <SlipShell title="ยืนยันสลิป">
+      {isBeingRead(receipt) ? (
+        <SlipReading image={image} />
+      ) : (
+        <ConfirmSlip receipt={receipt} image={image} dashboardMonth={dashboardMonth} />
+      )}
+    </SlipShell>
   );
 }
+
+const SlipShell = ({ title, children }: { title: string; children: ReactNode }) => (
+  <PageShell title={title} width="form" back={{ href: SLIPS_PATH, icon: 'back' }}>
+    {children}
+  </PageShell>
+);
+
+const SlipSkeleton = () => (
+  <Loading className="flex flex-col gap-4">
+    <Skeleton className="h-21" />
+    <Skeleton className="h-10" />
+    <Skeleton className="h-11" />
+    <Skeleton className="h-16" />
+    <Skeleton className="h-22" />
+    <Skeleton className="h-12" />
+  </Loading>
+);

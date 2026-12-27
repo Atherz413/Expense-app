@@ -285,7 +285,7 @@ describe('D slips to handle', () => {
     expect(within(d).getByText('อ่านไม่สำเร็จ')).toBeTruthy();
     expect(within(d).getByRole('link', { name: 'ดูทั้งหมด' }).getAttribute('href')).toBe('/slips');
     const row = within(d).getByRole('link', { name: /KBank/ });
-    expect(row.getAttribute('href')).toBe(`/slips/${testId(1)}`);
+    expect(row.getAttribute('href')).toBe(`/slips/${testId(1)}?from=dashboard&month=2026-12`);
   });
 
   test('still shows when loading fails, not hidden as if nothing were left', async () => {

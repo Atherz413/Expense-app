@@ -11,17 +11,25 @@ type AmountFieldProps = {
   onChange: (value: string) => void;
   error?: string;
   autoFocus?: boolean;
+  fromAi?: boolean;
   /** ใน dialog บันทึกการจ่าย (design-system 8.6 #10) */
   compact?: boolean;
 };
 
 /** ใส่ลูกน้ำให้ตอนออกจากช่อง ตอนพิมพ์แสดงตามที่พิมพ์ (design-system ข้อ 5.2 #1) */
-export function AmountField({ value, onChange, error, autoFocus, compact }: AmountFieldProps) {
+export function AmountField({
+  value,
+  onChange,
+  error,
+  autoFocus,
+  fromAi,
+  compact,
+}: AmountFieldProps) {
   // ข้อความในช่องระหว่างพิมพ์ ไม่จัดรูปแบบตอนเริ่ม focus เพราะจะทำให้ข้อความที่เลือกไว้หลุด
   const [draft, setDraft] = useState<string | null>(null);
   const normalized = amountSchema.safeParse(value).data;
   return (
-    <Field label="จำนวนเงิน" error={error}>
+    <Field label="จำนวนเงิน" fromAi={fromAi} error={error}>
       {(control) => (
         <div className="relative">
           <span

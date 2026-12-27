@@ -26,7 +26,7 @@ export function DashboardView({ month }: { month: string }) {
           <div className={COLUMN}>
             <SummaryWidget month={month} className="order-1" />
             <RecurringWidget className="order-3" />
-            <PendingReceiptsWidget className="order-4" />
+            <PendingReceiptsWidget month={month} className="order-4" />
           </div>
           <div className={COLUMN}>
             <CategoryWidget month={month} className="order-2" />

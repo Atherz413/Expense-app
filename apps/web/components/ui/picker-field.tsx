@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { controlClass, Field, type FieldTexts } from './field';
 
-type PickerFieldProps = Pick<FieldTexts, 'label' | 'optional' | 'error'> & {
+type PickerFieldProps = Pick<FieldTexts, 'label' | 'optional' | 'fromAi' | 'error'> & {
   hideLabel?: boolean;
   /** ใน dialog บันทึกการจ่าย: สูง 44 px 12 (design-system 8.6 #10) */
   compact?: boolean;

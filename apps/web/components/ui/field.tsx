@@ -5,6 +5,8 @@ export type FieldTexts = {
   label: string;
   /** ต่อท้าย label ว่า "(ไม่บังคับ)" */
   optional?: boolean;
+  /** ค่าในช่องมาจาก AI และยังไม่ถูกแก้ */
+  fromAi?: boolean;
   /** ตัวนับชิดขวา เช่น "24 / 200" */
   counter?: string;
   /** คำแนะนำใต้ช่อง ซ่อนเมื่อมี error */
@@ -33,8 +35,24 @@ export const controlClass =
 /** label ของช่องกรอก: Kanit 600 16 / 22 (Stitch title-md) */
 export const fieldLabelClass = 'font-heading text-title font-semibold text-ink';
 
+/** ป้าย "AI" ข้างชื่อช่อง อยู่นอก label ชื่อช่องจึงไม่เปลี่ยน (Stitch: px 4 ขอบ 1 มุม 4 Kanit 12) */
+export const AiMark = () => (
+  <span className="rounded-md border border-primary bg-info px-1 font-heading text-xs leading-tight font-medium text-info-foreground">
+    AI
+  </span>
+);
+
 /** label + ช่องกรอก + error ใต้ช่อง (design-system ข้อ 3.2, 4.1 #5, 5.2) */
-export function Field({ label, optional, counter, hint, error, hideLabel, children }: FieldProps) {
+export function Field({
+  label,
+  optional,
+  fromAi,
+  counter,
+  hint,
+  error,
+  hideLabel,
+  children,
+}: FieldProps) {
   const id = useId();
   const messageId = `${id}-message`;
   return (
@@ -44,6 +62,7 @@ export function Field({ label, optional, counter, hint, error, hideLabel, childr
           <label id={`${id}-label`} htmlFor={id} className={fieldLabelClass}>
             {label}
           </label>
+          {fromAi && <AiMark />}
           {optional && <span className="text-xs font-medium text-ink">(ไม่บังคับ)</span>}
         </span>
         {counter && (

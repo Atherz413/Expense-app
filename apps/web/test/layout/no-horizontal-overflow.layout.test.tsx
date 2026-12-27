@@ -96,6 +96,18 @@ const adminUser = (number: number, role: 'USER' | 'ADMIN', status: 'ACTIVE' | 'S
 });
 
 /** ข้อมูลที่ยาวและยอดใหญ่สุดที่เป็นไปได้ เพื่อหาจุดที่ดันหน้าให้กว้างเกินจอ */
+/** ชื่อร้านยาวสุดที่ไม่มีช่องให้ตัดบรรทัด */
+const RECEIPT = {
+  id: id(1),
+  status: 'CONFIRMED',
+  amount: '9999999.99',
+  createdAt: '2026-12-21T05:00:00.000Z',
+  transactionId: id(2),
+  aiDate: '2026-12-11',
+  aiMerchant: 'W'.repeat(200),
+  aiCategoryId: null,
+  retriesLeft: 3,
+};
 const REPLIES: Record<string, unknown> = {
   '/dashboard/summary': {
     income: '9999999.99',
@@ -150,13 +162,7 @@ const REPLIES: Record<string, unknown> = {
     total: 100,
     totalPages: 5,
   },
-  [`/receipts/${id(1)}`]: {
-    id: id(1),
-    status: 'UPLOADED',
-    amount: null,
-    createdAt: '2026-12-11T05:00:00.000Z',
-    transactionId: null,
-  },
+  [`/receipts/${id(1)}`]: RECEIPT,
   '/admin/stats': {
     users: { total: 9999999, active: 9999999, suspended: 9999999 },
     newUsersThisMonth: 9999999,
@@ -305,15 +311,30 @@ test('A slip much wider than the screen is scaled to fit 360 px', async () => {
   get.mockImplementation((path: string) =>
     Promise.resolve({ data: path.endsWith('/image-url') ? imageUrl : REPLIES[path] }),
   );
-  show(
-    <PageShell title="สลิป" width="form" back={{ href: '/slips', icon: 'back' }}>
-      <SlipDetail id={id(1)} />
-    </PageShell>,
-  );
+  show(<SlipDetail id={id(1)} />);
   await waitFor(() => expect(document.querySelector('img')?.naturalWidth).toBe(3000));
-  await expectNoOverflow('ลบสลิป');
+  await expectNoOverflow('ยืนยันแล้ว');
   const { width, height } = document.querySelector('img')!.getBoundingClientRect();
   expect(height / width).toBeCloseTo(2, 1);
+});
+
+test.each([
+  ['PROCESSING', 'กำลังอ่านสลิป...'],
+  ['EXTRACTED', 'AI กรอกให้แล้ว ตรวจก่อนบันทึก'],
+  ['FAILED', 'AI อ่านสลิปนี้ไม่ได้'],
+])('confirming a %s slip fits 360 px', async (status, text) => {
+  get.mockImplementation((path: string) =>
+    path.endsWith('/image-url')
+      ? new Promise(() => undefined)
+      : Promise.resolve({
+          data:
+            path === `/receipts/${id(1)}`
+              ? { ...RECEIPT, status, transactionId: null }
+              : REPLIES[path],
+        }),
+  );
+  show(<SlipDetail id={id(1)} />);
+  await expectNoOverflow(text);
 });
 
 test('Home fits 360 px', async () => {

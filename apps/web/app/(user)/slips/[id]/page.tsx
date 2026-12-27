@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
-import { PageShell } from '@/components/layout/page-shell';
 import { SlipDetail } from '@/components/slips/slip-detail';
-import { SLIPS_PATH } from '@/lib/nav-items';
+import { readMonth } from '@/lib/dashboard-path';
 
 export const metadata: Metadata = { title: 'สลิป' };
 
-export default async function SlipPage({ params }: PageProps<'/slips/[id]'>) {
+export default async function SlipPage({ params, searchParams }: PageProps<'/slips/[id]'>) {
   const { id } = await params;
+  const { from, month } = await searchParams;
   return (
-    <PageShell title="สลิป" width="form" back={{ href: SLIPS_PATH, icon: 'back' }}>
-      <SlipDetail id={id} />
-    </PageShell>
+    <SlipDetail
+      // ไปใบถัดไปแล้วต้องได้ฟอร์มใหม่ ไม่ใช่ค่าที่ค้างจากใบก่อน
+      key={id}
+      id={id}
+      dashboardMonth={from === 'dashboard' ? readMonth(month) : undefined}
+    />
   );
 }
