@@ -1,4 +1,4 @@
-import { amountSchema, calendarDateSchema, daysBetween, hasNoNul } from '@expense/shared';
+import { amountSchema, calendarDateSchema, hasNoNul } from '@expense/shared';
 import type { RawSlip } from '../ai/slip-ai';
 
 const MAX_MERCHANT_LENGTH = 200;
@@ -41,18 +41,21 @@ function readAmount(printed: string | null): string | null {
 
 function readDate({ day, month, year }: RawSlip, today: string): string | null {
   if (day === null || month === null || year === null) return null;
-  const nearest = possibleYears(year)
-    .map((christianYear) => toDate(christianYear, month, day))
-    .filter((date) => date !== null)
-    .sort((a, b) => Math.abs(daysBetween(a, today)) - Math.abs(daysBetween(b, today)))[0];
-  // เป็นอนาคต = อ่านผิดหรือวันที่บนสลิปผิด ห้ามถอยไปใช้อีกแบบ ไม่งั้น "28/12/26" กลายเป็น 1983 (spec ข้อ 6.1)
-  return nearest && nearest <= today ? nearest : null;
+  const date = toDate(toChristianYear(year, Number(today.slice(0, 4))), month, day);
+  return date && date <= today ? date : null;
 }
 
-/** ปี 2 หลักเป็นได้ทั้ง พ.ศ. และ ค.ศ. "69" → 2026 หรือ 2069 / "26" → 1983 หรือ 2026 */
-function possibleYears(printed: number): number[] {
-  if (printed >= 0 && printed <= 99) return [2500 - BUDDHIST_ERA_OFFSET + printed, 2000 + printed];
-  return [printed >= 2400 ? printed - BUDDHIST_ERA_OFFSET : printed];
+/**
+ * ปี 2 หลักเป็นได้ทั้ง พ.ศ. และ ค.ศ. เลือกปีที่ใกล้ปีนี้สุดก่อนดูวัน: "69" และ "26" → 2026
+ * ปีที่เลือกแล้ววันไม่มีจริงหรือเป็นอนาคต = อ่านไม่ได้ ไม่ถอยไปใช้อีกปี ไม่งั้น "28/12/26" กลายเป็น 1983 (spec ข้อ 6.1)
+ */
+function toChristianYear(printed: number, thisYear: number): number {
+  if (printed < 0 || printed > 99) {
+    return printed >= 2400 ? printed - BUDDHIST_ERA_OFFSET : printed;
+  }
+  const buddhist = 2500 - BUDDHIST_ERA_OFFSET + printed;
+  const christian = 2000 + printed;
+  return Math.abs(buddhist - thisYear) < Math.abs(christian - thisYear) ? buddhist : christian;
 }
 
 /** วันที่ไม่มีจริง เช่น 31 ก.พ. → null ไม่เลื่อนเป็นวันถัดไป */
