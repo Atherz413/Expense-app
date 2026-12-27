@@ -4,7 +4,6 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -117,7 +116,6 @@ export class ReceiptController {
   }
 
   @Get(':id/image-url')
-  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'ขอลิงก์ดูรูปสลิป อายุ 10 นาที',
     description: 'ใครมีลิงก์ก็เปิดรูปได้จนหมดอายุ ห้ามเก็บหรือส่งต่อ',

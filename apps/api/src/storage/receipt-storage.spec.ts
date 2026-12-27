@@ -167,6 +167,8 @@ describe('createViewUrl', () => {
     expect(query.get('X-Amz-Expires')).toBe('600');
     expect(query.get('X-Amz-Signature')).toBeTruthy();
     expect(query.has('x-amz-checksum-mode')).toBe(false);
+    // รูปสลิปต้องไม่ค้างใน cache ของเบราว์เซอร์หลัง logout
+    expect(query.get('response-cache-control')).toBe('private, no-store');
     expect(url).not.toContain(SECRET);
     // URL ปัดเวลาเป็นวินาที expiresAt จึงต้องไม่ช้ากว่าเวลาหมดอายุจริง
     expect(expiresAt.getTime()).toBeGreaterThan(before + 598_000);

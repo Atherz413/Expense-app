@@ -8,7 +8,7 @@ import {
   receiptSchema,
   transactionSchema,
 } from '@expense/shared';
-import type { Response } from 'supertest';
+import request, { type Response } from 'supertest';
 import { seedDefaultCategories } from '../prisma/seed/seed';
 import { lockUser } from '../src/prisma/lock-user';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -115,6 +115,26 @@ test('one slip is returned without its file location', async () => {
   const response = await user.api.get(`/receipts/${receipt.id}`);
   expect(parse(response)).toMatchObject({ id: receipt.id, status: 'UPLOADED', amount: null });
   expect(response.text).not.toContain('receipts/test.jpg');
+});
+
+test('no answer about slips is kept in the browser cache, errors included', async () => {
+  const { id } = await records.receipt({ status: 'FAILED', retryCount: 3 });
+  const missing = '0193d7a0-0000-7000-8000-000000000001';
+  const answers = [
+    [200, await user.api.get('/receipts')],
+    [200, await user.api.get(`/receipts/${id}`)],
+    [200, await user.api.get(`/receipts/${id}/image-url`)],
+    [400, await user.api.post('/receipts')],
+    [400, await user.api.post(`/receipts/${id}/retry`)],
+    [400, await user.api.post(`/receipts/${id}/confirm`, {})],
+    [204, await user.api.delete(`/receipts/${id}`)],
+    [404, await user.api.get(`/receipts/${missing}`)],
+    [401, await request(app.getHttpServer()).get('/receipts')],
+  ] as const;
+  for (const [status, response] of answers) {
+    expect(response.status).toBe(status);
+    expect(response.headers['cache-control']).toBe('no-store');
+  }
 });
 
 describe('image link', () => {

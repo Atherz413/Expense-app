@@ -76,7 +76,12 @@ export class ReceiptStorage {
     if (!client || !settings) throw unavailable();
     // URL เก็บเวลาเป็นวินาที ปัดลงให้ expiresAt ตรงกับเวลาหมดอายุจริง
     const signedAt = Math.floor(Date.now() / 1000) * 1000;
-    const command = new GetObjectCommand({ Bucket: settings.bucket, Key: key });
+    const command = new GetObjectCommand({
+      Bucket: settings.bucket,
+      Key: key,
+      // รูปต้องไม่ค้างในเบราว์เซอร์หลัง logout (spec ข้อ 9)
+      ResponseCacheControl: 'private, no-store',
+    });
     try {
       const url = await getSignedUrl(client, command, {
         expiresIn: VIEW_URL_SECONDS,
