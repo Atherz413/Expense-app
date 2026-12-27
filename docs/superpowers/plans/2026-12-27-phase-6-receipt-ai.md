@@ -2,7 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-> **สถานะ: รอผู้ใช้ตอบ Q1–Q7, S1–S9, D1–D16** — ห้ามเริ่มเขียนโค้ดก่อนตอบ / ตอบแล้วแก้ spec ก่อน (ข้อ 8)
+> **สถานะ: ผู้ใช้รับแล้ว (27 Dec 2026)** — Q1–Q7 = ก ทั้งหมด, D1–D16, S1–S9 + เงื่อนไขเพิ่ม 3 ข้อ (ใส่ในแผนนี้แล้ว) / อนุญาตแก้ design-system 1.5, 8.7 และ session-guide 6.4 เฉพาะที่ระบุในข้อ 8
+> ทำเองใน session เดียว จบ Task 5 หยุดรายงานก่อนเริ่มหน้าเว็บ / sub-agent ใหม่รีวิวตอนท้าย
 > branch `feat/phase-6-receipt-ai` จาก `origin/main` (`3207391`)
 
 **Goal:** อัปโหลดสลิปแล้ว AI อ่านยอด วันที่ ร้าน และเดาหมวด ผู้ใช้ตรวจในหน้ายืนยันแล้วเกิด Transaction 1 รายการ / อ่านไม่ได้ก็กรอกเองได้
@@ -13,7 +14,7 @@
 
 **Spec:** `docs/project-spec.md` v2.49 ข้อ 5, 6.1, 7, 9, 10 F1, 11, 11.1, 13 / `docs/design-system.md` ข้อ 1.5, 5, 8.7 / `docs/session-guide.md` ข้อ 4, 6.3, 6.4
 
-**SRS:** ลิงก์ artifact เปิดอ่านด้วยเครื่องมือไม่ได้ (27 Dec 2026 ได้แค่หัวเรื่อง) จึงเทียบได้เฉพาะเลขที่เอกสารใน repo อ้างถึง คือ FR-40, 42, 43, 44, 45, NFR-04, 20, 21 **ยังไม่ได้เทียบถ้อยคำเต็ม**
+**SRS 0.3:** ผู้ใช้เทียบให้แล้ว 27 Dec 2026 (FR-40 ถึง FR-45, 8.1, NFR-03, 04, 19–21, 10.1) ตรงกับแผน ยกเว้น 2 จุดในข้อ 8 ที่ต้องแก้ใน SRS เวอร์ชันถัดไป
 
 **ไม่มี migration:** ใช้คอลัมน์ที่มีอยู่แล้วทั้งหมด (`status`, `retryCount`, `ai*`, `updatedAt`) ER ไม่เปลี่ยน
 
@@ -120,6 +121,8 @@
 
 8. **ACTIVE:** เช็คใน transaction เดียวกับการเปลี่ยนเป็น PROCESSING ทั้งหลังอัปโหลด ใบค้าง และลองใหม่ / ไม่ ACTIVE → คงสถานะเดิม เปิดคืนแล้วอ่านต่อ
 9. **Claude ใช้ไม่ได้:** ทุกแบบ → FAILED + ฟอร์มว่าง / ไม่มี key ไม่เรียก SDK / งานเบื้องหลังจับ error เองทั้งหมด หน้าอื่นไม่กระทบ
+   - **รูปใช้ไม่ได้** (ใบค้างและลองใหม่ต้องโหลดจาก R2): ไฟล์ไม่มีอยู่ / R2 ล่ม / ย่อไม่ผ่าน → FAILED ทุกกรณี ไม่เรียก Claude ไม่วนอ่านซ้ำเอง และไม่ขวางใบอื่นในคิว / log แยกชนิด `image-missing`, `storage`, `bad-image` โดยไม่มี key ของไฟล์
+   - **เขียนผลลง DB ไม่สำเร็จหลังอ่านจบ:** คืนช่องอ่านเสมอ ใบนั้นค้าง PROCESSING แล้วถูกปลดเป็น FAILED ตาม Q2
 10. **ค่าใช้จ่ายสูงสุด:** 50 ใบ × (1 + 3 ครั้ง) = **200 ครั้งต่อผู้ใช้ต่อวัน**
 
 | | token ต่อครั้ง (ประมาณ) | ต่อครั้ง | 50 ครั้ง | 200 ครั้ง |
@@ -127,7 +130,7 @@
 | ทั่วไป | input 2,700 (รูป 1,456) + output 500 | $0.0005 | $0.03 | $0.10 |
 | แย่สุด | input 8,000 (รูป 4,784) + output 4,096 (ชน `max_tokens`) | $0.0028 | $0.14 | $0.57 |
 
-token ของข้อความเป็นค่าประมาณ Task 8 วัดจริงจาก `usage` / ลองใหม่ข้ามวันได้ วันใดวันหนึ่งจึงเกิน 200 ได้ถ้ามีใบ FAILED เก่าสะสม แต่ค่าเฉลี่ยไม่เกิน / เพดานรวมทุกผู้ใช้: **ตั้ง spend limit ใน Claude Console**
+token ของข้อความเป็นค่าประมาณ Task 8 วัดจริงจาก `usage` / ลองใหม่ข้ามวันได้ วันใดวันหนึ่งจึงเกิน 200 ได้ถ้ามีใบ FAILED เก่าสะสม แต่ค่าเฉลี่ยไม่เกิน / เพดานรวมทุกผู้ใช้: เครดิตที่เติมไว้ $5 แบบปิด auto-reload หมดแล้วทุกใบเป็น FAILED และกรอกเองได้
 
 ## 4. รายละเอียดเล็ก — ตอบ "รับทั้งหมด" ได้
 
@@ -251,7 +254,7 @@ export function toSlipFields(raw: RawSlip, categoryIds: string[], today: string)
 
 **Interfaces — Produces:** `ReceiptStorage.get(key: string, signal: AbortSignal): Promise<Buffer>` / `resizeForAi(image: Buffer, signal: AbortSignal): Promise<Buffer>`
 
-- [ ] **Step 1:** test `get stops at 5 MB`, `get gives up when the signal aborts`, `get logs no key or URL`, `a queued resize whose signal aborted never starts a process`, `resizeForAi gives the same bytes as the upload check`
+- [ ] **Step 1:** test `get stops at 5 MB`, `get gives up when the signal aborts`, `get tells a missing file from storage being down`, `get logs no key or URL`, `a queued resize whose signal aborted never starts a process`, `resizeForAi gives the same bytes as the upload check`
 - [ ] **Step 2:** FAIL → เขียน (`resizeForAi` ใช้คิว `oneAtATime` เดิม / รอเกินเวลาแล้วเลิกรอ แต่คิวไม่สะดุด) → PASS → commit `feat(api): load a stored slip and shrink it again`
 
 ### Task 4: `SlipReader` — คิว ลองใหม่ ใบค้าง
@@ -279,6 +282,8 @@ class SlipReader {
   - `deleted while reading stays deleted` / `category deleted while reading becomes null`
   - `suspended before the claim is not read, read after activation` / `suspended after the claim finishes`
   - `releaseStuck: PROCESSING older than 60 s is FAILED, younger is left, UPLOADED is read`
+  - ใบค้างที่รูปใช้ไม่ได้ แยก 3 test: `a stored file that is gone`, `storage that is down`, `a stored image that cannot be shrunk` → FAILED, ไม่เรียก AI, ไม่อ่านซ้ำเอง, ใบถัดไปในคิวอ่านได้, log ชนิดปัญหาต่างกันและไม่มี key ของไฟล์
+  - `a result that cannot be saved gives its place back and the slip is released later`
   - `logs hold the slip id and problem only`
 - [ ] **Step 2:** FAIL → เขียนตามลำดับ: จองช่องใน memory → transaction (`lockUser`, เช็ค ACTIVE, `updateMany` แบบมีเงื่อนไข) → ทำงานนอก transaction ภายใต้ `AbortSignal.timeout(30_000)` → transaction เขียนผลด้วยเงื่อนไข `status: PROCESSING, retryCount, deletedAt: null` → คืนช่องใน `finally` แล้วหยิบ UPLOADED ใบเก่าสุดของผู้ใช้ ACTIVE ที่ยังไม่เต็มโควตา
 - [ ] **Step 3:** `uploadOne` ส่ง `resized` ต่อหลัง `save` สำเร็จเฉพาะใบที่สร้างใหม่ / `main.ts` เรียก `releaseStuck()` หลัง listen และอีกครั้ง 90 วินาทีถัดมา (timer แบบ `unref`) / `list` และ `get` เรียกเมื่อเจอใบที่ยังไม่จบ ไม่เกิน 1 ครั้งต่อ 10 วินาที
@@ -341,13 +346,20 @@ export const confirmReceiptResultSchema = z.object({
 | **ต้องขออนุญาต** design-system 1.5, 8.7 | ป้าย UPLOADED กลับเป็น "กำลังอ่าน..." / S1–S9 |
 | **ต้องขออนุญาต** session-guide 6.4 #2 | ลำดับใบถัดไป (Q5) |
 
+**SRS เวอร์ชันถัดไป** (ห้ามแก้ฉบับ 0.3 ที่ส่งแล้ว)
+
+| ข้อ | เดิม | แก้เป็น |
+|---|---|---|
+| FR-41, 8.1 | prompt สั่ง AI แปลงปี และปี 2 หลักเป็น พ.ศ. เสมอ | AI ตอบปีตามที่พิมพ์ ระบบแปลงเอง ปี 2 หลักเลือกวันที่ใกล้วันนี้ที่สุดที่ไม่เกินวันนี้ (Q4) |
+| O1, NFR-03 | 30 วินาที | นับตั้งแต่เริ่มอ่าน (PROCESSING) ไม่รวมเวลารอคิวใน UPLOADED (Q7) |
+
 ## 9. ทดสอบกับสลิปจริง (ผู้ใช้ทำบนเครื่องตัวเอง)
 
 รูปจะถูกส่งไปที่ Claude API จริง และรูปต้นฉบับอยู่ใน R2 ของผู้ใช้ / เก็บรูปและตารางผลไว้**นอก repo**
 
 **เตรียม**
-1. Claude Console: เติมเครดิต (ขั้นต่ำ $5) → ตั้ง spend limit ต่อเดือนต่ำๆ เช่น $5 → สร้าง API key สำหรับโปรเจกต์นี้
-2. ใส่ `ANTHROPIC_API_KEY=` ใน `apps/api/.env` เอง ไม่ต้องส่ง key ในแชท → เปิด api ใหม่ (ใบ UPLOADED ที่ค้างจาก Phase 5 จะถูกอ่านทันที)
+1. เสร็จแล้ว: เติมเครดิต $5 แบบปิด auto-reload และใส่ `ANTHROPIC_API_KEY` ใน `apps/api/.env`
+2. เปิด api: ใบ UPLOADED ที่ค้างจาก Phase 5 จะถูกอ่านทันที ใบที่ลบไฟล์ใน Cloudflare ไปแล้วจะเป็น "อ่านไม่สำเร็จ"
 
 **สลิป 5–10 ใบ ให้ครบแบบเหล่านี้**
 
