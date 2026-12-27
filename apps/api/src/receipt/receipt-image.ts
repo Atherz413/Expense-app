@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import type { ReceiptImageType } from '@expense/shared';
+import { untilAborted } from '../common/until-aborted';
 import { readJpegScans } from './jpeg-scans';
 import { imageChunksOnly } from './png-chunks';
 import { resizeInChild } from './resize-in-child';
@@ -42,12 +43,7 @@ export async function checkReceiptImage(image: Buffer): Promise<CheckedImage> {
 export async function resizeForAi(image: Buffer, signal: AbortSignal): Promise<Buffer> {
   const type = detectType(image);
   if (!type) throw unreadable();
-  const stopped = new Promise<never>((_resolve, reject) => {
-    const stop = () => reject(signal.reason as Error);
-    if (signal.aborted) stop();
-    else signal.addEventListener('abort', stop, { once: true });
-  });
-  return Promise.race([resize(image, type, signal), stopped]);
+  return untilAborted(resize(image, type, signal), signal);
 }
 
 async function resize(image: Buffer, type: ImageType, signal?: AbortSignal): Promise<Buffer> {

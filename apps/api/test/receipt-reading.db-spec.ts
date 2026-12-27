@@ -12,6 +12,7 @@ import { createTestApp } from './support/app';
 import { freezeDate, unfreezeDate } from './support/clock';
 import { FakeReceiptStorage } from './support/fake-receipt-storage';
 import { FakeSlipAi, READABLE_SLIP } from './support/fake-slip-ai';
+import { untilSomeoneWaits } from './support/locks';
 import { truncateAll } from './support/prisma';
 import { createRecords } from './support/records';
 import { slipImage } from './support/slip-images';
@@ -244,6 +245,38 @@ describe('a try that fails', () => {
     await reader.idle();
     expect(await row(id)).toMatchObject({ status: 'FAILED', ...EMPTY });
     expect(lines.join('\n')).toContain('timeout');
+  });
+
+  test('a category query that hangs also stops at 30 seconds and gives its place back', async () => {
+    const clock = new AbortController();
+    jest.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal);
+    const ids = [await waiting(1), await waiting(2)];
+    let unlock = () => {};
+    const lock = prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`LOCK TABLE "Category" IN ACCESS EXCLUSIVE MODE`;
+        await reader.releaseStuck();
+        await new Promise<void>((resolve) => (unlock = resolve));
+      },
+      { timeout: 20_000 },
+    );
+    try {
+      await untilSomeoneWaits(prisma, 2);
+      clock.abort(new DOMException('time is up', 'TimeoutError'));
+      // ยังไม่ปล่อย lock ของตารางหมวด: งานต้องจบเองโดยไม่รอ query
+      const waited = new Promise((resolve) => setTimeout(resolve, 3000, 'still waiting'));
+      expect(await Promise.race([reader.idle().then(() => 'done'), waited])).toBe('done');
+      for (const id of ids) expect(await row(id)).toMatchObject({ status: 'FAILED', ...EMPTY });
+      expect(ai.calls).toHaveLength(0);
+    } finally {
+      unlock();
+      await lock;
+    }
+    // ผู้ใช้คนเดิมใช้ช่องที่คืนมาได้ต่อ
+    jest.restoreAllMocks();
+    const next = await uploaded();
+    await reader.idle();
+    expect(await statusOf(next)).toBe('EXTRACTED');
   });
 
   test.each([

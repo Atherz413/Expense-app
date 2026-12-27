@@ -15,6 +15,7 @@ import { errorCode } from '../common/error-code';
 import type { Prisma } from '../generated/prisma/client';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
+import { untilAborted } from '../common/until-aborted';
 import { ReceiptStorage, StoredFileError } from '../storage/receipt-storage';
 import { resizeForAi } from './receipt-image';
 import { RECEIPT_SELECT, toReceipt } from './receipt-response';
@@ -239,12 +240,14 @@ export class SlipReader implements OnModuleDestroy {
     const signal = AbortSignal.any([timeout, this.closing.signal]);
     try {
       const image = resized ?? (await this.loadImage(imageKey, signal));
-      const categories = await this.prisma.category.findMany({
+      const query = this.prisma.category.findMany({
         where: guessable(userId),
         select: { id: true, name: true },
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         take: MAX_CATEGORIES,
       });
+      // Prisma ไม่รับ signal ถ้า DB ค้างต้องเลิกรอเอง ไม่งั้นช่องอ่านไม่ถูกคืน (spec ข้อ 9)
+      const categories = await untilAborted(query, signal);
       const names = categories.map((category) => category.name);
       const { slip, tokens } = await this.ai.read(image, names, signal);
       const ids = categories.map((category) => category.id);
