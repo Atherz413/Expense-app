@@ -11,12 +11,15 @@ import {
 import { ConfigService } from '@nestjs/config';
 import {
   bangkokDayBounds,
+  type ConfirmReceiptResult,
   type Paginated,
   type PaginationQuery,
   type Receipt,
+  type ReceiptDetail,
   type ReceiptImageUrl,
   type ReceiptStatus,
   todayInBangkok,
+  type TransactionInput,
 } from '@expense/shared';
 import { toPage, toSkipTake } from '../common/pagination';
 import { isUniqueViolation } from '../common/unique-violation';
@@ -25,9 +28,16 @@ import type { Prisma } from '../generated/prisma/client';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReceiptStorage } from '../storage/receipt-storage';
+import { confirmReceipt } from './confirm-receipt';
+import { NEWEST_RECEIPT_FIRST } from './pending-receipt';
 import { checkReceiptImage } from './receipt-image';
 import { HarmfulImageException, stopResizing } from './resize-in-child';
-import { RECEIPT_SELECT, toReceipt } from './receipt-response';
+import {
+  RECEIPT_DETAIL_SELECT,
+  RECEIPT_SELECT,
+  toReceipt,
+  toReceiptDetail,
+} from './receipt-response';
 import { SlipReader } from './slip-reader';
 import { UploadCooldown } from './upload-cooldown';
 import { uploadInProgress } from './upload-in-progress';
@@ -59,7 +69,7 @@ export class ReceiptService implements OnApplicationShutdown {
       this.prisma.receipt.findMany({
         where,
         select: RECEIPT_SELECT,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: NEWEST_RECEIPT_FIRST,
         ...toSkipTake(query),
       }),
       this.prisma.receipt.count({ where }),
@@ -68,12 +78,16 @@ export class ReceiptService implements OnApplicationShutdown {
     return toPage(rows.map(toReceipt), total, query.limit);
   }
 
-  async get(userId: string, id: string): Promise<Receipt> {
+  async get(userId: string, id: string): Promise<ReceiptDetail> {
     const where = { id, userId, deletedAt: null };
-    const row = await this.prisma.receipt.findFirst({ where, select: RECEIPT_SELECT });
+    const row = await this.prisma.receipt.findFirst({ where, select: RECEIPT_DETAIL_SELECT });
     if (!row) throw notFound();
     this.checkUnfinished([row]);
-    return toReceipt(row);
+    return toReceiptDetail(row);
+  }
+
+  confirm(userId: string, id: string, input: TransactionInput): Promise<ConfirmReceiptResult> {
+    return confirmReceipt(this.prisma, userId, id, input);
   }
 
   private checkUnfinished(rows: { status: ReceiptStatus }[]): void {

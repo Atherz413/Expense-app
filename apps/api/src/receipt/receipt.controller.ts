@@ -25,11 +25,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  confirmReceiptResultSchema,
   paginatedSchema,
   type PaginationQuery,
   paginationQuerySchema,
+  receiptDetailSchema,
   receiptImageUrlSchema,
   receiptSchema,
+  type TransactionInput,
+  transactionInputSchema,
   uploadReceiptIdSchema,
 } from '@expense/shared';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
@@ -105,8 +109,8 @@ export class ReceiptController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'รายละเอียดสลิป (รูปขอจาก image-url)' })
-  @ApiOkResponse({ standardSchema: receiptSchema })
+  @ApiOperation({ summary: 'รายละเอียดสลิป รวมค่าที่ AI อ่านได้ (รูปขอจาก image-url)' })
+  @ApiOkResponse({ standardSchema: receiptDetailSchema })
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
   get(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.receipts.get(userId, id);
@@ -140,6 +144,26 @@ export class ReceiptController {
   })
   retry(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.reader.retry(userId, id);
+  }
+
+  @Post(':id/confirm')
+  @ApiOperation({
+    summary: 'ยืนยันสลิปเป็นรายการ (source = RECEIPT)',
+    description: 'ยืนยันซ้ำได้รายการเดิม ไม่สร้างใหม่และไม่แก้ทับ',
+  })
+  @ApiCreatedResponse({ standardSchema: confirmReceiptResultSchema })
+  @ApiErrors({
+    400: 'ข้อมูลไม่ถูกต้อง หมวดหรือช่องทางใช้ไม่ได้',
+    ...USER_ENDPOINT_ERRORS,
+    ...NOT_FOUND,
+    409: 'กำลังอ่านสลิปอยู่',
+  })
+  confirm(
+    @CurrentUserId() userId: string,
+    @Param('id', { schema: idParamSchema }) id: string,
+    @Body({ schema: transactionInputSchema }) body: TransactionInput,
+  ) {
+    return this.receipts.confirm(userId, id, body);
   }
 
   @Delete(':id')

@@ -3,6 +3,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import {
   type ApiError,
   paginatedSchema,
+  receiptDetailSchema,
   receiptImageUrlSchema,
   receiptSchema,
   transactionSchema,
@@ -52,7 +53,7 @@ function expectError(response: Response, status: number, message: string) {
 }
 const parse = (response: Response) => {
   expect(response.status).toBe(200);
-  return receiptSchema.strict().parse(response.body);
+  return receiptDetailSchema.strict().parse(response.body);
 };
 const list = async (query = '') => {
   const response = await user.api.get(`/receipts${query}`);

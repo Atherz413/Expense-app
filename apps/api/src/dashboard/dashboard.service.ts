@@ -16,6 +16,7 @@ import {
 import { fromDbDate, toDbDate } from '../common/db-date';
 import { Prisma } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { NEWEST_RECEIPT_FIRST, pendingReceiptsOf } from '../receipt/pending-receipt';
 
 const ZERO = new Prisma.Decimal(0);
 
@@ -30,8 +31,6 @@ const liveOccurrences = (userId: string): Prisma.RecurringOccurrenceWhereInput =
   deletedAt: null,
   recurringItem: { userId, deletedAt: null },
 });
-
-const PENDING_RECEIPT = { status: { in: ['EXTRACTED' as const, 'FAILED' as const] } };
 
 /** ทุก widget คิดใน DB ด้วย aggregate ไม่ดึงทุกรายการมาคิดในแอป (spec ข้อ 11.1 Performance) */
 @Injectable()
@@ -164,12 +163,12 @@ export class DashboardService {
 
   /** Widget D: สลิปที่ยังไม่ยืนยัน ใหม่ไปเก่า */
   async pendingReceipts(userId: string): Promise<PendingReceipts> {
-    const where = { userId, deletedAt: null, ...PENDING_RECEIPT };
+    const where = pendingReceiptsOf(userId);
     const [rows, total] = await Promise.all([
       this.prisma.receipt.findMany({
         where,
         select: { id: true, status: true, aiAmount: true, aiMerchant: true, createdAt: true },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: NEWEST_RECEIPT_FIRST,
         take: WIDGET_ROW_LIMIT,
       }),
       this.prisma.receipt.count({ where }),
@@ -192,7 +191,7 @@ export class DashboardService {
       this.prisma.recurringOccurrence.count({
         where: { ...liveOccurrences(userId), status: 'OVERDUE' },
       }),
-      this.prisma.receipt.count({ where: { userId, deletedAt: null, ...PENDING_RECEIPT } }),
+      this.prisma.receipt.count({ where: pendingReceiptsOf(userId) }),
     ]);
     return { overdueRecurring, pendingReceipts };
   }

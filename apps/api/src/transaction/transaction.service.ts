@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   type CreateTransactionInput,
   type ListTransactionsQuery,
@@ -14,11 +14,11 @@ import { toDbDate } from '../common/db-date';
 import { escapeLike } from '../common/escape-like';
 import { fieldError } from '../common/field-error';
 import { toPage, toSkipTake } from '../common/pagination';
-import { isUniqueViolation } from '../common/unique-violation';
 import { Prisma } from '../generated/prisma/client';
 import { assertChannelUsable } from '../payment-channel/payment-channel-rules';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
+import { createTransaction, toTransactionData, transactionNotFound } from './create-transaction';
 import { deleteTransaction } from './delete-transaction';
 import { toTransaction, TRANSACTION_INCLUDE } from './transaction-response';
 
@@ -74,18 +74,10 @@ export class TransactionService {
           include: TRANSACTION_INCLUDE,
         }));
       if (saved) {
-        if (saved.userId !== userId || saved.deletedAt) throw notFound();
+        if (saved.userId !== userId || saved.deletedAt) throw transactionNotFound();
         return toTransaction(saved);
       }
-      await assertCategoryUsable(tx, { userId, ...input });
-      await assertChannelUsable(tx, { userId, ...input });
-      const data = { ...toData(input), id: input.id, userId, source: 'MANUAL' as const };
-      try {
-        return toTransaction(await tx.transaction.create({ data, include: TRANSACTION_INCLUDE }));
-      } catch (error) {
-        if (isUniqueViolation(error, 'Transaction')) throw notFound();
-        throw error;
-      }
+      return createTransaction(tx, { userId, input, source: 'MANUAL', id: input.id });
     });
   }
 
@@ -98,7 +90,7 @@ export class TransactionService {
       }
       await assertCategoryUsable(tx, { userId, ...input, currentCategoryId: current.categoryId });
       await assertChannelUsable(tx, { userId, ...input });
-      const data = toData(input);
+      const data = toTransactionData(input);
       return toTransaction(
         await tx.transaction.update({ where: { id }, data, include: TRANSACTION_INCLUDE }),
       );
@@ -128,11 +120,9 @@ async function findOwn(tx: Prisma.TransactionClient, userId: string, id: string)
     where: { id, userId, deletedAt: null },
     include: TRANSACTION_INCLUDE,
   });
-  if (!row) throw notFound();
+  if (!row) throw transactionNotFound();
   return row;
 }
-
-const notFound = () => new NotFoundException('ไม่พบรายการนี้');
 
 /** ตัวกรองชุดเดียวของรายการและยอดรวม หมวด/ช่องทางของคนอื่นไม่ตรงอยู่แล้วเพราะกรอง userId */
 function toWhere(userId: string, filter: TransactionFilter): Prisma.TransactionWhereInput {
@@ -147,12 +137,3 @@ function toWhere(userId: string, filter: TransactionFilter): Prisma.TransactionW
       filter.q === undefined ? undefined : { contains: escapeLike(filter.q), mode: 'insensitive' },
   };
 }
-
-const toData = ({ type, amount, date, categoryId, paymentChannelId, note }: TransactionInput) => ({
-  type,
-  amount,
-  date: toDbDate(date),
-  categoryId,
-  paymentChannelId,
-  note,
-});
