@@ -155,6 +155,16 @@ describe('guessing', () => {
     expect(await isLinked()).toBe(true);
   });
 
+  test('linking with your own code in between does not give more tries', async () => {
+    for (let round = 0; round < 3; round += 1) {
+      const code = await requestCode(user);
+      for (let step = 1; step <= 2; step += 1) await send(chat(me, wrongCode(code, step)));
+      await send(chat(me, code));
+      await user.api.delete('/line/link').expect(204);
+    }
+    expect(texts()).toEqual([INVALID, INVALID, LINKED, INVALID, INVALID, LINKED, INVALID, WAIT]);
+  });
+
   test('sending many at once does not give more tries', async () => {
     const code = await requestCode(user);
     await Promise.all(

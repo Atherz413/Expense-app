@@ -24,8 +24,10 @@ import {
 import { truncateAll } from './support/prisma';
 
 const line = new FakeLineClient();
-const MIN = lineAccount(1);
-const OTHER = lineAccount(2);
+/** ตัวนับการเดาอยู่ใน memory ของ api แต่ละ test จึงใช้คนละบัญชี LINE */
+let mine: string;
+let theirs: string;
+let accountCount = 0;
 let app: NestExpressApplication;
 let prisma: PrismaService;
 let user: Account;
@@ -44,6 +46,9 @@ beforeEach(async () => {
   await truncateAll(prisma);
   await seedDefaultCategories(prisma);
   user = await signUpUser(app);
+  accountCount += 2;
+  mine = lineAccount(accountCount);
+  theirs = lineAccount(accountCount + 1);
   line.reset();
 });
 
@@ -71,21 +76,21 @@ describe('linking with a code', () => {
     // เปิดหน้าใหม่ยังเห็นรหัสเดิม
     expect((await getLink(user)).code).toMatchObject({ value: code });
 
-    await send(chat(MIN, ` ${code} `)).expect(200);
+    await send(chat(mine, ` ${code} `)).expect(200);
     expect(lastReply()).toBe('ผูก LINE สำเร็จ จะแจ้งเตือนรายการประจำทุกวันเวลา 09:00');
     expect(await getLink(user)).toMatchObject({ isLinked: true, code: null });
-    expect(await linkedAccounts()).toEqual([['min@mail.com', MIN]]);
+    expect(await linkedAccounts()).toEqual([['min@mail.com', mine]]);
   });
 
   test('a code works for 10 minutes', async () => {
     const code = await requestCode(user);
     minutesLater(10);
-    await send(chat(MIN, code));
+    await send(chat(mine, code));
     expect(lastReply()).toBe(INVALID);
     expect(await linkedAccounts()).toEqual([]);
     user = await loginUser(app);
     expect((await getLink(user)).code).toBeNull();
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     expect(await linkedAccounts()).toHaveLength(1);
   });
 
@@ -93,17 +98,17 @@ describe('linking with a code', () => {
     const old = await requestCode(user);
     const code = await requestCode(user);
     expect(code).not.toBe(old);
-    await send(chat(MIN, old));
+    await send(chat(mine, old));
     expect(lastReply()).toBe(INVALID);
-    await send(chat(MIN, code));
-    await send(chat(OTHER, code));
+    await send(chat(mine, code));
+    await send(chat(theirs, code));
     expect(lastReply()).toBe(INVALID);
-    expect(await linkedAccounts()).toEqual([['min@mail.com', MIN]]);
+    expect(await linkedAccounts()).toEqual([['min@mail.com', mine]]);
   });
 
   test('two chats sending the same code at once link only one', async () => {
     const code = await requestCode(user);
-    await Promise.all([send(chat(MIN, code)), send(chat(OTHER, code))]);
+    await Promise.all([send(chat(mine, code)), send(chat(theirs, code))]);
     expect(await linkedAccounts()).toHaveLength(1);
     expect(line.replies.map((reply) => reply.text).sort()).toEqual([
       'ผูก LINE สำเร็จ จะแจ้งเตือนรายการประจำทุกวันเวลา 09:00',
@@ -115,26 +120,26 @@ describe('linking with a code', () => {
   test('one chat sending the codes of two users at once links only one', async () => {
     const other = await signUpUser(app, 'other@mail.com');
     const codes = [await requestCode(user), await requestCode(other)];
-    const responses = await Promise.all(codes.map((code) => send(chat(MIN, code))));
+    const responses = await Promise.all(codes.map((code) => send(chat(mine, code))));
     expect(responses.map((response) => response.status)).toEqual([200, 200]);
     expect(await linkedAccounts()).toHaveLength(1);
   });
 
   test('a LINE account that belongs to another user has to be unlinked there first', async () => {
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     const other = await signUpUser(app, 'other@mail.com');
     const code = await requestCode(other);
-    await send(chat(MIN, code));
+    await send(chat(mine, code));
     expect(lastReply()).toBe('LINE นี้ผูกกับบัญชีอื่นอยู่แล้ว ยกเลิกการผูกในบัญชีนั้นก่อน');
-    expect(await linkedAccounts()).toEqual([['min@mail.com', MIN]]);
+    expect(await linkedAccounts()).toEqual([['min@mail.com', mine]]);
 
     await user.api.delete('/line/link').expect(204);
-    await send(chat(MIN, code));
-    expect(await linkedAccounts()).toEqual([['other@mail.com', MIN]]);
+    await send(chat(mine, code));
+    expect(await linkedAccounts()).toEqual([['other@mail.com', mine]]);
   });
 
   test('a linked user cannot ask for a code', async () => {
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     const response = await user.api.post('/line/link-code').expect(409);
     expect((response.body as ApiError).message).toBe('ผูก LINE อยู่แล้ว ยกเลิกการผูกก่อน');
   });
@@ -142,7 +147,7 @@ describe('linking with a code', () => {
   test('the code of a suspended user does not work', async () => {
     const code = await requestCode(user);
     await prisma.user.update({ where: { id: user.userId }, data: { status: 'SUSPENDED' } });
-    await send(chat(MIN, code));
+    await send(chat(mine, code));
     expect(lastReply()).toBe(INVALID);
     expect(await linkedAccounts()).toEqual([]);
   });
@@ -153,10 +158,10 @@ describe('linking with a code', () => {
     let tries = 0;
     // บังคับให้ครั้งแรกสุ่มได้รหัสของคนอื่น
     const crypto = jest.requireActual<typeof import('node:crypto')>('node:crypto');
-    const draw = jest.spyOn(crypto, 'randomInt').mockImplementation((() => {
+    const draw = jest.spyOn(crypto, 'randomInt').mockImplementation(() => {
       tries += 1;
       return tries === 1 ? Number(taken) : (Number(taken) + 1) % 1_000_000;
-    }));
+    });
     try {
       expect(Number(await requestCode(user))).toBe((Number(taken) + 1) % 1_000_000);
       expect(tries).toBe(2);
@@ -168,7 +173,7 @@ describe('linking with a code', () => {
 
 describe('unlinking', () => {
   test('from the settings page, as often as you like', async () => {
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     await user.api.delete('/line/link').expect(204);
     await user.api.delete('/line/link').expect(204);
     expect(await getLink(user)).toMatchObject({ isLinked: false, code: null });
@@ -177,15 +182,15 @@ describe('unlinking', () => {
   test('also throws away a code that is waiting', async () => {
     const code = await requestCode(user);
     await user.api.delete('/line/link').expect(204);
-    await send(chat(MIN, code));
+    await send(chat(mine, code));
     expect(await linkedAccounts()).toEqual([]);
   });
 
   test('by blocking the official account', async () => {
-    await linkLine(app, line, user);
-    await send(block(OTHER));
+    await linkLine(app, line, user, mine);
+    await send(block(theirs));
     expect(await linkedAccounts()).toHaveLength(1);
-    await send(block(MIN)).expect(200);
+    await send(block(mine)).expect(200);
     expect(await linkedAccounts()).toEqual([]);
   });
 });
@@ -234,7 +239,7 @@ describe('rounds from before linking', () => {
     await create({ name: 'Netflix', mode: 'AUTO' });
     await create();
     await moveTo('2027-02-20');
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     expect(await rows()).toEqual(
       ['2026-12-15', '2027-01-15', '2027-02-15']
         .flatMap((date) => [`${date} AUTO_PAID`, `${date} OVERDUE`])
@@ -245,11 +250,11 @@ describe('rounds from before linking', () => {
   test('are closed again when linking after a break', async () => {
     await create({ name: 'Netflix', mode: 'AUTO' });
     await moveTo('2026-12-16');
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     await user.api.delete('/line/link').expect(204);
     await moveTo('2027-01-16');
     expect(await rows()).toEqual(['2026-12-15 AUTO_PAID', '2026-12-15 OVERDUE']);
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     expect(await rows()).toEqual([
       '2026-12-15 AUTO_PAID',
       '2026-12-15 OVERDUE',
@@ -261,14 +266,14 @@ describe('rounds from before linking', () => {
   test('an overdue bill can be paid after linking', async () => {
     const bill = await create();
     await moveTo('2026-12-20');
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     await pay(await roundOn(bill.id, '2026-12-15'), '2026-12-20');
   });
 
   test('a bill due today can be paid after linking, and is still overdue news tomorrow', async () => {
     const bill = await create();
     await moveTo('2026-12-15');
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     expect(await rows()).toEqual(['2026-12-15 AUTO_PAID']);
     await pay(await roundOn(bill.id, '2026-12-15'), '2026-12-15');
   });
@@ -276,7 +281,7 @@ describe('rounds from before linking', () => {
   test('a bill due today can be switched to AUTO after linking', async () => {
     const bill = await create();
     await moveTo('2026-12-15');
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     const body = await input({ mode: 'AUTO' });
     await user.api.put(`/recurring-items/${bill.id}`, body).expect(200);
     expect(await prisma.transaction.count()).toBe(1);
@@ -306,8 +311,8 @@ describe('access', () => {
   });
 
   test('the LINE id never leaves the api', async () => {
-    await linkLine(app, line, user);
-    expect(JSON.stringify((await user.api.get('/line/link')).body)).not.toContain(MIN);
+    await linkLine(app, line, user, mine);
+    expect(JSON.stringify((await user.api.get('/line/link')).body)).not.toContain(mine);
   });
 });
 
@@ -319,7 +324,7 @@ describe('without LINE settings', () => {
   afterAll(() => disabled.close());
 
   test('the page can say so, a code is refused, unlinking still works', async () => {
-    await linkLine(app, line, user);
+    await linkLine(app, line, user, mine);
     const account = await loginUser(disabled);
     expect(await getLink(account)).toEqual({
       isAvailable: false,
@@ -329,6 +334,6 @@ describe('without LINE settings', () => {
     });
     await account.api.delete('/line/link').expect(204);
     await account.api.post('/line/link-code').expect(503);
-    await sendEvents(disabled, line, [chat(MIN, '482915')]).expect(401);
+    await sendEvents(disabled, line, [chat(mine, '482915')]).expect(401);
   });
 });

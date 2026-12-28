@@ -19,13 +19,9 @@ export class LinkAttempts {
     return count < MAX_FAILURES ? 'check' : 'wait';
   }
 
-  /** ตรวจไม่ได้เพราะระบบล้ม ไม่ใช่ความผิดของผู้ใช้ */
+  /** ครั้งนี้ไม่นับ: รหัสถูก หรือตรวจไม่ได้เพราะระบบล้ม */
   undo(lineUserId: string): void {
     const count = this.counts.get(lineUserId);
     if (count) this.counts.set(lineUserId, count - 1);
-  }
-
-  clear(lineUserId: string): void {
-    this.counts.delete(lineUserId);
   }
 }

@@ -24,8 +24,4 @@ export class ExpiringMap<Value> {
       this.entries.delete(oldKey);
     }
   }
-
-  delete(key: string): void {
-    this.entries.delete(key);
-  }
 }

@@ -95,7 +95,8 @@ export class LineWebhookService {
     if (step === 'wait') return 'wait';
     try {
       const result = await this.links.linkByCode(code, lineUserId);
-      if (result === 'linked') this.attempts.clear(lineUserId);
+      // คืนแค่ครั้งนี้ ไม่ล้างทั้งหมด ไม่งั้นผูกด้วยรหัสของตัวเองสลับกับการเดาได้ไม่จำกัด
+      if (result === 'linked') this.attempts.undo(lineUserId);
       return result;
     } catch (error) {
       this.attempts.undo(lineUserId);
