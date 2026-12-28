@@ -27,7 +27,14 @@ export function Mascot({ mood }: { mood: MascotMood }) {
       className="size-[92px] shrink-0"
     >
       {/* alt ว่าง เพราะกล่องนอกบอกชื่อแล้ว / unoptimized: ไฟล์เล็กและขนาดพอดีจออยู่แล้ว */}
-      <Image src={`/mascot/${mood}.png`} alt="" width={92} height={92} unoptimized loading="eager" />
+      <Image
+        src={`/mascot/${mood}.png`}
+        alt=""
+        width={92}
+        height={92}
+        unoptimized
+        loading="eager"
+      />
     </div>
   );
 }
