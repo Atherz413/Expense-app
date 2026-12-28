@@ -1,10 +1,7 @@
+import Image from 'next/image';
+
 export type MascotMood = 'happy' | 'worried' | 'shocked' | 'dazed' | 'error' | 'loading';
 
-/**
- * มาสคอต 92 px (design-system 8.4 #3) — ตอนนี้เป็น placeholder ผู้ใช้ยังวาดไม่เสร็จ
- * ป้ายชื่อหน้า HAPPY … ตาม Stitch (spec v2.39) / วาดเสร็จแล้วเปลี่ยนที่นี่ที่เดียว:
- * next/image จาก /mascot/{mood}.png (PNG โปร่งใส 288 × 288, spec v2.38)
- */
 /** ชื่อหน้าสำหรับ screen reader (ข้อความ UI เป็นไทย) */
 const SPOKEN: Record<Exclude<MascotMood, 'loading'>, string> = {
   happy: 'ยิ้ม',
@@ -14,6 +11,7 @@ const SPOKEN: Record<Exclude<MascotMood, 'loading'>, string> = {
   error: 'โหลดไม่สำเร็จ',
 };
 
+/** มาสคอต 92 px (design-system 8.4 #3) ต้นฉบับ SVG อยู่ใน docs/brand */
 export function Mascot({ mood }: { mood: MascotMood }) {
   if (mood === 'loading') {
     // skeleton บนพื้นเข้มใช้ blue-600 (design-system 1.6)
@@ -26,21 +24,10 @@ export function Mascot({ mood }: { mood: MascotMood }) {
       role="img"
       aria-label={`มาสคอต หน้า${SPOKEN[mood]}`}
       data-mood={mood}
-      className="relative grid size-[92px] shrink-0 place-items-center"
+      className="size-[92px] shrink-0"
     >
-      <svg aria-hidden viewBox="0 0 92 92" className="absolute inset-0 size-full">
-        <circle
-          cx="46"
-          cy="46"
-          r="43"
-          strokeWidth="2"
-          strokeDasharray="5 4"
-          className="fill-ink stroke-paper"
-        />
-      </svg>
-      <span className="relative font-display text-home-fab tracking-wider text-paper uppercase italic">
-        {mood}
-      </span>
+      {/* alt ว่าง เพราะกล่องนอกบอกชื่อแล้ว / unoptimized: ไฟล์เล็กและขนาดพอดีจออยู่แล้ว */}
+      <Image src={`/mascot/${mood}.png`} alt="" width={92} height={92} unoptimized loading="eager" />
     </div>
   );
 }
