@@ -1,20 +1,26 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { renderPage } from '@/test/api';
+import { renderPage, replyToGet } from '@/test/api';
 import SettingsPage from './page';
 
 const { logoutAction } = vi.hoisted(() => ({ logoutAction: vi.fn() }));
 vi.mock('@/lib/auth/actions', () => ({ logoutAction }));
 
-beforeEach(() => vi.resetAllMocks());
+vi.mock('@/lib/api/client', async () => (await import('@/test/api')).mockClient);
 
-test('logging out lives here until LINE linking arrives', async () => {
+beforeEach(() => {
+  vi.resetAllMocks();
+  replyToGet({});
+});
+
+test('logging out works while the LINE card is still loading', async () => {
   const assign = vi.fn();
   vi.stubGlobal('location', { ...window.location, assign });
   logoutAction.mockResolvedValue(undefined);
   renderPage(<SettingsPage />);
   expect(screen.getByRole('heading', { name: 'ตั้งค่า' })).toBeTruthy();
+  expect(screen.getByRole('status', { name: 'กำลังโหลด' })).toBeTruthy();
   expect(screen.getByRole('link', { name: 'กลับ' }).getAttribute('href')).toBe('/home');
   await userEvent.click(screen.getByRole('button', { name: 'ออกจากระบบ' }));
   expect(logoutAction).toHaveBeenCalledOnce();
