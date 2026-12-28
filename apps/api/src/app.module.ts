@@ -11,6 +11,7 @@ import { CategoryModule } from './category/category.module';
 import { ClientIpThrottlerGuard, throttlerOptions } from './common/throttling';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { validateEnv } from './config/env';
+import { LineModule } from './line/line.module';
 import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { ReceiptModule } from './receipt/receipt.module';
@@ -30,6 +31,7 @@ import { TransactionModule } from './transaction/transaction.module';
     RecurringModule,
     DashboardModule,
     ReceiptModule,
+    LineModule,
     AdminModule,
   ],
   // ทำงานตามลำดับนี้กับทุก endpoint
