@@ -14,7 +14,7 @@ import {
 import type { Response } from 'supertest';
 import { v7 as uuidv7 } from 'uuid';
 import { seedDefaultCategories } from '../prisma/seed/seed';
-import type { Prisma } from '../src/generated/prisma/client';
+import type { LineNotificationType, Prisma } from '../src/generated/prisma/client';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { RecurringCron } from '../src/recurring/recurring-cron';
 import { type Account, loginAdmin, loginUser, signUpUser } from './support/account';
@@ -125,8 +125,11 @@ async function booked() {
 }
 const notifications = async () => {
   const rows = await prisma.lineNotification.findMany({ include: { occurrence: true } });
-  return rows.map((row) => `${day(row.occurrence.dueDate)} ${row.type}`);
+  return rows.map((row) => `${day(row.occurrence.dueDate)} ${row.type}`).sort();
 };
+/** แถวที่การผูก LINE ใส่ไว้ก่อน */
+const markNotNeeded = (occurrenceId: string, type: LineNotificationType) =>
+  prisma.lineNotification.create({ data: { occurrenceId, type, sentAt: new Date() } });
 
 function expectError(response: Response, status: number, message: string) {
   expect(response.status).toBe(status);
@@ -165,10 +168,10 @@ describe('create', () => {
     });
   });
 
-  test('REMIND due today waits for the user', async () => {
+  test('REMIND due today waits for the user, who needs no reminder of what they just added', async () => {
     const bill = await createBill({ dueDay: 1 });
     expect(await rounds(bill.id)).toEqual(['2026-12-01 UPCOMING']);
-    expect(await notifications()).toEqual([]);
+    expect(await notifications()).toEqual(['2026-12-01 DUE_TODAY']);
   });
 
   test('00:30 in Bangkok already counts as the new day', async () => {
@@ -411,7 +414,25 @@ describe('update', () => {
     const { id } = await createBill({ dueDay: 1 });
     parse(await update(id, { name: 'ค่าไฟ', dueDay: 1, mode: 'AUTO' }));
     expect(await rounds(id)).toEqual(['2026-12-01 PAID', '2027-01-01 UPCOMING']);
-    expect(await notifications()).toEqual(['2026-12-01 AUTO_PAID']);
+    expect(await notifications()).toEqual(['2026-12-01 AUTO_PAID', '2026-12-01 DUE_TODAY']);
+  });
+
+  test('a bill moved to today is not reminded today, but a new amount changes nothing', async () => {
+    const { id } = await createBill();
+    parse(await update(id, { name: 'ค่าไฟ', mode: 'REMIND', dueDay: 1 }));
+    expect(await notifications()).toEqual(['2026-12-01 DUE_TODAY']);
+
+    const other = await createBill({ name: 'ค่าน้ำ', dueDay: 2 });
+    await moveTo('2026-12-02');
+    parse(await update(other.id, { name: 'ค่าน้ำ', mode: 'REMIND', dueDay: 2, amount: '99' }));
+    expect(await notifications()).toEqual(['2026-12-01 DUE_TODAY']);
+  });
+
+  test('switching to AUTO works when LINE was already told not to send the round', async () => {
+    const { id } = await createBill({ dueDay: 1 });
+    await markNotNeeded(await roundOn(id, '2026-12-01'), 'AUTO_PAID');
+    parse(await update(id, { name: 'ค่าไฟ', dueDay: 1, mode: 'AUTO' }));
+    expect(await rounds(id)).toEqual(['2026-12-01 PAID', '2027-01-01 UPCOMING']);
   });
 
   test('a date that already has a round is skipped', async () => {
@@ -629,6 +650,24 @@ describe('pay', () => {
     expect((await pay(roundId, { date: '2026-12-02' })).status).toBe(400);
     expect((await pay(roundId, { paymentChannelId: randomUUID() })).status).toBe(400);
     expect(await booked()).toEqual([]);
+  });
+});
+
+describe('LINE after the user pays', () => {
+  test('a bill paid by hand never reads as booked by the system, even after switching to AUTO', async () => {
+    const { id } = await createBill();
+    await pay(await roundOn(id, '2026-12-15')).expect(201);
+    parse(await update(id, { name: 'ค่าไฟ', mode: 'AUTO' }));
+    expect(await notifications()).toEqual(['2026-12-15 AUTO_PAID']);
+  });
+
+  test('a round LINE was already told not to send can still be paid', async () => {
+    const { id } = await createBill();
+    await runCronOn('2026-12-20');
+    const overdue = await roundOn(id, '2026-12-15');
+    await markNotNeeded(overdue, 'AUTO_PAID');
+    await pay(overdue, { date: '2026-12-20' }).expect(201);
+    expect(await notifications()).toEqual(['2026-12-15 AUTO_PAID']);
   });
 });
 

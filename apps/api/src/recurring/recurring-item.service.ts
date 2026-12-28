@@ -19,7 +19,7 @@ import type { Prisma, RecurringItem } from '../generated/prisma/client';
 import { assertChannelUsable } from '../payment-channel/payment-channel-rules';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
-import { openRoundOnOrAfter, settleRounds } from './rounds';
+import { openRoundByUser, settleRounds } from './rounds';
 
 @Injectable()
 export class RecurringItemService {
@@ -84,7 +84,7 @@ export class RecurringItemService {
       await assertInputUsable(tx, userId, input);
       const item = await createItem(tx, { ...input, userId });
       const today = todayInBangkok();
-      await openRoundOnOrAfter(tx, item, today);
+      await openRoundByUser(tx, item, today);
       await settleRounds(tx, item, today, { skipLine: true });
       return getDetail(tx, userId, item.id);
     });
@@ -103,7 +103,7 @@ export class RecurringItemService {
           where: { recurringItemId: id, status: 'UPCOMING', deletedAt: null },
           data: { deletedAt: new Date() },
         });
-        await openRoundOnOrAfter(tx, item, today);
+        await openRoundByUser(tx, item, today);
       }
       // เหลือแค่รอบวันนี้ที่ลงบัญชีได้ เพราะรอบเก่ากว่านี้จบไปแล้วข้างบน
       await settleRounds(tx, item, today, { skipLine: true });
