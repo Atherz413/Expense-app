@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# push ใหม่ใน PR เดิมยกเลิกรอบเก่า ส่วน main ตรวจครบทุก commit
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # action ล็อกด้วย commit SHA เพราะ tag ถูกย้ายไปชี้โค้ดอื่นได้ (เช็ครุ่นล่าสุด 28 Dec 2026)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # รุ่น pnpm มาจาก packageManager ใน package.json
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          # เครื่องของ GitHub อาจมี Node 24 ที่เก่ากว่า engines ใน package.json
+          check-latest: true
+
+      # ไม่ใช้ cache เพื่อให้ทุกรอบเป็นการติดตั้งใหม่ทั้งหมด
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm dedupe --check
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm build
+
+      # ใช้ docker-compose.yml ตัวเดียวกับเครื่องพัฒนา รุ่นของ Postgres จึงตรงกันเสมอ
+      - name: Start Postgres
+        run: docker compose up -d --wait
+      # ค่าสมมติที่สุ่มใหม่ทุกรอบ ห้ามใส่ key จริงของ R2, Claude หรือ LINE ที่นี่
+      - name: Create test env
+        run: |
+          {
+            echo "WEB_ORIGIN=http://localhost:3000"
+            echo "TEST_DATABASE_URL=postgresql://expense:expense@localhost:5432/expense_test"
+            echo "JWT_ACCESS_SECRET=$(openssl rand -hex 32)"
+            echo "REFRESH_TOKEN_SECRET=$(openssl rand -hex 32)"
+            echo "INTERNAL_API_SECRET=$(openssl rand -hex 32)"
+          } >> "$GITHUB_ENV"
+      - run: pnpm test
+
+      - name: Install Chromium
+        run: pnpm --filter @expense/web exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:layout
