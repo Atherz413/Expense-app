@@ -62,10 +62,10 @@ test('the child process sees none of the api secrets', async () => {
 describe('an image that is too heavy', () => {
   test('using too much memory kills only the child and counts as harmful', async () => {
     const spawned = watchSpawn();
+    const image = await narrowPng();
+    // จับเวลาเฉพาะ process ลูก: ต้องจบก่อน 3 วินาที จึงแน่ใจว่าถูก kill เพราะ memory ไม่ใช่เพราะหมดเวลา
     const started = performance.now();
-    expect(await failureOf(resizeInChild(await narrowPng(), false))).toBeInstanceOf(
-      HarmfulImageException,
-    );
+    expect(await failureOf(resizeInChild(image, false))).toBeInstanceOf(HarmfulImageException);
     expect(performance.now() - started).toBeLessThan(2500);
     expect(spawned[0]!.child.signalCode).toBe('SIGKILL');
     expect(process.memoryUsage.rss()).toBeLessThan(1024 ** 3);

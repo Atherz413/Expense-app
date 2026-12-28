@@ -9,9 +9,9 @@
     "build:shared": "pnpm --filter @expense/shared build",
     "build": "pnpm -r build",
     "dev": "pnpm build:shared && pnpm -r --parallel dev",
-    "lint": "pnpm build:shared && eslint .",
+    "lint": "pnpm build:shared && pnpm --filter @expense/web exec next typegen && eslint .",
     "typecheck": "pnpm build:shared && pnpm -r typecheck",
-    "test": "pnpm build:shared && pnpm -r test",
+    "test": "pnpm build:shared && pnpm -r --workspace-concurrency=1 test",
     "test:layout": "pnpm build:shared && pnpm --filter @expense/web test:layout",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

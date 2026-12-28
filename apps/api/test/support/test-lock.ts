@@ -8,6 +8,7 @@ const TEST_LOCK_KEY = 20261221;
  * จึงจองล็อกไว้ตลอดการรัน ชุดที่มาทีหลังรอจนชุดแรกจบ / ล็อกหลุดเองเมื่อ connection ปิด แม้ jest จะพัง
  */
 export async function acquireTestLock(url: string): Promise<pg.Client> {
+  await createDatabaseIfMissing(url);
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   const { rows } = await client.query<{ locked: boolean }>(
@@ -20,4 +21,19 @@ export async function acquireTestLock(url: string): Promise<pg.Client> {
     await client.query('SELECT pg_advisory_lock($1)', [TEST_LOCK_KEY]);
   }
   return client;
+}
+
+/** เครื่องใหม่ยังไม่มี expense_test: ต้องสร้างก่อนจองล็อก เพราะล็อกอยู่ใน database นั้น */
+async function createDatabaseIfMissing(url: string): Promise<void> {
+  const name = new URL(url).pathname.slice(1);
+  const serverUrl = new URL(url);
+  serverUrl.pathname = '/postgres';
+  const server = new pg.Client({ connectionString: serverUrl.href });
+  await server.connect();
+  try {
+    const { rowCount } = await server.query('SELECT 1 FROM pg_database WHERE datname = $1', [name]);
+    if (!rowCount) await server.query(`CREATE DATABASE ${pg.escapeIdentifier(name)}`);
+  } finally {
+    await server.end();
+  }
 }

@@ -1,7 +1,7 @@
 # Project Spec v2 — แอปบัญชีรายรับรายจ่าย (Personal Project)
  
 > ไฟล์นี้เป็น source of truth ของการตัดสินใจทั้งหมด ถ้าเปลี่ยนอะไร ให้แก้ที่นี่
-> **เวอร์ชันปัจจุบัน: v2.54 (28 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
+> **เวอร์ชันปัจจุบัน: v2.55 (28 Dec 2026)** — ประวัติการแก้ไขทั้งหมดอยู่ใน `docs/spec-changelog.md`
  
 ## 1. ภาพรวม
 เว็บแอปบันทึกรายรับรายจ่ายส่วนบุคคลแบบหลายผู้ใช้ ใช้บนมือถือเป็นหลัก (PWA) ทำมาเพื่อแทน Google Sheet ที่ใช้อยู่ จุดเด่นคือบันทึกเร็วบนมือถือ สแกนสลิปด้วย AI และรายการประจำที่ลงบัญชีให้เองพร้อมแจ้งเตือนผ่าน LINE
@@ -456,6 +456,10 @@ User มี `status` (ACTIVE / SUSPENDED), `lineUserId` (ถ้าผูก LINE
 - API: REST, แยก module ตาม domain, ทุก endpoint มี Swagger decorator
 - Code quality: ESLint + Prettier
 - Git: GitHub, Conventional Commits (feat:, fix:, ...)
+- **CI (v2.55):** GitHub Actions `.github/workflows/ci.yml` รันทุก PR เข้า main และทุก push เข้า main / ไม่ผ่าน → ห้าม merge
+  - ลำดับ: `pnpm install --frozen-lockfile` → `pnpm dedupe --check` → format:check → lint → typecheck → build → test → test:layout / ติดตั้งใหม่ทุกรอบ ไม่ใช้ cache
+  - Node จาก `.nvmrc`, pnpm จาก `packageManager`, Postgres จาก `docker-compose.yml` ตัวเดียวกับเครื่องพัฒนา / push ใหม่ใน PR เดิมยกเลิกรอบเก่า / จำกัด 20 นาที
+  - สิทธิ์ `contents: read` อย่างเดียว ไม่ใช้ `pull_request_target` / ไม่มี secret จริงใน GitHub env ของ test เป็นค่าสุ่มใหม่ทุกรอบ / test ห้ามเรียก R2, Claude, LINE จริง / action ภายนอกล็อกด้วย commit SHA เต็ม
 - Test: DB test ใช้ database แยก `expense_test` สร้างด้วย `prisma migrate deploy` / `migrate reset` **ห้ามใช้ `db push`** (partial unique index และ CHECK ที่เป็น raw SQL จะไม่ถูกสร้าง) ล้างข้อมูลด้วย `TRUNCATE ... CASCADE` / unit test ของ business rule ใน service (Jest), component หลัก (Vitest), e2e test flow Auth
 - Docs: README อธิบายวิธีรันด้วย docker-compose, Swagger ทุก endpoint
  

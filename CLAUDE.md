@@ -93,8 +93,8 @@
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:` ...) / การแก้ spec ใช้ `docs(spec): ...`
 - ห้าม commit secret / `.env` — ใช้ `.env.example`
 - ถามผู้ใช้ก่อน push
-- PR ที่แก้ `package.json` หรือ `pnpm-lock.yaml` ต้อง clone ใหม่ในโฟลเดอร์ชั่วคราว แล้วรัน `pnpm install --frozen-lockfile`, lint, typecheck, build ให้ผ่านก่อน merge เพราะ `node_modules` เก่าบังปัญหาได้ (เกิดจริงใน PR #13)
-- repo ไม่มี review อัตโนมัติบน PR (ไม่มี GitHub Actions / App)
+- **ห้าม merge ถ้า CI ไม่ผ่าน** (`.github/workflows/ci.yml` ติดตั้งใหม่ทั้งหมดทุกรอบ จึงจับปัญหาที่ `node_modules` เก่าบังไว้ได้ เช่นที่เกิดใน PR #13) / ผ่านในเครื่องแต่ไม่ผ่านบน GitHub → หาสาเหตุ ห้ามข้ามหรือลบ test
+- GitHub Actions ตรวจแค่ lockfile, format, lint, typecheck, build และ test **ไม่ได้ review โค้ด** (repo ไม่มี review อัตโนมัติบน PR)
 - Security review ทุก PR ก่อน merge: sub-agent ใหม่ที่ไม่ได้เขียนโค้ดเป็นคนหา → session ที่เขียนโค้ดเปิดโค้ดยืนยันทุกข้อ → ส่งรายงานให้ผู้ใช้ตรวจอีกรอบ / ข้อที่ตัดสินว่าไม่จริงต้องอยู่ในรายงานพร้อมเหตุผล
 
 ## 6. การทำงานใน Orca (git worktree)
