@@ -3,6 +3,7 @@ import { Bangers, IBM_Plex_Sans_Thai, Kanit } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { QueryProvider } from '@/components/query-provider';
 import { APP_FULL_NAME, APP_NAME } from '@/lib/app-name';
+import { THEME_COLOR } from '@/lib/theme-color';
 import './globals.css';
 
 // design-system ข้อ 2.1: เปลี่ยนฟอนต์ที่นี่ที่เดียว
@@ -32,6 +33,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   // ต้องมีเพื่อให้ env(safe-area-inset-*) มีค่าตอนเป็น PWA (design-system ข้อ 4.2)
   viewportFit: 'cover',
+  // สีแถบสถานะ หน้าพื้นเข้มตั้งทับเองที่ page
+  themeColor: THEME_COLOR.light,
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
