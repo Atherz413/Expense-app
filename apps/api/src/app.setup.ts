@@ -6,6 +6,9 @@ import helmet from 'helmet';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import type { Env } from './config/env';
 
+/** rawBody: ลายเซ็นของ LINE ตรวจจาก byte ที่ได้รับมาตรงๆ */
+export const APP_OPTIONS = { rawBody: true };
+
 /** ใช้ทั้งใน main.ts และ test เพื่อให้ test รันกับแอปที่ตั้งค่าเหมือนจริง */
 export function configureApp(app: NestExpressApplication) {
   const config = app.get<ConfigService<Env, true>>(ConfigService);

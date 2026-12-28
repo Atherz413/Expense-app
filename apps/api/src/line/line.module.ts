@@ -1,11 +1,19 @@
-import { Module } from '@nestjs/common';
+import { type MiddlewareConsumer, Module, type NestModule } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { noStore } from '../common/no-store';
 import type { Env } from '../config/env';
 import { LineClient } from './line-client';
+import { LineLinkController } from './line-link.controller';
+import { LineLinkService } from './line-link.service';
 import { readLineSettings } from './line-settings';
+import { LineWebhookController } from './line-webhook.controller';
+import { LineWebhookService } from './line-webhook.service';
 
 @Module({
+  controllers: [LineLinkController, LineWebhookController],
   providers: [
+    LineLinkService,
+    LineWebhookService,
     {
       provide: LineClient,
       inject: [ConfigService],
@@ -20,4 +28,9 @@ import { readLineSettings } from './line-settings';
     },
   ],
 })
-export class LineModule {}
+export class LineModule implements NestModule {
+  /** คำตอบมีรหัสผูก LINE ห้าม cache */
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(noStore).forRoutes(LineLinkController);
+  }
+}

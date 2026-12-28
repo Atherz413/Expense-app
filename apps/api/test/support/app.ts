@@ -3,7 +3,7 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLIENT_IP_HEADER, INTERNAL_SECRET_HEADER } from '@expense/shared';
 import { AppModule } from '../../src/app.module';
-import { configureApp } from '../../src/app.setup';
+import { APP_OPTIONS, configureApp } from '../../src/app.setup';
 import { SlipAi } from '../../src/ai/slip-ai';
 import { LineClient } from '../../src/line/line-client';
 import { ReceiptStorage } from '../../src/storage/receipt-storage';
@@ -23,7 +23,7 @@ export async function createTestApp(
   if (slipAi) builder.overrideProvider(SlipAi).useValue(slipAi);
   if (line) builder.overrideProvider(LineClient).useValue(line);
   const module = await builder.compile();
-  const app = module.createNestApplication<NestExpressApplication>();
+  const app = module.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   configureApp(app);
   await app.init();
   return app;
