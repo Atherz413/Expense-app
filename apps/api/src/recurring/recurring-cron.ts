@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { APP_TIME_ZONE, todayInBangkok } from '@expense/shared';
 import { toDbDate } from '../common/db-date';
-import { Prisma } from '../generated/prisma/client';
+import { errorCode } from '../common/error-code';
 import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { settleRounds } from './rounds';
@@ -58,10 +58,4 @@ export class RecurringCron {
       this.logger.error(`ลงบัญชีรายการประจำ ${id} ไม่สำเร็จ (${errorCode(error)})`);
     }
   }
-}
-
-/** ไม่เขียน error.message ลง log เพราะข้อความของ Prisma อาจมีชื่อรายการและยอดเงิน */
-function errorCode(error: unknown): string {
-  if (error instanceof Prisma.PrismaClientKnownRequestError) return error.code;
-  return error instanceof Error ? error.name : 'unknown';
 }

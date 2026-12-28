@@ -6,7 +6,7 @@ import { type ChangeEvent, useRef, useState } from 'react';
 import { v7 as uuidv7 } from 'uuid';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogActions } from '@/components/ui/dialog';
-import { showErrorToast, showSuccessToast } from '@/components/ui/toast';
+import { showErrorToast } from '@/components/ui/toast';
 import { statusOf, toSubmitFailure } from '@/lib/api/errors';
 import { type ReceiptUpload, useUploadReceipt } from '@/lib/api/receipts';
 
@@ -30,7 +30,7 @@ function retryMessage(error: unknown): string | null {
  * เลือกรูปแล้วอัปโหลดทันที
  * scanButton วางได้ตามแบบของแต่ละ state / uploadParts ต้องอยู่ในหน้าตลอด ไม่งั้นรูปที่รอลองใหม่หาย
  */
-export function useSlipUpload(onUploaded: () => void) {
+export function useSlipUpload(onUploaded: (id: string) => void) {
   const upload = useUploadReceipt();
   const fileInput = useRef<HTMLInputElement>(null);
   const [retry, setRetry] = useState<{ slip: ReceiptUpload; message: string } | null>(null);
@@ -45,8 +45,7 @@ export function useSlipUpload(onUploaded: () => void) {
       return showErrorToast(toSubmitFailure(error).message);
     }
     setRetry(null);
-    showSuccessToast('อัปโหลดสลิปแล้ว');
-    onUploaded();
+    onUploaded(slip.id);
   }
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {

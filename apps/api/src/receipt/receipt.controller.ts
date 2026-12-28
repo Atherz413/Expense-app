@@ -4,7 +4,6 @@ import {
   Controller,
   Delete,
   Get,
-  Header,
   HttpCode,
   HttpStatus,
   Param,
@@ -25,11 +24,15 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import {
+  confirmReceiptResultSchema,
   paginatedSchema,
   type PaginationQuery,
   paginationQuerySchema,
+  receiptDetailSchema,
   receiptImageUrlSchema,
   receiptSchema,
+  type TransactionInput,
+  transactionInputSchema,
   uploadReceiptIdSchema,
 } from '@expense/shared';
 import { ApiErrors, USER_ENDPOINT_ERRORS } from '../common/api-docs';
@@ -37,6 +40,7 @@ import { CurrentUserId, Roles } from '../common/auth-decorators';
 import { idParamSchema } from '../common/id-param';
 import { ReceiptFileInterceptor } from './receipt-file.interceptor';
 import { ReceiptService } from './receipt.service';
+import { SlipReader } from './slip-reader';
 import { UploadCooldownGuard } from './upload-cooldown';
 
 const INVALID = { 400: 'ข้อมูลไม่ถูกต้อง' };
@@ -48,7 +52,10 @@ const STORAGE_DOWN = { 503: 'ที่เก็บรูปใช้งานไ
 @Roles('USER')
 @Controller('receipts')
 export class ReceiptController {
-  constructor(private readonly receipts: ReceiptService) {}
+  constructor(
+    private readonly receipts: ReceiptService,
+    private readonly reader: SlipReader,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'สลิปของผู้ใช้ ใหม่ไปเก่า แบ่งหน้า' })
@@ -101,15 +108,14 @@ export class ReceiptController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'รายละเอียดสลิป (รูปขอจาก image-url)' })
-  @ApiOkResponse({ standardSchema: receiptSchema })
+  @ApiOperation({ summary: 'รายละเอียดสลิป รวมค่าที่ AI อ่านได้ (รูปขอจาก image-url)' })
+  @ApiOkResponse({ standardSchema: receiptDetailSchema })
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND })
   get(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.receipts.get(userId, id);
   }
 
   @Get(':id/image-url')
-  @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'ขอลิงก์ดูรูปสลิป อายุ 10 นาที',
     description: 'ใครมีลิงก์ก็เปิดรูปได้จนหมดอายุ ห้ามเก็บหรือส่งต่อ',
@@ -118,6 +124,44 @@ export class ReceiptController {
   @ApiErrors({ ...INVALID, ...USER_ENDPOINT_ERRORS, ...NOT_FOUND, ...STORAGE_DOWN })
   imageUrl(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
     return this.receipts.imageUrl(userId, id);
+  }
+
+  @Post(':id/retry')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'ให้ AI อ่านสลิปที่อ่านไม่สำเร็จอีกครั้ง',
+    description: 'ได้ 3 ครั้งต่อสลิป / ใบที่รออ่านหรือกำลังอ่านอยู่ได้สลิปเดิม ไม่นับครั้ง',
+  })
+  @ApiOkResponse({ standardSchema: receiptSchema })
+  @ApiErrors({
+    400: 'ลองใหม่ครบ 3 ครั้งแล้ว หรือข้อมูลไม่ถูกต้อง',
+    ...USER_ENDPOINT_ERRORS,
+    ...NOT_FOUND,
+    409: 'สลิปนี้อ่านสำเร็จหรือยืนยันไปแล้ว',
+    503: 'กำลังอ่านสลิปอื่นเต็มทุกช่อง ไม่นับครั้ง',
+  })
+  retry(@CurrentUserId() userId: string, @Param('id', { schema: idParamSchema }) id: string) {
+    return this.reader.retry(userId, id);
+  }
+
+  @Post(':id/confirm')
+  @ApiOperation({
+    summary: 'ยืนยันสลิปเป็นรายการ (source = RECEIPT)',
+    description: 'ยืนยันซ้ำได้รายการเดิม ไม่สร้างใหม่และไม่แก้ทับ',
+  })
+  @ApiCreatedResponse({ standardSchema: confirmReceiptResultSchema })
+  @ApiErrors({
+    400: 'ข้อมูลไม่ถูกต้อง หมวดหรือช่องทางใช้ไม่ได้',
+    ...USER_ENDPOINT_ERRORS,
+    ...NOT_FOUND,
+    409: 'กำลังอ่านสลิปอยู่',
+  })
+  confirm(
+    @CurrentUserId() userId: string,
+    @Param('id', { schema: idParamSchema }) id: string,
+    @Body({ schema: transactionInputSchema }) body: TransactionInput,
+  ) {
+    return this.receipts.confirm(userId, id, body);
   }
 
   @Delete(':id')

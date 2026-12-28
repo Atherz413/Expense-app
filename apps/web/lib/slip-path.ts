@@ -2,7 +2,9 @@ import type { Receipt } from '@expense/shared';
 import { transactionHref } from './history-path';
 import { SLIPS_PATH } from './nav-items';
 
-export const slipHref = (id: string) => `${SLIPS_PATH}/${id}`;
+/** dashboardMonth = เปิดจากสรุปภาพรวมของเดือนนั้น บันทึกครบแล้วกลับไปเดือนเดิม */
+export const slipHref = (id: string, dashboardMonth?: string) =>
+  `${SLIPS_PATH}/${id}${dashboardMonth ? `?from=dashboard&month=${dashboardMonth}` : ''}`;
 
 export const slipListHref = (page: number) =>
   page > 1 ? `${SLIPS_PATH}?page=${page}` : SLIPS_PATH;

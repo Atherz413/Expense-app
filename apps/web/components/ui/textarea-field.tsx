@@ -7,6 +7,7 @@ type TextareaFieldProps = ComponentProps<'textarea'> & FieldTexts;
 export function TextareaField({
   label,
   optional,
+  fromAi,
   counter,
   hint,
   error,
@@ -14,7 +15,7 @@ export function TextareaField({
   ...props
 }: TextareaFieldProps) {
   return (
-    <Field {...{ label, optional, counter, hint, error }}>
+    <Field {...{ label, optional, fromAi, counter, hint, error }}>
       {(control) => (
         <textarea
           {...control}

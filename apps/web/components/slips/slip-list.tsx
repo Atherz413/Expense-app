@@ -12,7 +12,7 @@ import { ListCard, ListRow, RowText } from '@/components/ui/list-row';
 import { Pagination } from '@/components/ui/pagination';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
 import { useReceipts } from '@/lib/api/receipts';
-import { slipListHref, slipRowHref } from '@/lib/slip-path';
+import { slipHref, slipListHref, slipRowHref } from '@/lib/slip-path';
 import { cn } from '@/lib/utils';
 import { SlipBadge } from './slip-badge';
 import { uploadDate } from './upload-date';
@@ -22,9 +22,8 @@ import { useSlipUpload } from './use-slip-upload';
 export function SlipList({ page }: { page: number }) {
   const router = useRouter();
   const isOpen = useIsOpen();
-  const { scanButton, uploadParts } = useSlipUpload(() => {
-    // ใบใหม่อยู่หน้า 1
-    if (isOpen.current && page > 1) router.replace(slipListHref(1));
+  const { scanButton, uploadParts } = useSlipUpload((id) => {
+    if (isOpen.current) router.push(slipHref(id));
   });
   return (
     <>

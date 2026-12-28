@@ -14,7 +14,7 @@ import {
   withThumbnail,
 } from '../../test/support/slip-images';
 import { readJpegScans } from './jpeg-scans';
-import { checkReceiptImage } from './receipt-image';
+import { checkReceiptImage, resizeForAi } from './receipt-image';
 
 const WRONG_TYPE = 'ใช้ได้เฉพาะไฟล์ JPG, PNG หรือ WEBP';
 const UNREADABLE = 'เปิดรูปนี้ไม่ได้ กรุณาเลือกรูปใหม่';
@@ -360,5 +360,39 @@ describe('the resized copy', () => {
     const { resized } = await checkReceiptImage(transparent);
     const [red] = await sharp(resized).raw().toBuffer();
     expect(red).toBeGreaterThan(250);
+  });
+});
+
+describe('shrinking a stored image again', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const never = new AbortController().signal;
+
+  test.each(['jpeg', 'png', 'webp'] as const)(
+    'a %s gives the same bytes as the upload',
+    async (format) => {
+      const image = await slipImage(format);
+      const { resized } = await checkReceiptImage(image);
+      expect((await resizeForAi(image, never)).equals(resized)).toBe(true);
+    },
+  );
+
+  test('a file that is no image is refused', async () => {
+    await expect(resizeForAi(Buffer.from('gone'), never)).rejects.toThrow(BadRequestException);
+  });
+
+  test('one that is no longer wanted stops waiting, starts no process and holds up nobody', async () => {
+    const image = await slipImage('jpeg');
+    const spawn = jest.spyOn(childProcess, 'spawn');
+    const controller = new AbortController();
+    const first = checkReceiptImage(image);
+    const unwanted = resizeForAi(image, controller.signal);
+    const last = checkReceiptImage(image);
+    controller.abort(new Error('too late'));
+    let firstIsDone = false;
+    void first.then(() => (firstIsDone = true));
+    await expect(unwanted).rejects.toThrow('too late');
+    expect(firstIsDone).toBe(false);
+    await Promise.all([first, last]);
+    expect(spawn).toHaveBeenCalledTimes(2);
   });
 });

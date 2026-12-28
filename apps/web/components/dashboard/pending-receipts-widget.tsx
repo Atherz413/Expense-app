@@ -16,7 +16,7 @@ const TITLE = 'ต้องจัดการ';
  * loading และ error ต้องแสดง ไม่งั้นโหลดไม่สำเร็จจะดูเหมือนไม่มีสลิปค้าง (spec v2.38)
  * ชื่อแถว "สลิป · ร้าน" (Stitch เขียน "สลิปโอนเงิน" แต่ api ไม่มีชนิดของสลิป มีแค่ชื่อร้านที่ AI อ่านได้)
  */
-export function PendingReceiptsWidget({ className }: { className?: string }) {
+export function PendingReceiptsWidget({ month, className }: { month: string; className?: string }) {
   const receipts = usePendingReceipts();
   if (receipts.data?.total === 0) return null;
   if (receipts.isPending) {
@@ -33,7 +33,7 @@ export function PendingReceiptsWidget({ className }: { className?: string }) {
       ) : (
         <ul className="divide-y divide-border">
           {receipts.data.items.map((receipt) => (
-            <ListRow key={receipt.id} variant="widget" href={slipHref(receipt.id)}>
+            <ListRow key={receipt.id} variant="widget" href={slipHref(receipt.id, month)}>
               <RowText
                 title={receipt.aiMerchant ? `สลิป · ${receipt.aiMerchant}` : 'สลิป'}
                 detail={[receipt.aiAmount && formatMoney(receipt.aiAmount), uploadDate(receipt)]

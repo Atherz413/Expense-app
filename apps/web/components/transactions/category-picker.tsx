@@ -3,7 +3,7 @@
 import type { TransactionType } from '@expense/shared';
 import { Check } from 'lucide-react';
 import { type ReactNode, useId, useState } from 'react';
-import { FieldMessage, fieldLabelClass } from '@/components/ui/field';
+import { AiMark, FieldMessage, fieldLabelClass } from '@/components/ui/field';
 import { Loading, Skeleton } from '@/components/ui/skeleton';
 import { useCategories, useFrequentCategories } from '@/lib/api/categories';
 import { cn } from '@/lib/utils';
@@ -14,12 +14,20 @@ type CategoryPickerProps = {
   value: string;
   onChange: (categoryId: string) => void;
   error?: string;
+  fromAi?: boolean;
   /** หมวดเดิมของรายการที่กำลังแก้ ใช้แสดงชื่อระหว่างที่ยังโหลดหมวดไม่เสร็จ */
   current?: { id: string; name: string };
 };
 
 /** 5 หมวดที่ใช้บ่อยแตะเดียวเลือกได้ ที่เหลืออยู่ใน "ทั้งหมด" (spec ข้อ 10 F1) */
-export function CategoryPicker({ type, value, onChange, error, current }: CategoryPickerProps) {
+export function CategoryPicker({
+  type,
+  value,
+  onChange,
+  error,
+  fromAi,
+  current,
+}: CategoryPickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const labelId = useId();
   const frequent = useFrequentCategories(type);
@@ -34,9 +42,12 @@ export function CategoryPicker({ type, value, onChange, error, current }: Catego
 
   return (
     <div role="group" aria-labelledby={labelId} aria-describedby={`${labelId}-message`}>
-      <span id={labelId} className={cn('mb-2 block', fieldLabelClass)}>
-        หมวดหมู่
-      </span>
+      <div className="mb-2 flex items-baseline gap-1">
+        <span id={labelId} className={fieldLabelClass}>
+          หมวดหมู่
+        </span>
+        {fromAi && <AiMark />}
+      </div>
       <div className="flex flex-wrap gap-2">
         {frequent.isPending ? (
           <Loading className="flex flex-wrap gap-2">
