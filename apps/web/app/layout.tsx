@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Bangers, IBM_Plex_Sans_Thai, Kanit } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { QueryProvider } from '@/components/query-provider';
+import { APP_FULL_NAME, APP_NAME } from '@/lib/app-name';
 import './globals.css';
 
 // design-system ข้อ 2.1: เปลี่ยนฟอนต์ที่นี่ที่เดียว
@@ -21,8 +22,7 @@ const plexThai = IBM_Plex_Sans_Thai({
 });
 
 export const metadata: Metadata = {
-  // ชื่อแอปยังไม่ได้ตั้ง (spec ข้อ 16)
-  title: 'บัญชีรายรับรายจ่าย',
+  title: { default: APP_FULL_NAME, template: `%s - ${APP_NAME}` },
 };
 
 export const viewport: Viewport = {
