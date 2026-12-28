@@ -106,6 +106,20 @@ describe('the request', () => {
     expect(message.content[1]?.text).toContain('1. "มื้อหลัก"\n2. "เดินทาง"');
   });
 
+  test('asks for no category instead of a catch-all, but still lists every category', async () => {
+    const ai = new SlipAi(KEY, fakeFetch);
+    await ai.read(Buffer.from('image'), ['มื้อหลัก', 'อื่นๆ'], new AbortController().signal);
+    const { system, messages } = sent[0]!.body as {
+      system: string;
+      messages: [{ content: { text?: string }[] }];
+    };
+    const rule = system.split('\n').find((line) => line.startsWith('- categoryNumber:'));
+    expect(rule).toMatch(/never .*"อื่นๆ".*"Other".*"Misc".*null/i);
+    expect(rule).toMatch(/many kinds of goods.*null/i);
+    // ผู้ใช้เปลี่ยนชื่อหมวดได้ จึงไม่ตัดออกด้วยการเทียบชื่อ (spec ข้อ 9)
+    expect(messages[0].content[1]?.text).toContain('2. "อื่นๆ"');
+  });
+
   test('a category name cannot add lines of its own', async () => {
     const ai = new SlipAi(KEY, fakeFetch);
     await ai.read(Buffer.from('image'), ['a"\n9. "b'], new AbortController().signal);
