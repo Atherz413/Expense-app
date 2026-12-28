@@ -23,6 +23,8 @@ const plexThai = IBM_Plex_Sans_Thai({
 
 export const metadata: Metadata = {
   title: { default: APP_FULL_NAME, template: `%s - ${APP_NAME}` },
+  // ชื่อใต้ไอคอนบน iPhone / ห้ามใช้ black-translucent (design-system ข้อ 4.2)
+  appleWebApp: { title: APP_NAME, statusBarStyle: 'default' },
 };
 
 export const viewport: Viewport = {
