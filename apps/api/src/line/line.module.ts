@@ -5,6 +5,7 @@ import type { Env } from '../config/env';
 import { LineClient } from './line-client';
 import { LineLinkController } from './line-link.controller';
 import { LineLinkService } from './line-link.service';
+import { LineNotifier } from './line-notifier';
 import { readLineSettings } from './line-settings';
 import { LineWebhookController } from './line-webhook.controller';
 import { LineWebhookService } from './line-webhook.service';
@@ -14,6 +15,7 @@ import { LineWebhookService } from './line-webhook.service';
   providers: [
     LineLinkService,
     LineWebhookService,
+    LineNotifier,
     {
       provide: LineClient,
       inject: [ConfigService],

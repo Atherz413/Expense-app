@@ -8,6 +8,7 @@ import {
   daysBetween,
   formatDate,
   formatMonth,
+  hourInBangkok,
   monthRange,
   monthSchema,
   todayInBangkok,
@@ -19,6 +20,15 @@ test.each([
   ['2026-12-31T17:00:00Z', '2027-01-01'], // ข้ามปี
 ])('%s is %s in Bangkok', (instant, expected) => {
   expect(todayInBangkok(new Date(instant))).toBe(expected);
+});
+
+test.each([
+  ['2026-12-01T01:59:59Z', 8],
+  ['2026-12-01T02:00:00Z', 9],
+  ['2026-12-01T13:59:59Z', 20],
+  ['2026-12-01T17:00:00Z', 0],
+])('%s is hour %s in Bangkok', (instant, expected) => {
+  expect(hourInBangkok(new Date(instant))).toBe(expected);
 });
 
 test('formats a calendar date without shifting it', () => {
