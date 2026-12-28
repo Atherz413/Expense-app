@@ -62,19 +62,21 @@ export class LineClient {
 
   /**
    * retryKey เดิม = ข้อความเดิม LINE ไม่ส่งให้ผู้ใช้ซ้ำภายใน 24 ชั่วโมง จึงลองซ้ำได้
+   * isStillWanted ถูกถามก่อนลองซ้ำ เพราะผู้รับอาจเพิ่งยกเลิกการผูกหรือถูกระงับ
    * ไม่สำเร็จโยน LineError เสมอ
    */
-  async push(to: string, messages: LineMessage[], retryKey: string): Promise<void> {
+  async push(
+    to: string,
+    messages: LineMessage[],
+    retryKey: string,
+    isStillWanted?: () => Promise<boolean>,
+  ): Promise<void> {
     const body = { to, messages: messages.map(toButtonBox) };
-    const send = () =>
-      this.post('/message/push', body, { 'X-Line-Retry-Key': retryKey }).catch(ignoreAccepted);
-    try {
-      await send();
-    } catch (error) {
-      if (!(error instanceof LineError) || !RETRYABLE.includes(error.problem)) throw error;
-      await wait(this.timing.retryDelayMs);
-      await send();
-    }
+    await this.withRetry(
+      () =>
+        this.post('/message/push', body, { 'X-Line-Retry-Key': retryKey }).catch(ignoreAccepted),
+      isStillWanted,
+    );
   }
 
   /** ไม่ลองซ้ำ: reply ใช้ retry key ไม่ได้ และ token ใช้ได้ครั้งเดียว */
@@ -85,11 +87,25 @@ export class LineClient {
   /** false = บล็อก OA อยู่ */
   async isFriend(lineUserId: string): Promise<boolean> {
     try {
-      await this.request(`/profile/${encodeURIComponent(lineUserId)}`, { method: 'GET' });
+      await this.withRetry(() =>
+        this.request(`/profile/${encodeURIComponent(lineUserId)}`, { method: 'GET' }),
+      );
       return true;
     } catch (error) {
       if (error instanceof LineError && error.status === 404) return false;
       throw error;
+    }
+  }
+
+  /** ลองซ้ำ 1 ครั้งเฉพาะปัญหาชั่วคราว (spec ข้อ 9) */
+  private async withRetry(send: () => Promise<void>, canRetry = () => Promise.resolve(true)) {
+    try {
+      await send();
+    } catch (error) {
+      if (!(error instanceof LineError) || !RETRYABLE.includes(error.problem)) throw error;
+      await wait(this.timing.retryDelayMs);
+      if (!(await canRetry())) throw error;
+      await send();
     }
   }
 

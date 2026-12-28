@@ -318,6 +318,24 @@ describe('sent once', () => {
     expect(await rowCount()).toBe(1);
   });
 
+  test.each([
+    ['unlinked', { lineUserId: null }],
+    ['linked another LINE account', { lineUserId: lineAccount(2) }],
+    ['was suspended', { status: 'SUSPENDED' as const }],
+  ])('no retry to someone who %s while LINE was failing', async (_name, change) => {
+    const recipients: string[] = [];
+    const failingFetch: typeof fetch = async (_url, init) => {
+      recipients.push((JSON.parse(init?.body as string) as { to: string }).to);
+      await prisma.user.update({ where: { id: user.userId }, data: change });
+      return new Response('{}', { status: 500 });
+    };
+    const settings = { channelSecret: 's', accessToken: 't', basicId: '@fake' };
+    const client = new LineClient(settings, failingFetch, { timeoutMs: 1_000, retryDelayMs: 1 });
+    await new LineNotifier(prisma, client, app.get(ConfigService)).run();
+    expect(recipients).toEqual([MIN]);
+    expect(await rowCount()).toBe(0);
+  });
+
   // เวลาจริงราว 21 วินาที: พิสูจน์ว่า transaction อยู่ได้นานพอ ย่อเวลาแล้วจะไม่ได้ทดสอบค่าที่ใช้จริง
   test('LINE hangs for 10 seconds, then accepts the retry after almost 10 more', async () => {
     const keys: (string | null)[] = [];

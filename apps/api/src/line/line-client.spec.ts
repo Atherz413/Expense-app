@@ -101,6 +101,13 @@ describe('push', () => {
     });
   });
 
+  test('does not retry when the message is no longer wanted', async () => {
+    answers = [status(500), status(200)];
+    const work = client().push(LINE_USER, [message], KEY, () => Promise.resolve(false));
+    expect(await errorOf(work)).toMatchObject({ problem: 'unavailable' });
+    expect(sent).toHaveLength(1);
+  });
+
   test('409 means LINE already has it', async () => {
     answers = [status(409)];
     await push();
@@ -177,9 +184,16 @@ describe('isFriend', () => {
     expect(sent[0]?.url).toBe(`https://api.line.me/v2/bot/profile/${LINE_USER}`);
   });
 
-  test('does not guess when LINE fails', async () => {
-    answers = [status(500)];
-    expect(await errorOf(client().isFriend(LINE_USER))).toMatchObject({ problem: 'unavailable' });
+  test('asks once more when LINE is briefly down', async () => {
+    answers = [status(500), status(404)];
+    expect(await client().isFriend(LINE_USER)).toBe(false);
+    expect(sent).toHaveLength(2);
+  });
+
+  test('does not guess when LINE keeps failing', async () => {
+    answers = [status(500), never];
+    expect(await errorOf(client().isFriend(LINE_USER))).toMatchObject({ problem: 'timeout' });
+    expect(sent).toHaveLength(2);
   });
 });
 

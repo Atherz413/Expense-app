@@ -111,7 +111,11 @@ export class LineNotifier {
           }));
           const messages = rounds.map((round) => this.toMessage(round, today));
           const roundIds = notified.map((row) => `${row.occurrenceId}:${row.type}`);
-          await this.line.push(to, messages, retryKeyOf(to, roundIds, messages));
+          await this.line.push(to, messages, retryKeyOf(to, roundIds, messages), async () => {
+            // ลองซ้ำช้ากว่าครั้งแรกได้ถึง 11 วินาที ผู้ใช้อาจเพิ่งยกเลิก ผูก LINE อื่น หรือถูกระงับ
+            const where = { id: userId, lineUserId: to, status: 'ACTIVE' as const };
+            return (await tx.user.count({ where })) > 0;
+          });
           accepted = notified;
           await markNotified(tx, notified);
           return notified.length;
