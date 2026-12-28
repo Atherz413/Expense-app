@@ -96,7 +96,7 @@ const rowCount = () => prisma.lineNotification.count();
 const NETFLIX_TODAY = "Netflix ฿419.00 ลงบัญชีให้แล้ว ถ้าไม่ได้ถูกตัดเงิน กด 'ไม่ได้ตัด' ในแอป";
 
 describe('what is sent', () => {
-  test('all four kinds, oldest first, once, each with a link to its item', async () => {
+  test('all four kinds, the ones that cannot wait first, once, each with a link to its item', async () => {
     const netflix = await createItem('Netflix', 'AUTO');
     const bill = await createItem('ค่าไฟ', 'REMIND');
     const water = await createItem('ค่าน้ำ', 'REMIND');
@@ -111,13 +111,13 @@ describe('what is sent', () => {
     const [push] = line.pushes;
     expect(push?.to).toBe(MIN);
     expect(push?.texts).toEqual([
-      'ค่าไฟ เลยกำหนดแล้ว (ครบกำหนด 15 Nov 2026)',
-      NETFLIX_TODAY,
       'ค่าไฟ ครบกำหนดวันนี้',
       'ค่าน้ำ ครบกำหนด 18 Dec 2026 (อีก 3 วัน)',
+      'ค่าไฟ เลยกำหนดแล้ว (ครบกำหนด 15 Nov 2026)',
+      NETFLIX_TODAY,
     ]);
     const origin = app.get(ConfigService).get<string>('WEB_ORIGIN');
-    expect(push?.urls[3]).toBe(`${origin}/recurring/${water.id}?openExternalBrowser=1`);
+    expect(push?.urls[1]).toBe(`${origin}/recurring/${water.id}?openExternalBrowser=1`);
     expect(await rowCount()).toBe(4);
   });
 
@@ -213,6 +213,52 @@ test('7 messages for one user are 2 pushes', async () => {
   expect(line.pushes.map((push) => push.texts.length)).toEqual([5, 2]);
   expect(new Set(line.pushes.map((push) => push.retryKey)).size).toBe(2);
   expect(await rowCount()).toBe(7);
+});
+
+describe('at most 10 messages for one user in a run', () => {
+  /** ของค้าง 12 รอบ เดือนละรอบ 15 Dec 2025 ถึง 15 Nov 2026 */
+  async function createBacklog(account = user) {
+    const netflix = await createItem('Netflix', 'AUTO', account);
+    for (let month = 0; month < 12; month += 1) {
+      const date = new Date(Date.UTC(2025, 11 + month, 15)).toISOString().slice(0, 10);
+      await createBooked(netflix, date);
+    }
+  }
+
+  test('what cannot be sent later goes first, the rest follows in the next run', async () => {
+    await createBacklog();
+    const bill = await createItem('ค่าไฟ', 'REMIND');
+    await createRound(bill, '2026-12-15', 'UPCOMING');
+    await createRound(bill, '2026-12-18', 'UPCOMING');
+    await notifier.run();
+    expect(line.pushes.map((push) => push.texts.length)).toEqual([5, 5]);
+    expect(texts().slice(0, 3)).toEqual([
+      'ค่าไฟ ครบกำหนดวันนี้',
+      'ค่าไฟ ครบกำหนด 18 Dec 2026 (อีก 3 วัน)',
+      expect.stringContaining('(รอบ 15 Dec 2025)'),
+    ]);
+
+    await notifier.run();
+    expect(texts()).toHaveLength(14);
+    expect(new Set(texts()).size).toBe(14);
+    expect(texts().at(-1)).toContain('(รอบ 15 Nov 2026)');
+    await notifier.run();
+    expect(line.pushes).toHaveLength(3);
+    expect(await rowCount()).toBe(14);
+  });
+
+  test('the next user still gets theirs', async () => {
+    const other = await signUpUser(app, 'other@mail.com');
+    await setLineAccount(other, lineAccount(2));
+    await createBacklog();
+    await createBooked(await createItem('Netflix', 'AUTO', other), '2026-12-15');
+    await notifier.run();
+    expect(line.pushes.map((push) => [push.to, push.texts.length])).toEqual([
+      [MIN, 5],
+      [MIN, 5],
+      [lineAccount(2), 1],
+    ]);
+  });
 });
 
 describe('sent once', () => {

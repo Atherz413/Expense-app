@@ -17,6 +17,8 @@ const QUIET_HOUR = 21;
 /** push นานสุดราว 21 วินาที (10 + พัก 1 + 10) ค่าเริ่มต้นของ Prisma คือ 5 วินาที */
 const TRANSACTION_TIMEOUT_MS = 30_000;
 const MAX_SAVE_TRIES = 3;
+/** 10 รายการต่อคนต่อรอบ คนเดียวจึงใช้โควต้าของทุกคนหมดในรอบเดียวไม่ได้ (spec ข้อ 10 F2) */
+const MAX_PUSHES_PER_USER = 2;
 
 /** คนถัดไปก็จะเจอเหมือนกัน หยุดทั้งรอบ รอบถัดไปค่อยลองใหม่ */
 const STOP_ALL: LineProblem[] = ['disabled', 'auth', 'quota', 'rate-limit'];
@@ -73,7 +75,9 @@ export class LineNotifier {
   /** false = หยุดทั้งรอบ / คนนี้ส่งไม่ได้ไม่ทำให้คนอื่นไม่ได้รับ */
   private async notify(userId: string, today: string): Promise<boolean> {
     try {
-      while ((await this.sendNext(userId, today)) === MESSAGES_PER_PUSH);
+      for (let push = 0; push < MAX_PUSHES_PER_USER; push += 1) {
+        if ((await this.sendNext(userId, today)) < MESSAGES_PER_PUSH) break;
+      }
       return true;
     } catch (error) {
       if (!(error instanceof LineError)) {
@@ -98,15 +102,7 @@ export class LineNotifier {
         async (tx) => {
           if (!(await tryLock(tx, userId))) return 0;
           // อ่านหลัง lock: อาจเพิ่งจ่าย ข้าม ยกเลิกการผูก หรือถูกระงับ
-          const rounds = await tx.recurringOccurrence.findMany({
-            where: {
-              ...unsent(today),
-              recurringItem: { userId, deletedAt: null, user: CAN_RECEIVE },
-            },
-            include: ROUND_INCLUDE,
-            orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
-            take: MESSAGES_PER_PUSH,
-          });
+          const rounds = await findNextRounds(tx, userId, today);
           const to = rounds[0]?.recurringItem.user.lineUserId;
           if (!to) return 0;
           const notified = rounds.map((round) => ({
@@ -159,9 +155,10 @@ export class LineNotifier {
 const CAN_RECEIVE = { status: 'ACTIVE', lineUserId: { not: null } } satisfies Prisma.UserWhereInput;
 
 /** รอบที่ยังไม่มีแถวของประเภทที่ต้องส่งตอนนี้ แต่ละรอบเข้าได้ข้อเดียว ตรงกับ typeOf */
-function unsent(today: string): Prisma.RecurringOccurrenceWhereInput {
-  const without = (type: LineNotificationType) => ({ lineNotifications: { none: { type } } });
-  // เตือนล่วงหน้าเฉพาะวันนั้นพอดี เลยวันแล้วไม่ส่งย้อนหลัง
+const without = (type: LineNotificationType) => ({ lineNotifications: { none: { type } } });
+
+/** เตือนล่วงหน้าเฉพาะวันนั้นพอดี เลยวันแล้วไม่ส่งย้อนหลัง */
+function dueSoon(today: string): Prisma.RecurringOccurrenceWhereInput {
   const billDueOn = (date: string) => ({
     status: 'UPCOMING' as const,
     dueDate: toDbDate(date),
@@ -170,13 +167,40 @@ function unsent(today: string): Prisma.RecurringOccurrenceWhereInput {
   return {
     deletedAt: null,
     OR: [
-      // ผู้ใช้จ่ายเองมีแถวอยู่แล้ว ที่เหลือจึงเป็นรอบที่ระบบลงบัญชีให้
-      { status: 'PAID', ...without('AUTO_PAID') },
-      { status: 'OVERDUE', ...without('OVERDUE') },
       { ...billDueOn(today), ...without('DUE_TODAY') },
       { ...billDueOn(addDays(today, 3)), ...without('DUE_IN_3_DAYS') },
     ],
   };
+}
+
+/** ส่งย้อนหลังได้ */
+const BACKLOG = {
+  deletedAt: null,
+  OR: [
+    // ผู้ใช้จ่ายเองมีแถวอยู่แล้ว ที่เหลือจึงเป็นรอบที่ระบบลงบัญชีให้
+    { status: 'PAID', ...without('AUTO_PAID') },
+    { status: 'OVERDUE', ...without('OVERDUE') },
+  ],
+} satisfies Prisma.RecurringOccurrenceWhereInput;
+
+const unsent = (today: string) => ({ OR: [dueSoon(today), BACKLOG] });
+
+/** ครบกำหนดวันนี้ → อีก 3 วัน → ของค้างเก่าสุดก่อน: 2 อย่างแรกไม่ได้ส่งวันนี้ก็ไม่ได้ส่งเลย */
+async function findNextRounds(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  today: string,
+): Promise<Round[]> {
+  const find = (where: Prisma.RecurringOccurrenceWhereInput, take: number) =>
+    tx.recurringOccurrence.findMany({
+      where: { AND: [where, { recurringItem: { userId, deletedAt: null, user: CAN_RECEIVE } }] },
+      include: ROUND_INCLUDE,
+      orderBy: [{ dueDate: 'asc' }, { id: 'asc' }],
+      take,
+    });
+  const urgent = await find(dueSoon(today), MESSAGES_PER_PUSH);
+  const free = MESSAGES_PER_PUSH - urgent.length;
+  return free > 0 ? [...urgent, ...(await find(BACKLOG, free))] : urgent;
 }
 
 function typeOf(
