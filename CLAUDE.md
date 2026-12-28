@@ -93,6 +93,7 @@
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `test:` ...) / การแก้ spec ใช้ `docs(spec): ...`
 - ห้าม commit secret / `.env` — ใช้ `.env.example`
 - ถามผู้ใช้ก่อน push
+- PR ที่แก้ `package.json` หรือ `pnpm-lock.yaml` ต้อง clone ใหม่ในโฟลเดอร์ชั่วคราว แล้วรัน `pnpm install --frozen-lockfile`, lint, typecheck, build ให้ผ่านก่อน merge เพราะ `node_modules` เก่าบังปัญหาได้ (เกิดจริงใน PR #13)
 - repo ไม่มี review อัตโนมัติบน PR (ไม่มี GitHub Actions / App)
 - Security review ทุก PR ก่อน merge: sub-agent ใหม่ที่ไม่ได้เขียนโค้ดเป็นคนหา → session ที่เขียนโค้ดเปิดโค้ดยืนยันทุกข้อ → ส่งรายงานให้ผู้ใช้ตรวจอีกรอบ / ข้อที่ตัดสินว่าไม่จริงต้องอยู่ในรายงานพร้อมเหตุผล
 
