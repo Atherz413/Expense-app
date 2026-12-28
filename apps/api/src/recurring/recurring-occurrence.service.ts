@@ -7,6 +7,7 @@ import { lockUser } from '../prisma/lock-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { deleteTransaction } from '../transaction/delete-transaction';
 import { toTransaction, TRANSACTION_INCLUDE } from '../transaction/transaction-response';
+import { markNotified } from './line-notified';
 import { openRoundAfter, recurringTransaction, settleRounds } from './rounds';
 
 const ROUND_INCLUDE = {
@@ -38,6 +39,8 @@ export class RecurringOccurrenceService {
         },
       });
       await closeRound(tx, round, { status: 'PAID', transactionId });
+      // PAID ที่ไม่มีแถวนี้ = ระบบลงบัญชีให้ รอบที่จ่ายเองจึงต้องจดไว้ เผื่อเปลี่ยนโหมดเป็น AUTO ทีหลัง
+      await markNotified(tx, [{ occurrenceId: round.id, type: 'AUTO_PAID' }]);
       return toTransaction(
         await tx.transaction.findUniqueOrThrow({
           where: { id: transactionId },

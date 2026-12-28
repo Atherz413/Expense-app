@@ -1,5 +1,5 @@
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { LOGIN_PATH } from '@/lib/auth/route-access';
+import { loginPathFrom } from '@/lib/auth/route-access';
 import { getAccessToken, renewAccessToken, SessionEndedError } from './access-token';
 
 type RequestConfig = InternalAxiosRequestConfig & { isRetry?: boolean };
@@ -28,7 +28,9 @@ async function withSession(getToken: () => Promise<string>): Promise<string> {
     return await getToken();
   } catch (error) {
     // โหลดหน้าใหม่ทั้งหน้า เพื่อล้างข้อมูลของบัญชีเดิมที่ค้างในหน่วยความจำ
-    if (error instanceof SessionEndedError) window.location.assign(LOGIN_PATH);
+    if (error instanceof SessionEndedError) {
+      window.location.assign(loginPathFrom(window.location.pathname));
+    }
     throw error;
   }
 }

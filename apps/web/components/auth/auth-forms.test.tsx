@@ -18,6 +18,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
+const ITEM = '/recurring/0193d7a0-0000-7000-8000-000000000001';
 const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const submit = (name: string) => userEvent.click(screen.getByRole('button', { name }));
 
@@ -95,6 +96,17 @@ describe('login', () => {
     expect(login).toHaveBeenCalledExactlyOnceWith({ email: 'min@mail.com', password: 'Secret1' });
     finish({ ok: true, redirectTo: '/home' });
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/home'));
+  });
+
+  test.each([
+    ['a USER goes back to the page they came for', '/home', ITEM],
+    ['an ADMIN still goes to /admin', '/admin', '/admin'],
+  ])('%s', async (_name, redirectTo, expected) => {
+    login.mockResolvedValue({ ok: true, redirectTo });
+    render(<LoginForm next={ITEM} />);
+    await fill();
+    await submit('เข้าสู่ระบบ');
+    await waitFor(() => expect(replace).toHaveBeenCalledExactlyOnceWith(expected));
   });
 });
 

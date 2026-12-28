@@ -22,6 +22,9 @@ export function todayInBangkok(now: Date = new Date()): string {
   return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
+/** ชั่วโมงตามเวลาไทย 0–23 / ไทยไม่มี daylight saving จึงเป็น +07:00 เสมอ */
+export const hourInBangkok = (now: Date = new Date()): number => (now.getUTCHours() + 7) % 24;
+
 /**
  * ช่วงเวลาของวันไทย ใช้กรอง timestamp เช่น นับสลิปของวัน (start รวม, end ไม่รวม)
  * "2026-12-23" → 22 Dec 17:00 UTC ถึง 23 Dec 17:00 UTC / ไทยไม่มี daylight saving จึงเป็น +07:00 เสมอ

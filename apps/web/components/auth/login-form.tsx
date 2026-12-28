@@ -6,11 +6,13 @@ import { TextField } from '@/components/ui/text-field';
 import { loginAction } from '@/lib/auth/actions';
 import { useAuthForm } from './use-auth-form';
 
-export function LoginForm() {
+/** `next` = หน้าที่กลับไปหลัง login (ผ่าน toReturnPath แล้ว) */
+export function LoginForm({ next = null }: { next?: string | null }) {
   const { onSubmit, isPending, fieldProps } = useAuthForm(
     loginSchema,
     { email: '', password: '' },
     loginAction,
+    next,
   );
   return (
     <form method="post" noValidate onSubmit={onSubmit} className="flex flex-col gap-4">

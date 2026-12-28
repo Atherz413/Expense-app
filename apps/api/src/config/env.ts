@@ -26,6 +26,10 @@ const envSchema = z
     R2_BUCKET: z.string().optional(),
     /** Claude อ่านสลิป ไม่มีก็เปิด api ได้ แค่ทุกสลิปเป็น FAILED แล้วกรอกเอง (spec ข้อ 9) */
     ANTHROPIC_API_KEY: z.string().optional(),
+    /** LINE Messaging API ไม่ครบก็เปิด api ได้ แค่ผูก LINE และแจ้งเตือนไม่ได้ (spec ข้อ 9) */
+    LINE_CHANNEL_SECRET: z.string().optional(),
+    LINE_CHANNEL_ACCESS_TOKEN: z.string().optional(),
+    LINE_BASIC_ID: z.string().optional(),
     /** จำนวนสลิปที่อัปโหลดได้ต่อผู้ใช้ต่อวัน (spec ข้อ 10 F1) */
     RECEIPT_DAILY_LIMIT: z.preprocess(
       (value) => (value === '' ? undefined : value),

@@ -6,6 +6,7 @@ import type {
   RecurringMode,
   RecurringOccurrence,
 } from '../generated/prisma/client';
+import { markNotified } from './line-notified';
 
 const live = (item: RecurringItem) => ({ recurringItemId: item.id, deletedAt: null });
 
@@ -43,7 +44,7 @@ const isDue = (mode: RecurringMode, dueDate: string, today: string) =>
   mode === 'AUTO' ? dueDate <= today : dueDate < today;
 
 /** รอบแรก หรือรอบใหม่หลังแก้วันครบกำหนด: ใกล้ที่สุดที่ไม่ก่อน date และยังไม่มีรอบในวันนั้น */
-export async function openRoundOnOrAfter(
+async function openRoundOnOrAfter(
   tx: Prisma.TransactionClient,
   item: RecurringItem,
   date: string,
@@ -58,6 +59,21 @@ export async function openRoundOnOrAfter(
   return tx.recurringOccurrence.create({
     data: { recurringItemId: item.id, dueDate: toDbDate(dueDate) },
   });
+}
+
+/**
+ * รอบที่ผู้ใช้เพิ่งสร้างหรือเพิ่งย้ายวันเอง ครบกำหนดวันนี้ไม่ต้องเตือน "ครบกำหนดวันนี้" (spec ข้อ 10 F2)
+ * ต้องจดไว้ เพราะอาจทำก่อน 09:00 หรือ api เริ่มใหม่แล้วตามส่งตอนบ่าย
+ */
+export async function openRoundByUser(
+  tx: Prisma.TransactionClient,
+  item: RecurringItem,
+  today: string,
+): Promise<void> {
+  const round = await openRoundOnOrAfter(tx, item, today);
+  if (item.mode === 'REMIND' && fromDbDate(round.dueDate) === today) {
+    await markNotified(tx, [{ occurrenceId: round.id, type: 'DUE_TODAY' }]);
+  }
 }
 
 /**
@@ -94,11 +110,7 @@ async function book(
     where: { id: round.id },
     data: { status: 'PAID', transactionId },
   });
-  if (skipLine) {
-    await tx.lineNotification.create({
-      data: { occurrenceId: round.id, type: 'AUTO_PAID', sentAt: new Date() },
-    });
-  }
+  if (skipLine) await markNotified(tx, [{ occurrenceId: round.id, type: 'AUTO_PAID' }]);
 }
 
 /** ส่วนที่เหมือนกันของรายการที่มาจากรายการประจำ ทั้งที่ระบบลงให้และที่ผู้ใช้กดจ่าย */

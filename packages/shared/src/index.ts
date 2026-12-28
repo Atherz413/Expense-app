@@ -6,6 +6,7 @@ export * from './dashboard.schema.js';
 export * from './date.js';
 export * from './id.js';
 export * from './internal-headers.js';
+export * from './line.schema.js';
 export * from './money.js';
 export * from './pagination.schema.js';
 export * from './payment-channel.schema.js';

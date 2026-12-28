@@ -3,23 +3,27 @@ import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { CLIENT_IP_HEADER, INTERNAL_SECRET_HEADER } from '@expense/shared';
 import { AppModule } from '../../src/app.module';
-import { configureApp } from '../../src/app.setup';
+import { APP_OPTIONS, configureApp } from '../../src/app.setup';
 import { SlipAi } from '../../src/ai/slip-ai';
+import { LineClient } from '../../src/line/line-client';
 import { ReceiptStorage } from '../../src/storage/receipt-storage';
+import type { FakeLineClient } from './fake-line-client';
 import type { FakeReceiptStorage } from './fake-receipt-storage';
 import type { FakeSlipAi } from './fake-slip-ai';
 
-/** ไม่ส่ง receiptStorage / slipAi = ปิดอยู่ (support/env.ts ล้างค่า R2_* และ ANTHROPIC_API_KEY ไว้) */
+/** ไม่ส่ง receiptStorage / slipAi / line = ปิดอยู่ (support/env.ts ล้างค่า env ของทั้งสามไว้) */
 export async function createTestApp(
   controllers: Type[] = [],
   receiptStorage?: FakeReceiptStorage,
   slipAi?: FakeSlipAi,
+  line?: FakeLineClient,
 ): Promise<NestExpressApplication> {
   const builder = Test.createTestingModule({ imports: [AppModule], controllers });
   if (receiptStorage) builder.overrideProvider(ReceiptStorage).useValue(receiptStorage);
   if (slipAi) builder.overrideProvider(SlipAi).useValue(slipAi);
+  if (line) builder.overrideProvider(LineClient).useValue(line);
   const module = await builder.compile();
-  const app = module.createNestApplication<NestExpressApplication>();
+  const app = module.createNestApplication<NestExpressApplication>(APP_OPTIONS);
   configureApp(app);
   await app.init();
   return app;
