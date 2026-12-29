@@ -142,6 +142,6 @@ describe('logout (FR-04)', () => {
     api.mockRejectedValueOnce(new TypeError('fetch failed'));
     await logoutAction();
     expect(jar.has(SESSION_COOKIE.name)).toBe(false);
-    expect(JSON.stringify(log.mock.calls)).not.toContain('"refresh"');
+    expect(log.mock.calls).toEqual([['Logout: could not revoke the refresh token']]);
   });
 });
