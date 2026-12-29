@@ -82,19 +82,19 @@
 
 | ด้าน | หลักฐาน | สถานะ |
 |---|---|---|
-| โครงสร้างระบบ | `apps/web`, `apps/api`, `packages/shared` แยก module ตาม domain ใน `apps/api/src/app.module.ts` | ครบ / ขาดคำอธิบายใน README → Task 6 |
+| โครงสร้างระบบ | `apps/web`, `apps/api`, `packages/shared` แยก module ตาม domain ใน `apps/api/src/app.module.ts` | ครบ (คำอธิบายใน `README.md`, Task 6) |
 | การจัดการข้อมูล | `apps/api/src/transaction`, `category`, `payment-channel`, `recurring`, `receipt` | ครบ |
 | ความปลอดภัยเบื้องต้น | `apps/api/src/app.setup.ts` (Helmet, CORS), `common/throttling.ts`, `auth/password.ts`, `auth/refresh-token.service.ts` | ครบ / รหัสเชิญเพิ่มใน 10B |
 | การออกแบบ API | REST ทุก resource, รูปแบบ error เดียวใน `common/api-exception.filter.ts` | ครบ |
 | การออกแบบฐานข้อมูล | `apps/api/prisma/schema.prisma`, `docs/erd.md` | ครบ |
 | ตรวจข้อมูลนำเข้า | `packages/shared/src/*.schema.ts` ใช้ชุดเดียวกันทั้งเว็บและ api | ครบ |
-| จัดการข้อผิดพลาด | `api-exception.filter.ts`, `components/common/error-state.tsx`, `components/ui/toast.tsx` | ขาดหน้า 404 ภาษาไทย → Task 5 |
+| จัดการข้อผิดพลาด | `api-exception.filter.ts`, `components/common/error-state.tsx`, `components/ui/toast.tsx` | ครบ (หน้า 404 ภาษาไทย `apps/web/app/not-found.tsx`, Task 5) |
 | สิทธิ์ผู้ใช้ | `auth/jwt-auth.guard.ts`, `auth/roles.guard.ts`, ของคนอื่นได้ 404 | ครบ |
 | ประสบการณ์ผู้ใช้ | loading / empty / error ทุกหน้า, dialog ยืนยันลบ | ครบ / ข้อความระหว่าง api ตื่นเพิ่มใน 10B พร้อม deploy |
 | รองรับทุกอุปกรณ์ | `apps/web/test/layout/no-horizontal-overflow.layout.test.tsx` (360 px) | ครบ |
-| คุณภาพโค้ด | ESLint, Prettier, TypeScript, `.github/workflows/ci.yml` | ครบ / มีคำเตือนใน unit test → Task 2 |
+| คุณภาพโค้ด | ESLint, Prettier, TypeScript, `.github/workflows/ci.yml` | ครบ (คำเตือนใน unit test แก้แล้ว, Task 2) |
 | Git | Conventional Commits, PR ทุก phase บน GitHub | ครบ |
-| เอกสาร | `README.md`, `docs/` | **ขาดหลายหัวข้อ** → Task 6 |
+| เอกสาร | `README.md`, `docs/` | ครบ (Task 6) |
 
 ### ข้อ 2 Tech stack
 
@@ -107,8 +107,8 @@
 | PostgreSQL ("PostgreSQL , MongoDB") | `docker-compose.yml` ใช้ PostgreSQL ตัวเดียวตามที่ spec ข้อ 3 ตัดสินไว้ | ครบ |
 | Prisma | `apps/api/prisma/` | ครบ |
 | JWT + Auth.js | `apps/api/src/auth/access-token.service.ts`, `apps/web/lib/auth/auth.ts` | ครบ |
-| Swagger | `/docs` จาก `app.setup.ts` | **ขาดบางช่อง** (ข้อ 3.1) → Task 1 |
-| Jest, Vitest | `apps/api/jest.db.config.mjs`, `apps/web/vitest.config.ts` | ครบ / เติมที่ขาด → Task 2 |
+| Swagger | `/docs` จาก `app.setup.ts` | ครบ (Task 1) |
+| Jest, Vitest | `apps/api/jest.db.config.mjs`, `apps/web/vitest.config.ts` | ครบ (เพิ่ม `apps/web/lib/auth/actions.test.ts`, Task 2) |
 | Git + GitHub | repo นี้ | ครบ |
 
 ### ข้อ 3 Requirements
@@ -127,7 +127,7 @@
 | 3.3 อย่างน้อย 2 ฟีเจอร์หลัก | สแกนสลิป (อัปโหลดไฟล์), รายการประจำ, ค้นหา/กรอง + สรุปภาพรวม | ครบ |
 | 3.4 Third-party 3 ประเภท | R2 `apps/api/src/storage` / Claude `apps/api/src/ai` / LINE `apps/api/src/line` | ครบ (เงื่อนไข "ไม่อยู่ในเนื้อหาเรียน" ผู้ใช้เป็นคนยืนยัน) |
 
-**สรุป:** ฟีเจอร์ครบทุกข้อ ที่ขาดคือ README, บางช่องใน Swagger และหน้า 404
+**สรุป:** ครบทุกข้อหลังจบ 10A (ตอนเขียนแผนขาด README, บางช่องใน Swagger และหน้า 404)
 
 ---
 
