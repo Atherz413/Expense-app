@@ -5,7 +5,10 @@ import { ButtonLink } from '@/components/ui/button';
 
 export const metadata: Metadata = { title: 'ไม่พบหน้านี้' };
 
-/** URL ที่ไม่มีหน้า (spec ข้อ 11.1, design-system 8.1 #17) ผู้ที่ยังไม่ login ถูกพาไปหน้า login ก่อนถึงหน้านี้ */
+/**
+ * URL ที่ไม่มีหน้า (spec ข้อ 11.1, design-system 8.1 #17)
+ * ผู้ที่ยังไม่ login ถูกพาไปหน้า login ก่อน ยกเว้น path ที่ proxy.ts ข้าม (มีจุด หรือขึ้นต้น /api/, /_next/) จะเห็นหน้านี้ได้
+ */
 export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-dvh max-w-120 flex-col px-4 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
