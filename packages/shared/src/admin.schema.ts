@@ -38,19 +38,24 @@ export const adminUserSchema = z.object({
 });
 export type AdminUser = z.infer<typeof adminUserSchema>;
 
-const count = z.int().min(0);
+const count = (example: number) => z.int().min(0).meta({ example });
 
 /** ตัวเลขรวมเท่านั้น สูตรอยู่ใน spec ข้อ 10 Admin (v2.46) */
 export const adminStatsSchema = z.object({
   /** role USER เท่านั้น */
-  users: z.object({ total: count, active: count, suspended: count }),
-  newUsersThisMonth: count,
-  transactionsThisMonth: count,
+  users: z.object({ total: count(25), active: count(24), suspended: count(1) }),
+  newUsersThisMonth: count(3),
+  transactionsThisMonth: count(420),
   /** ทุกเดือน ไม่นับที่ลบแล้ว / reading = UPLOADED + PROCESSING */
-  receipts: z.object({ reading: count, extracted: count, failed: count, confirmed: count }),
+  receipts: z.object({
+    reading: count(1),
+    extracted: count(2),
+    failed: count(1),
+    confirmed: count(36),
+  }),
   /** null = ยังไม่มีสลิปที่อ่านจบเดือนนี้ (แสดง "—") */
-  aiSuccessPercent: z.int().min(0).max(100).nullable(),
-  lineLinked: count,
+  aiSuccessPercent: z.int().min(0).max(100).nullable().meta({ example: 95 }),
+  lineLinked: count(8),
 });
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 

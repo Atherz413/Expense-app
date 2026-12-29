@@ -11,7 +11,7 @@ export type CostType = z.infer<typeof costTypeSchema>;
 /** รายจ่ายต้องมี costType ส่วนรายรับเป็น null เสมอ (spec ข้อ 11 CHECK constraint) */
 export const createCategorySchema = z
   .object({
-    name: shortNameSchema,
+    name: shortNameSchema.meta({ example: 'กาแฟ' }),
     type: transactionTypeSchema,
     costType: costTypeSchema.nullish(),
   })
@@ -33,7 +33,7 @@ export type CreateCategoryInput = z.infer<typeof createCategorySchema>;
 
 /** แก้ประเภทหลังสร้างไม่ได้ จึงไม่มี type (spec ข้อ 8) */
 export const updateCategorySchema = z.object({
-  name: shortNameSchema,
+  name: shortNameSchema.meta({ example: 'กาแฟ' }),
   /** null = ไม่เปลี่ยน ให้ส่งค่าที่ api คืนมากลับไปได้ตรงๆ (หมวดรายรับเป็น null) */
   costType: costTypeSchema.nullish(),
 });
@@ -60,7 +60,7 @@ export type Category = z.infer<typeof categorySchema>;
 
 /** จำนวนที่จะถูกย้ายถ้าลบหมวดนี้ */
 export const categoryUsageSchema = z.object({
-  transactionCount: z.int(),
-  recurringItemCount: z.int(),
+  transactionCount: z.int().meta({ example: 12 }),
+  recurringItemCount: z.int().meta({ example: 1 }),
 });
 export type CategoryUsage = z.infer<typeof categoryUsageSchema>;

@@ -10,14 +10,19 @@ export const ApiErrors = (errors: Record<number, string>) =>
     ),
   );
 
+/** ลิมิตทั่วไปนับทุก endpoint ยกเว้น webhook ของ LINE และ /health (spec ข้อ 11) */
+export const RATE_LIMITED = { 429: 'ส่งคำขอถี่เกินไป' };
+
 /** error ที่ทุก endpoint ของ USER ตอบได้ */
 export const USER_ENDPOINT_ERRORS = {
   401: 'ยังไม่ได้เข้าสู่ระบบ หรือบัญชีถูกระงับ',
   403: 'ไม่ใช่บัญชี USER',
+  ...RATE_LIMITED,
 };
 
 /** error ที่ทุก endpoint ของ ADMIN ตอบได้ */
 export const ADMIN_ENDPOINT_ERRORS = {
   401: 'ยังไม่ได้เข้าสู่ระบบ หรือบัญชีถูกระงับ',
   403: 'ไม่ใช่บัญชี ADMIN',
+  ...RATE_LIMITED,
 };

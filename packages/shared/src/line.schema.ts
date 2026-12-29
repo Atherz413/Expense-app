@@ -8,7 +8,7 @@ export const lineLinkSchema = z.object({
   code: z
     .object({
       value: z.string().meta({ example: '482915' }),
-      expiresAt: z.iso.datetime(),
+      expiresAt: z.iso.datetime().meta({ example: '2026-12-21T05:40:00.000Z' }),
     })
     .nullable()
     .meta({ description: 'รหัสที่ยังใช้ได้ ไม่มีหรือหมดอายุแล้ว = null' }),
