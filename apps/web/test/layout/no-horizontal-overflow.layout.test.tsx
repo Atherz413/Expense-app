@@ -4,6 +4,7 @@ import { render, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
+import NotFound from '@/app/not-found';
 import { AdminOverview } from '@/components/admin/admin-overview';
 import { DefaultCategoryList } from '@/components/admin/default-category-list';
 import { UserList } from '@/components/admin/user-list';
@@ -210,6 +211,11 @@ async function expectNoOverflow(waitForText: string) {
   );
   expect(wide.map((element) => element.outerHTML.slice(0, 120))).toEqual([]);
 }
+
+test('the not-found page fits 360 px', async () => {
+  show(<NotFound />);
+  await expectNoOverflow('ไม่พบหน้านี้');
+});
 
 test('Dashboard fits 360 px with the longest names and biggest amounts', async () => {
   show(
