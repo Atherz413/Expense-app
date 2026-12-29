@@ -55,6 +55,16 @@
 | **R7** | Swagger บน production | เปิด `/docs` ให้ผู้ตรวจดู ทุก endpoint ยังต้อง login | ปิดบน production ผู้ตรวจต้องรันในเครื่อง |
 | **R8** | สำรองข้อมูล | สัปดาห์ละครั้งด้วยมือ (Task 7) และก่อน migration ทุกครั้ง | ทำเฉพาะก่อน migration แต่ Neon Free ย้อนได้แค่ 6 ชั่วโมง รู้ช้ากว่านั้นข้อมูลหาย |
 
+### 🔍 คำถามเปิด (ผู้ใช้ยังไม่ตัดสิน ต้องถามก่อนเริ่ม Task 0A)
+
+**R9: production ไม่มีค่า `SIGN_UP_INVITE_CODE`** (ลืมใส่หรือค่าหาย) ตามแผนตอนนี้คนนอกจะสมัครได้โดยไม่มีสัญญาณเตือน แล้วใช้เครดิต Claude และโควต้า LINE ได้
+
+| ทางเลือก | ผล |
+|---|---|
+| ก | api เปิดตามปกติ แต่เขียนคำเตือนใน log ตอนเริ่ม (ไม่พิมพ์ค่า) / ต้องมีคนไปดู log |
+| ข | คงตามแผนเดิม ตรวจครั้งเดียวใน Task 4 Step 4 |
+| ค | api ไม่ยอมเปิดเมื่อ `NODE_ENV=production` และไม่มีรหัสเชิญ / ปลอดภัยที่สุด แต่ค่าหายแล้วทั้งระบบเปิดไม่ขึ้น และต้องแก้ Review Focus ข้อ 8 กับ test "an empty code turns the feature off" ใน Task 0A |
+
 ---
 
 ## 2. หน่วยความจำและเวลา: ผลวัดเบื้องต้น
@@ -371,10 +381,14 @@ env ตามข้อ 4 โดย `WEB_ORIGIN` ใส่ `https://example.com` 
 - [ ] **Step 1:** 👤 สำรอง 1 ครั้งตามคำสั่งนี้ เก็บไฟล์**นอก repo** เพราะมีข้อมูลการเงินจริง ใช้ `postgres:18.7` เพื่อให้รุ่นตรงกัน
 
 ```bash
-read -rs "PGURL?Neon direct URL: "; echo; export PGURL; mkdir -p ~/expense-backup
+read -rs "PGURL?Neon direct URL: "; echo; export PGURL; mkdir -p ~/expense-backup && chmod 700 ~/expense-backup
 docker run --rm -e PGURL -v ~/expense-backup:/backup postgres:18.7 \
-  sh -c 'pg_dump -Fc -d "$PGURL" -f "/backup/$(date +%F).dump"'; unset PGURL
+  sh -c 'umask 077; pg_dump -Fc -d "$PGURL" -f "/backup/$(date +%F).dump"'; unset PGURL
+chmod 600 ~/expense-backup/*.dump
+ls -la ~/expense-backup
 ```
+
+Expected: โฟลเดอร์เป็น `drwx------` (700) และไฟล์เป็น `-rw-------` (600) เปิดได้เฉพาะเจ้าของเครื่อง
 
 ถ้า `verify-full` หาใบรับรองใน image ไม่เจอ ให้เพิ่ม `sslrootcert=system` ใน URL และติดตั้ง `ca-certificates` / 🤖 ลองคำสั่งกับฐานข้อมูลในเครื่องก่อน
 
