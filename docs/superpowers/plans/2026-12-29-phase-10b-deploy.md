@@ -340,7 +340,7 @@ SELECT indexname FROM pg_indexes WHERE indexdef LIKE '%lower%WHERE%';
 env ตามข้อ 4 โดย `WEB_ORIGIN` ใส่ `https://example.com` ไปก่อน / ถ้า build ไม่ใช้ pnpm 12.10.1 ให้เติม `corepack enable &&` ข้างหน้า
 
 - [ ] **Step 2:** 🤖 ตรวจจากภายนอก: `/health` ได้ `{"status":"ok"}`, `/docs` เป็นไปตาม R7, endpoint อื่นไม่มี token ได้ 401 / 👤 ดู log ว่าไม่มีค่า env หลุด
-- [ ] **Step 3:** 👤 Vercel → Import repo, Root Directory `apps/web`, env ตามข้อ 4 เฉพาะ **Production** → Deploy → นำที่อยู่จริงไปแก้ `WEB_ORIGIN` บน Render
+- [ ] **Step 3:** 👤 Vercel → Import repo, Root Directory `apps/web`, Build Command `pnpm -w build:shared && pnpm build` (`next build` อย่างเดียวล้ม เพราะ `packages/shared/dist` ไม่อยู่ใน git), env ตามข้อ 4 เฉพาะ **Production** → Deploy → นำที่อยู่จริงไปแก้ `WEB_ORIGIN` บน Render
 - [ ] **Step 4:** 👤 สมัครบัญชีจริงด้วยรหัสเชิญ, login, บันทึก 1 รายการ, สแกน 1 ใบ / 🤖 ลองสมัครแบบไม่มีรหัส Expected: 400 ใต้ช่องรหัสเชิญ
 - [ ] **Step 5:** 🤖 push branch ทดลองชื่อแบบ `chore/preview-check` (ขออนุญาตก่อน) Expected: ไม่มี preview เกิดขึ้น / 👤 ดูว่า env ทุกตัวไม่ติ๊ก Preview
 - [ ] **Step 6:** 👤 ตั้ง**งานเดียว**ใน cron-job.org เรียก `GET /health` เวลา 09:05 และ 09:10 Asia/Bangkok ตั้งแบบนี้ไม่ได้ให้หยุดถาม / 🤖 เช็คว่า health check ของ Render ไม่ทำให้ api ตื่นตลอด: ทิ้งไว้ 20 นาทีแล้วเรียก Expected: ตอบช้าเพราะเพิ่งตื่น ถ้าไม่หลับเลยให้ถอด Health Check Path เพราะผู้ใช้ห้ามปลุกตลอดและกินโควต้า 750 ชั่วโมง
