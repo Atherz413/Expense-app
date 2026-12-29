@@ -17,7 +17,7 @@ const BACK = {
 type PageShellProps = {
   title: string;
   width: keyof typeof WIDTH_CLASS;
-  /** หน้าแม่ที่กำหนดตายตัว ไม่ใช่ประวัติของเบราว์เซอร์ (session-guide ข้อ 6.4) / ไม่ใส่ = ไม่มีปุ่ม (หน้าแรกของ ADMIN) */
+  /** หน้าแม่ที่กำหนดตายตัว ไม่ใช่ประวัติของเบราว์เซอร์ (session-guide ข้อ 6.4) ยกเว้น /record ที่กลับหน้าที่กดเข้ามา / ไม่ใส่ = ไม่มีปุ่ม (หน้าแรกของ ADMIN) */
   back?: { href: string; icon: keyof typeof BACK };
   children: ReactNode;
 };

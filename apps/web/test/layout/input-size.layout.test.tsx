@@ -78,6 +78,7 @@ const noop = () => undefined;
 const TYPED = 'input:not([type="radio"]):not([type="file"]), textarea';
 const FIELDS = `${TYPED}, button[aria-haspopup="dialog"][aria-labelledby], [role="combobox"]`;
 
+/** ใช้ฟอนต์สำรองของเครื่อง เพราะ next/font ไม่ทำงานนอก Next / วัดด้วยฟอนต์จริงบน build แล้วไม่มีช่องไหนโดนตัด (29 Dec 2026) */
 function expectTextFits(field: HTMLElement) {
   const name = field.outerHTML.slice(0, 160);
   const style = getComputedStyle(field);
