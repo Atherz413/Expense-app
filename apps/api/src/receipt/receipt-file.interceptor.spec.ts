@@ -10,12 +10,20 @@ import { ReceiptFileInterceptor } from './receipt-file.interceptor';
 
 const next: CallHandler = { handle: () => of(null) };
 
+/** ปิดหลังจบแต่ละ test ไม่งั้นตัวจับเวลา 60 วินาทีของคำขอที่ยังอ่านไม่จบค้าง แล้ว Jest ปิด process ไม่ได้ */
+const opened: PassThrough[] = [];
+afterEach(() => {
+  for (const request of opened.splice(0)) request.destroy();
+});
+
 function fakeRequest(userId = 'user') {
   const headers = {
     'content-type': 'multipart/form-data; boundary=x',
     'transfer-encoding': 'chunked',
   };
-  return Object.assign(new PassThrough(), { headers, user: { id: userId } });
+  const request = Object.assign(new PassThrough(), { headers, user: { id: userId } });
+  opened.push(request);
+  return request;
 }
 const contextOf = (request: unknown) =>
   ({
@@ -43,6 +51,8 @@ test('a user has at most three requests being read, others are not affected', as
   const interceptor = new ReceiptFileInterceptor();
   const requests = [1, 2, 3].map(() => fakeRequest());
   const works = requests.map((request) => interceptor.intercept(contextOf(request), next));
+  // สองคำขอหลังไม่จบใน test นี้ และได้ error ตอนถูกปิดท้าย test
+  for (const work of works) work.catch(() => undefined);
   expect(await outcome(interceptor.intercept(contextOf(fakeRequest()), next))).toBe('busy');
   expect(await outcome(interceptor.intercept(contextOf(fakeRequest('other')), next))).toBe(
     'waiting',

@@ -19,7 +19,7 @@ const integerBetween = (min: number, max: number, message: string) =>
   z.int(message).min(min, message).max(max, message);
 
 const inputFields = z.object({
-  name: nameSchema(50),
+  name: nameSchema(50).meta({ example: 'Netflix' }),
   amount: amountSchema,
   categoryId: idSchema('กรุณาเลือกหมวด').meta({ description: 'id หมวดรายจ่ายจาก GET /categories' }),
   paymentChannelId: transactionInputSchema.shape.paymentChannelId,

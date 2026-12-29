@@ -55,7 +55,7 @@ export type OccurrenceRow = z.infer<typeof occurrenceRowSchema>;
 /** แสดงสูงสุดกลุ่มละ 5 รายการ / total = จำนวนทั้งหมดของกลุ่ม ใช้ตัดสินว่าต้องมี "ดูทั้งหมด" */
 const occurrenceGroupSchema = z.object({
   items: z.array(occurrenceRowSchema),
-  total: z.int().min(0),
+  total: z.int().min(0).meta({ example: 1 }),
 });
 
 /** Widget C: สถานะปัจจุบันเสมอ ไม่ขึ้นกับเดือนที่เลือก (spec ข้อ 10 Dashboard) */
@@ -79,14 +79,14 @@ export const pendingReceiptsSchema = z.object({
       createdAt: z.iso.datetime().meta({ example: '2026-12-21T05:30:00.000Z' }),
     }),
   ),
-  total: z.int().min(0),
+  total: z.int().min(0).meta({ example: 1 }),
 });
 export type PendingReceipts = z.infer<typeof pendingReceiptsSchema>;
 
 /** badge บนไอคอน Home (spec ข้อ 10 Home) */
 export const homeBadgesSchema = z.object({
-  overdueRecurring: z.int().min(0),
-  pendingReceipts: z.int().min(0),
+  overdueRecurring: z.int().min(0).meta({ example: 1 }),
+  pendingReceipts: z.int().min(0).meta({ example: 2 }),
 });
 export type HomeBadges = z.infer<typeof homeBadgesSchema>;
 

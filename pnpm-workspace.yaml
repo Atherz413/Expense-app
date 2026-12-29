@@ -16,3 +16,9 @@ allowBuilds:
   esbuild: false # มี binary สำเร็จรูปอยู่แล้ว
   '@prisma/engines': true # ดาวน์โหลด schema engine ที่ prisma migrate ใช้
   prisma: true
+
+# ช่องโหว่ระดับ high ที่มากับคำสั่ง prisma (ไม่ถูกโหลดตอน api รันจริง) Prisma 7 รุ่นล่าสุดยังไม่แก้
+# ลบออกเมื่อ Prisma ใช้รุ่นที่แก้แล้วเอง (เช็ค 29 Dec 2026)
+overrides:
+  '@prisma/config>effect': 3.22.6 # เฉพาะสายของ Prisma ไม่ให้ไปผูกกับ @hookform/resolvers ของเว็บ / GHSA-7589-6fvf-x4pw
+  mysql2: 3.27.0 # GHSA-f763-mv98-7rv9

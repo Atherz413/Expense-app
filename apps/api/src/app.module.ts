@@ -11,6 +11,7 @@ import { CategoryModule } from './category/category.module';
 import { ClientIpThrottlerGuard, throttlerOptions } from './common/throttling';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { validateEnv } from './config/env';
+import { HealthModule } from './health/health.module';
 import { LineModule } from './line/line.module';
 import { PaymentChannelModule } from './payment-channel/payment-channel.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -24,6 +25,7 @@ import { TransactionModule } from './transaction/transaction.module';
     ThrottlerModule.forRoot(throttlerOptions),
     ScheduleModule.forRoot(),
     PrismaModule,
+    HealthModule,
     AuthModule,
     CategoryModule,
     PaymentChannelModule,

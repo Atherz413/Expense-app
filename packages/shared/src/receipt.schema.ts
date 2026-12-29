@@ -49,14 +49,14 @@ export const receiptDetailSchema = receiptSchema.extend({
   /** null เมื่อหมวดนั้นเลือกในฟอร์มไม่ได้แล้ว */
   aiCategoryId: responseIdSchema.nullable(),
   /** กด "ลองใหม่" ได้อีกกี่ครั้ง */
-  retriesLeft: z.int().min(0).max(MAX_SLIP_RETRIES),
+  retriesLeft: z.int().min(0).max(MAX_SLIP_RETRIES).meta({ example: 3 }),
 });
 export type ReceiptDetail = z.infer<typeof receiptDetailSchema>;
 
 export const confirmReceiptResultSchema = z.object({
   transaction: transactionSchema,
   /** สลิปที่ยังต้องตรวจ (EXTRACTED + FAILED) ไม่รวมใบนี้ */
-  remaining: z.int().min(0),
+  remaining: z.int().min(0).meta({ example: 1 }),
   /** ใบใหม่สุดที่ยังต้องตรวจ */
   nextReceiptId: responseIdSchema.nullable(),
 });
