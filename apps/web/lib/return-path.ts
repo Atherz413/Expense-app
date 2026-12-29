@@ -11,7 +11,7 @@ const RETURN_PATHS = new Map<string, (month: Param) => string>([
   ['dashboard', (month) => dashboardHref(readMonth(month))],
 ]);
 
-/** บันทึกเสร็จแล้วกลับหน้าที่กดเข้ามา เปิดตรงจากลิงก์ → Home (session-guide ข้อ 6.4) */
+/** กด ✕ หรือบันทึกเสร็จแล้วกลับหน้าที่กดเข้ามา เปิดตรงจากลิงก์ → Home (session-guide ข้อ 6.4) */
 export const getReturnPath = (from: Param, month?: Param): string =>
   (typeof from === 'string' && RETURN_PATHS.get(from)?.(month)) || HOME_PATH;
 
