@@ -83,6 +83,7 @@ cp apps/web/.env.example apps/web/.env
 R2, Claude และ LINE เว้นว่างไว้ก่อนได้ (ดู [ถ้าไม่ได้ตั้งค่า](#ถ้าไม่ได้ตั้งค่า))
 
 ```bash
+pnpm build:shared
 docker compose up -d --wait
 pnpm --filter @expense/api exec prisma migrate deploy
 pnpm --filter @expense/api db:seed
