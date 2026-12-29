@@ -16,7 +16,7 @@ export function HomeScreen() {
   const badges = useHomeBadges();
   const countOf = { slips: badges.data?.pendingReceipts, recurring: badges.data?.overdueRecurring };
   return (
-    <div className="relative min-h-dvh overflow-hidden bg-ink">
+    <div data-dark-page className="relative min-h-dvh overflow-hidden bg-ink">
       <HomeBackground />
       <main className="relative mx-auto flex min-h-dvh max-w-5xl flex-col gap-4 pt-[calc(env(safe-area-inset-top)+8px)] pr-[calc(env(safe-area-inset-right)+16px)] pb-28 pl-[calc(env(safe-area-inset-left)+16px)] md:justify-center md:gap-14 md:px-6 md:py-24">
         <h1 className="sr-only">หน้าหลัก</h1>

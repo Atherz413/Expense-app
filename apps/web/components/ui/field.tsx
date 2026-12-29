@@ -24,11 +24,12 @@ type FieldProps = FieldTexts & {
 
 /**
  * หน้าตาของช่องกรอกทุกแบบ ความสูงกำหนดเองในแต่ละช่อง (design-system 8.5 #1–#2)
- * Stitch: ขอบ 2 `navy-950` มุม 4 เงา 2 px Plex 14 / 20 / focus = เส้น teal 2 px + เงา teal 3 px
+ * ตัวอักษร 16 / 24 ห้ามเล็กกว่านี้: iOS ซูมหน้าเองเมื่อแตะช่องที่เล็กกว่า 16 px (Stitch 14 / 20)
+ * Stitch: ขอบ 2 `navy-950` มุม 4 เงา 2 px / focus = เส้น teal 2 px + เงา teal 3 px
  * (ช่องพิมพ์ขึ้นทุกครั้งที่ focus ส่วนปุ่มเปิด dialog ขึ้นเฉพาะคีย์บอร์ด เพราะใช้ focus-visible)
  */
 export const controlClass =
-  'w-full rounded-md border-2 border-ink bg-card px-3 text-sm leading-5 text-ink shadow-hard-xs outline-none ' +
+  'w-full rounded-md border-2 border-ink bg-card px-3 text-base leading-6 text-ink shadow-hard-xs outline-none ' +
   'placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-teal focus-visible:shadow-hard-teal ' +
   'aria-invalid:border-destructive';
 

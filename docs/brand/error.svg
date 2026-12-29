@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512" role="img" aria-label="Error platypus mascot">
+  <circle cx="50" cy="50" r="49" fill="#FFFFFF"/>
+              <defs>
+                <clipPath id="clip-error"><circle cx="50" cy="50" r="49"></circle></clipPath>
+              </defs>
+              <g clip-path="url(#clip-error)">
+                <path d="M 74,77 C 83,75 88,80 86,86 C 84,91 77,92 72,89 Z" fill="#1282A2" stroke="#0A1128" stroke-width="2.8" stroke-linejoin="round"></path>
+                <path d="M 20,104 C 20,76 22,58 26,45 C 29,27 40,20 51,20 C 65,20 75,30 77,47 C 79,63 81,79 81,104 Z" fill="#1282A2" stroke="#0A1128" stroke-width="3" stroke-linejoin="round"></path>
+                <ellipse cx="49" cy="84" rx="19" ry="21" fill="#FEFCFB"></ellipse>
+                <path d="M 24,64 C 17,71 17,84 22,88 C 26,91 30,86 30,78" fill="#1282A2" stroke="#0A1128" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                <path d="M 72,64 C 78,71 78,84 73,88 C 69,91 65,86 65,78" fill="#1282A2" stroke="#0A1128" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+                <g transform="translate(0, 3) rotate(5 48 48)">
+                  <path d="M 33,35 L 41,43 M 41,35 L 33,43" fill="none" stroke="#0A1128" stroke-width="3" stroke-linecap="round"></path>
+                  <path d="M 52,35 L 60,43 M 60,35 L 52,43" fill="none" stroke="#0A1128" stroke-width="3" stroke-linecap="round"></path>
+                  <path d="M 30,48 C 21,49 18,54 21,59 C 25,64 47,65 53,59 C 56,54 53,49 46,47 C 40,45 34,47 30,48 Z" fill="#FFC857" stroke="#0A1128" stroke-width="3" stroke-linejoin="round"></path>
+                  <path d="M 24,57 Q 37,59 49,56" fill="none" stroke="#0A1128" stroke-width="2.2" stroke-linecap="round"></path>
+                  <g transform="translate(42, 52) rotate(-18)">
+                    <rect x="-5.5" y="-2.8" width="11" height="5.6" rx="1.6" fill="#FEFCFB" stroke="#0A1128" stroke-width="1.8"></rect>
+                    <circle cx="-2" cy="0" r="0.7" fill="#0A1128"></circle>
+                    <circle cx="2" cy="0" r="0.7" fill="#0A1128"></circle>
+                  </g>
+                </g>
+              </g>
+</svg>

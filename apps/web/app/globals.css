@@ -6,6 +6,9 @@
  */
 
 :root {
+  /* light mode เท่านั้น: only กันเบราว์เซอร์ปรับสีเป็นโทนมืดเอง */
+  color-scheme: light only;
+
   /* 1.1 สีหลัก */
   --navy-950: #0a1128;
   --navy-800: #001f54;
@@ -148,5 +151,10 @@
 
   body {
     @apply bg-background font-body text-base leading-[1.6] text-foreground;
+  }
+
+  /* หน้าพื้นเข้ม (Home): iOS ใช้สีของ body ตรงแถบสถานะและตอนลากเกินขอบหน้า */
+  body:has([data-dark-page]) {
+    background-color: var(--navy-950);
   }
 }

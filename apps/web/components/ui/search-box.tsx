@@ -32,9 +32,9 @@ export function SearchBox({ value, onSearch, label, placeholder, delayMs }: Sear
     return () => clearTimeout(timer);
   }, [text, value, onSearch, delayMs]);
 
-  // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 8 ไอคอน 16 ตัวอักษร 14
+  // design-system 8.2 #1: ขอบ 2 เงา 2 px px 12 py 6 สูง 40 ไอคอน 16 ตัวอักษร 16 (กัน iOS ซูม)
   return (
-    <div className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-2 shadow-hard-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
+    <div className="flex items-center gap-2 rounded-md border-2 border-ink bg-card px-3 py-1.5 shadow-hard-xs focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink">
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
@@ -46,7 +46,7 @@ export function SearchBox({ value, onSearch, label, placeholder, delayMs }: Sear
         maxLength={100}
         placeholder={placeholder}
         onChange={(event) => setText(event.target.value)}
-        className="w-full min-w-0 bg-transparent text-sm outline-none placeholder:text-ink-muted"
+        className="w-full min-w-0 bg-transparent text-base leading-6 outline-none placeholder:text-ink-muted"
       />
     </div>
   );
